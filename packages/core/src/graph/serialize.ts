@@ -30,6 +30,7 @@ export function normalizeGraph(graph: ApplicationGraph): ApplicationGraph {
       producers: [...node.producers].sort(),
       consumers: [...node.consumers].sort(),
     })),
+    workflows: [...(graph.workflows ?? [])].sort(byId),
     dependencies: [...graph.dependencies].sort(byId),
   }
 }

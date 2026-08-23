@@ -1,6 +1,12 @@
 import type { Container } from "../di/container.js"
 import type { GraphBindings } from "../graph/builder.js"
-import type { ApplicationGraph, DependencyEdge, EventNode, RouteNode } from "../graph/nodes.js"
+import type {
+  ApplicationGraph,
+  DependencyEdge,
+  EventNode,
+  RouteNode,
+  WorkflowNode,
+} from "../graph/nodes.js"
 import type { Logger } from "../observability/logger.js"
 import type { Transport } from "./transport.js"
 
@@ -18,6 +24,8 @@ export interface PluginSetupContext {
   addRoutes(nodes: readonly RouteNode[]): void
   /** Adds event nodes contributed by a messaging package. */
   addEvents(nodes: readonly EventNode[]): void
+  /** Adds workflow nodes contributed by an orchestration package. */
+  addWorkflows(nodes: readonly WorkflowNode[]): void
   /** Adds edges between any nodes already in the graph. */
   addEdges(edges: readonly DependencyEdge[]): void
 }

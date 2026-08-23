@@ -4,7 +4,13 @@ import type { InjectionToken, Resolved } from "../di/token.js"
 import { LatticeErrorCode } from "../errors/error-codes.js"
 import { LatticeError } from "../errors/lattice-error.js"
 import { buildGraph, collectModuleDefinitions, type GraphBindings } from "../graph/builder.js"
-import type { ApplicationGraph, DependencyEdge, EventNode, RouteNode } from "../graph/nodes.js"
+import type {
+  ApplicationGraph,
+  DependencyEdge,
+  EventNode,
+  RouteNode,
+  WorkflowNode,
+} from "../graph/nodes.js"
 import { assertGraphValid, type GraphIssue } from "../graph/validator.js"
 import { LifecycleManager } from "../lifecycle/lifecycle-manager.js"
 import type { ModuleRef } from "../module/types.js"
@@ -132,6 +138,7 @@ export class Application {
 
     const routes: RouteNode[] = []
     const events: EventNode[] = []
+    const workflows: WorkflowNode[] = []
     const edges: DependencyEdge[] = [...base.dependencies]
 
     for (const plugin of plugins) {
@@ -141,6 +148,7 @@ export class Application {
         logger: logger.child({ plugin: plugin.name }),
         addRoutes: (nodes) => routes.push(...nodes),
         addEvents: (nodes) => events.push(...nodes),
+        addWorkflows: (nodes) => workflows.push(...nodes),
         addEdges: (contributed) => edges.push(...contributed),
       })
     }
@@ -149,6 +157,7 @@ export class Application {
       ...base,
       routes: Object.freeze(routes),
       events: Object.freeze(events),
+      workflows: Object.freeze(workflows),
       dependencies: Object.freeze(edges),
     })
 
@@ -234,6 +243,7 @@ export class Application {
 
     const routes: RouteNode[] = []
     const events: EventNode[] = []
+    const workflows: WorkflowNode[] = []
     const edges: DependencyEdge[] = [...base.dependencies]
 
     for (const plugin of plugins) {
@@ -243,6 +253,7 @@ export class Application {
         logger: logger.child({ plugin: plugin.name }),
         addRoutes: (nodes) => routes.push(...nodes),
         addEvents: (nodes) => events.push(...nodes),
+        addWorkflows: (nodes) => workflows.push(...nodes),
         addEdges: (contributed) => edges.push(...contributed),
       })
     }
@@ -251,6 +262,7 @@ export class Application {
       ...base,
       routes: Object.freeze(routes),
       events: Object.freeze(events),
+      workflows: Object.freeze(workflows),
       dependencies: Object.freeze(edges),
     })
 

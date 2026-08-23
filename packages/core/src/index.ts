@@ -105,6 +105,8 @@ export {
   type RouteNode,
   routeId,
   type Visibility,
+  type WorkflowNode,
+  workflowId,
 } from "./graph/nodes.js"
 export { normalizeGraph, parseGraph, serializeGraph } from "./graph/serialize.js"
 export {

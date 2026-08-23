@@ -238,6 +238,7 @@ export function buildGraph(root: ModuleRef, options: BuildOptions = {}): BuildRe
       })),
       routes: [],
       events: [],
+      workflows: [],
       dependencies: edges,
     },
     bindings: {

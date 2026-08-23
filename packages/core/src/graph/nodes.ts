@@ -77,7 +77,17 @@ export interface EventNode {
   readonly consumers: readonly string[]
 }
 
-export type EdgeKind = "provides" | "imports" | "handles" | "emits" | "consumes"
+export interface WorkflowNode {
+  readonly id: string
+  readonly name: string
+  readonly module: string
+  /** Step names in execution order. */
+  readonly steps: readonly string[]
+  /** Event name that starts a run automatically, or null for manual starts only. */
+  readonly trigger: string | null
+}
+
+export type EdgeKind = "provides" | "imports" | "handles" | "emits" | "consumes" | "triggers"
 
 export interface DependencyEdge {
   readonly id: string
@@ -100,6 +110,7 @@ export interface ApplicationGraph {
   readonly providers: readonly ProviderNode[]
   readonly routes: readonly RouteNode[]
   readonly events: readonly EventNode[]
+  readonly workflows: readonly WorkflowNode[]
   readonly dependencies: readonly DependencyEdge[]
 }
 
@@ -121,4 +132,9 @@ export function routeId(method: string, path: string): string {
 /** Builds the stable id for an event node. */
 export function eventId(name: string): string {
   return `event:${name}`
+}
+
+/** Builds the stable id for a workflow node. */
+export function workflowId(name: string): string {
+  return `workflow:${name}`
 }

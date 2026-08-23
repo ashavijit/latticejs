@@ -184,7 +184,6 @@ class NodeResponse implements HttpResponse {
 
   removeHeader(name: string): this {
     this.#assertOpen("removeHeader")
-    // biome-ignore lint/performance/noDelete: #headers is a null-prototype dictionary, not a shaped object — delete is the correct removal here.
     delete this.#headers[name.toLowerCase()]
     return this
   }
