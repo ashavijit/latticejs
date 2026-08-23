@@ -48,4 +48,16 @@ export interface HttpAdapter {
    * @param gracePeriodMs - How long to wait before destroying idle sockets.
    */
   close(gracePeriodMs?: number): Promise<void>
+  /**
+   * Installs a handler for HTTP upgrade requests (WebSockets). Optional: an adapter
+   * without it cannot host sockets, and HttpModule reports that at bootstrap.
+   */
+  onUpgrade?(handler: UpgradeHandler): void
 }
+
+/** Signature of the `upgrade` listener an adapter forwards to. */
+export type UpgradeHandler = (
+  request: import("node:http").IncomingMessage,
+  socket: import("node:stream").Duplex,
+  head: Buffer,
+) => void

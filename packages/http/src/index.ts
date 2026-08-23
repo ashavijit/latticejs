@@ -137,7 +137,7 @@ export {
   healthHandlers,
   runHealthChecks,
 } from "./module/health.js"
-export { HttpModule, type HttpModuleOptions } from "./module/http-module.js"
+export { HttpModule, type HttpModuleOptions, SOCKETS } from "./module/http-module.js"
 export {
   buildOpenApiDocument,
   type OpenApiDocument,
@@ -173,3 +173,12 @@ export {
   type HttpTransportOptions,
   type TenancyBinding,
 } from "./transport/http-transport.js"
+export { acceptKey } from "./websocket/frame.js"
+export {
+  defineSocket,
+  type SocketContext,
+  type SocketDefinition,
+  type SocketDefinitionOptions,
+  SocketServer,
+} from "./websocket/gateway.js"
+export { SocketHub, WebSocketConnection } from "./websocket/socket.js"

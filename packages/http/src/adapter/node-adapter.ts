@@ -291,6 +291,7 @@ export class NodeHttpAdapter implements HttpAdapter {
   readonly #addressOptions: ClientAddressOptions
   readonly #sockets = new Set<Socket>()
   #server: Server | undefined
+  #upgradeHandler: import("./adapter.js").UpgradeHandler | undefined
   #dispatch: Dispatch | undefined
   #closing = false
 
@@ -300,6 +301,11 @@ export class NodeHttpAdapter implements HttpAdapter {
       ...(options.trustProxy === undefined ? {} : { trustProxy: options.trustProxy }),
       ...(options.proxyDepth === undefined ? {} : { proxyDepth: options.proxyDepth }),
     }
+  }
+
+  onUpgrade(handler: import("./adapter.js").UpgradeHandler): void {
+    this.#upgradeHandler = handler
+    this.#server?.on("upgrade", handler)
   }
 
   bind(dispatch: Dispatch): void {
@@ -341,6 +347,10 @@ export class NodeHttpAdapter implements HttpAdapter {
       this.#sockets.add(socket)
       socket.once("close", () => this.#sockets.delete(socket))
     })
+
+    if (this.#upgradeHandler !== undefined) {
+      server.on("upgrade", this.#upgradeHandler)
+    }
 
     this.#server = server
 

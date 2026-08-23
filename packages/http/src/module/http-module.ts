@@ -4,12 +4,15 @@ import {
   definePlugin,
   LatticeError,
   LatticeErrorCode,
+  LOGGER,
+  type Logger,
   type ModuleDefinition,
   type Plugin,
   TENANCY_OPTIONS,
   TENANT_REGISTRY,
   TENANT_RESOLVER,
   TenantScopeManager,
+  token,
 } from "@latticejs/core"
 import type { AdapterOptions, HttpAdapter } from "../adapter/adapter.js"
 import { NodeHttpAdapter } from "../adapter/node-adapter.js"
@@ -38,6 +41,8 @@ import type { Handler, NamedStage } from "../pipeline/stage.js"
 import { normalizePath } from "../router/path.js"
 import { Router } from "../router/router.js"
 import { HttpTransport, type TenancyBinding } from "../transport/http-transport.js"
+import type { SocketDefinition } from "../websocket/gateway.js"
+import { SocketServer } from "../websocket/gateway.js"
 import { type HealthOptions, type HealthState, healthHandlers } from "./health.js"
 
 /** A stage group that is either configured, or explicitly switched off. */
@@ -52,6 +57,8 @@ export interface HttpModuleOptions {
   adapterOptions?: AdapterOptions
   /** Routes declared functionally, alongside any controllers. */
   routes?: readonly (RouteBuilder | RouteSpec)[]
+  /** WebSocket endpoints served off the same port via HTTP upgrade. */
+  sockets?: readonly SocketDefinition[]
   /** Stages appended after the built-in ones, applying to every route. */
   use?: readonly NamedStage[]
 
@@ -124,10 +131,23 @@ export const HttpModule = {
     return defineModule({
       name: "http",
       internal: true,
+      global: true,
+      providers: [
+        {
+          provide: SOCKETS,
+          inject: [LOGGER],
+          useFactory: (logger: Logger) =>
+            new SocketServer(options.sockets ?? [], logger.child({ component: "ws" })),
+        },
+      ],
+      exports: [SOCKETS],
       plugins: [() => createHttpPlugin(options)],
     })
   },
 }
+
+/** The socket server — resolve it to reach a path's hub for server-initiated pushes. */
+export const SOCKETS = token<SocketServer>("SocketServer")
 
 function createHttpPlugin(options: HttpModuleOptions): Plugin {
   const router = new Router()
@@ -238,6 +258,18 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
       documentBox.document = buildOpenApiDocument(compiled, options.openapi?.info)
 
       addRoutes(compiled.map((route) => route.node))
+
+      addRoutes(
+        (options.sockets ?? []).map((socket) => ({
+          id: `route:WS ${socket.path}`,
+          method: "WS",
+          path: socket.path,
+          module: MODULE_ID,
+          controller: undefined,
+          handler: "socket",
+          contracts: {},
+        })),
+      )
       addEdges(
         compiled
           .filter((route) => route.node.controller !== undefined)
@@ -262,6 +294,7 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
       }
 
       const requestIdOptions = options.requestId
+      const adapter = options.adapter ?? new NodeHttpAdapter(options.adapterOptions ?? {})
       const transport = new HttpTransport({
         exposeAbortController: options.timeout !== undefined && options.timeout !== false,
         echoRequestId:
@@ -270,7 +303,7 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
             : (requestIdOptions?.header ?? "x-request-id"),
         port: options.port ?? 3000,
         host: options.host ?? "0.0.0.0",
-        adapter: options.adapter ?? new NodeHttpAdapter(options.adapterOptions ?? {}),
+        adapter,
         router,
         container,
         logger,
@@ -282,6 +315,21 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
       })
 
       healthState.container = container
+
+      if ((options.sockets ?? []).length > 0) {
+        if (adapter.onUpgrade === undefined) {
+          throw new LatticeError(
+            LatticeErrorCode.CONFIG_INVALID,
+            `The "${adapter.name}" adapter cannot host WebSockets: it has no onUpgrade hook.`,
+            {
+              fix: "Use the built-in Node adapter for socket endpoints, or add onUpgrade to the custom adapter.",
+            },
+          )
+        }
+        const sockets = await container.resolve(SOCKETS)
+        adapter.onUpgrade(sockets.handleUpgrade)
+        addLifecycleListener("http.sockets", sockets)
+      }
 
       addTransport(transport)
       addLifecycleListener("http", transport)

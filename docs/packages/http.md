@@ -135,3 +135,32 @@ Measured against bare `node:http` doing identical work (see `benchmarks/`): cold
 tracked as open work in `docs/plan/STATUS.md`, with Fastify (~1–6%) as the reference that
 the budget is reachable. What the overhead buys, per request: ambient context with
 correlation ids, DI scope availability, abort propagation, and the validation pipeline.
+
+## WebSockets
+
+Zero-dependency RFC 6455 endpoints served off the same port via HTTP upgrade:
+
+```ts
+const chat = defineSocket({
+  path: "/ws/chat",
+  authorize: ({ query }) => sessions.isValid(query["token"]),   // false → HTTP 401, no upgrade
+  onConnect: (socket) => socket.join("lobby"),
+  onMessage: (socket, data, { hub }) => hub.to("lobby").send(String(data)),
+  onClose: (socket, code) => presence.left(socket.id),
+})
+
+HttpModule.forRoot({ sockets: [chat] })
+```
+
+Text arrives as strings, binary as Buffers; `socket.send()` takes strings, bytes, or any
+object (JSON-serialized). Rooms are `socket.join/leave` plus `hub.to(room).send(...)`; for
+server-initiated pushes resolve the `SOCKETS` token and take the path's hub. Protocol
+violations close with the correct code (unmasked frame → 1002, oversized message → 1009,
+default ceiling 1 MiB via `maxMessageBytes`), fragmented messages are reassembled, and
+pings are answered automatically. On shutdown every connection receives a 1001 close
+*before* the HTTP server drains, so live sockets cannot hold shutdown hostage.
+
+Each endpoint appears in the graph as a `WS <path>` route, visible in `lattice routes`.
+The built-in Node adapter hosts the upgrade; a custom adapter opts in by implementing
+`onUpgrade`. Fan-out across instances is the event bridge adapters' job — pair a hub
+broadcast with a Redis/NATS-bridged event when running more than one replica.
