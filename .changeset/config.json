@@ -9,7 +9,8 @@
       "@latticejs/data",
       "@latticejs/events",
       "@latticejs/cli",
-      "latticejs"
+      "latticejs",
+      "@latticejs/devtools"
     ]
   ],
   "linked": [],

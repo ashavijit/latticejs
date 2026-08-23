@@ -13,6 +13,7 @@
       "@latticejs/data": ["./packages/data/src/index.ts"],
       "@latticejs/cli": ["./packages/cli/src/index.ts"],
       "@latticejs/events": ["./packages/events/src/index.ts"],
+      "@latticejs/devtools": ["./packages/devtools/src/index.ts"],
       "latticejs": ["./packages/latticejs/src/index.ts"],
       "@latticejs/adapter-redis": ["./adapters/redis/src/index.ts"],
       "@latticejs/adapter-postgres": ["./adapters/postgres/src/index.ts"],

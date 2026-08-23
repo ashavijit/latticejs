@@ -12,6 +12,7 @@ export default defineConfig({
       "@latticejs/data": source("data"),
       "@latticejs/cli": source("cli"),
       "@latticejs/events": source("events"),
+      "@latticejs/devtools": source("devtools"),
       latticejs: source("latticejs"),
       "@latticejs/adapter-redis": fileURLToPath(
         new URL("./adapters/redis/src/index.ts", import.meta.url),
