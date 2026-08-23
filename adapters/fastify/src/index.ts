@@ -230,14 +230,13 @@ class AdapterResponse implements HttpResponse {
     }
 
     if (typeof body === "string" || body instanceof Uint8Array) {
-      const buffer = typeof body === "string" ? Buffer.from(body, "utf8") : body
       if (this.getHeader("content-type") === undefined) {
         this.type(
           typeof body === "string" ? "text/plain; charset=utf-8" : "application/octet-stream",
         )
       }
-      this.raw.setHeader("content-length", buffer.byteLength)
-      await end(this.raw, buffer)
+      this.raw.setHeader("content-length", Buffer.byteLength(body))
+      await end(this.raw, body)
       return
     }
 
@@ -261,14 +260,14 @@ class AdapterResponse implements HttpResponse {
       return
     }
 
-    const serialized = Buffer.from(JSON.stringify(body), "utf8")
+    const serialized = JSON.stringify(body)
     if (this.getHeader("content-type") === undefined) this.type("application/json")
-    this.raw.setHeader("content-length", serialized.byteLength)
+    this.raw.setHeader("content-length", Buffer.byteLength(serialized))
     await end(this.raw, serialized)
   }
 }
 
-function end(response: ServerResponse, body?: Uint8Array): Promise<void> {
+function end(response: ServerResponse, body?: Uint8Array | string): Promise<void> {
   return new Promise((resolve) => {
     if (body === undefined) response.end(resolve)
     else response.end(body, resolve)

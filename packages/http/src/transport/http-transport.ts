@@ -124,8 +124,17 @@ export class HttpTransport implements Transport {
 
   async #handle(request: HttpRequest, response: HttpResponse): Promise<void> {
     this.#inFlight += 1
-    const controller = new AbortController()
-    linkClientAbort(request.signal, controller)
+    // Lazy: the controller and its link to the client-disconnect signal are only built if
+    // something actually reads ctx.signal — for most handlers, nothing does. The timeout
+    // stage needs the controller itself, so exposeAbortController forces it eagerly.
+    let controller: AbortController | undefined
+    const signalSource = (): AbortSignal => {
+      if (controller === undefined) {
+        controller = new AbortController()
+        linkClientAbort(request.signal, controller)
+      }
+      return controller.signal
+    }
     let scope: ScopeState | undefined
     let releaseTenant: (() => void) | undefined
 
@@ -155,7 +164,7 @@ export class HttpTransport implements Transport {
         scope: scopeSource,
         logger: this.#logger,
         ...(correlation === undefined ? {} : { correlation }),
-        signal: controller.signal,
+        signal: signalSource,
         ...(tenant === undefined ? {} : { tenant }),
       })
 
@@ -166,6 +175,7 @@ export class HttpTransport implements Transport {
       })
 
       if (this.#options.exposeAbortController === true) {
+        signalSource()
         context.state.set(ABORT_CONTROLLER, controller)
       }
 
@@ -187,26 +197,34 @@ export class HttpTransport implements Transport {
     }
   }
 
-  async #dispatch(context: HttpContext): Promise<void> {
-    const { request, response } = context
-
+  #dispatch(context: HttpContext): Promise<void> | void {
+    // Promise-chained rather than async/await: this sits on every request, and each
+    // avoided async frame is a couple of microtask hops the raw baseline never pays.
+    // The router's sync fast path is preserved — a promise is only entered if one exists.
     try {
-      const result = await this.#router.dispatch(context)
-      if (response.sent) return
+      const result = this.#router.dispatch(context)
 
-      await this.#write(context, result)
+      if (isPromiseLike(result)) {
+        return Promise.resolve(result)
+          .then((value) => (context.response.sent ? undefined : this.#write(context, value)))
+          .catch((error) => this.#fail(context.request, context.response, error, context))
+      }
+
+      if (context.response.sent) return
+      return this.#write(context, result).catch((error) =>
+        this.#fail(context.request, context.response, error, context),
+      )
     } catch (error) {
-      await this.#fail(request, response, error, context)
+      return this.#fail(context.request, context.response, error, context)
     }
   }
 
-  async #write(context: HttpContext, result: unknown): Promise<void> {
+  #write(context: HttpContext, result: unknown): Promise<void> {
     const { request, response } = context
 
     if (result === undefined || result === null) {
       if (response.statusCode === 200) response.status(defaultSuccessStatus(request.method, result))
-      await response.send(null)
-      return
+      return response.send(null)
     }
 
     if (response.statusCode === 200) {
@@ -215,26 +233,33 @@ export class HttpTransport implements Transport {
     }
 
     if (isBodyless(response.statusCode) || request.method === "HEAD") {
-      await response.send(null)
-      return
+      return response.send(null)
     }
 
     const { body, contentType } = serialize(result)
     if (body === undefined) {
-      await response.send(result as never)
-      return
+      return response.send(result as never)
     }
 
     if (response.getHeader("content-type") === undefined) response.type(contentType)
 
-    const tagged = this.#applyEtag(context, body)
-    if (tagged === "not-modified") {
-      response.status(304).removeHeader("content-type")
-      await response.send(null)
-      return
+    // The ETag and compression policies live in ctx.state, which is built lazily — when no
+    // stage has touched it there is nothing to consult, and the body (usually still a
+    // string) goes straight to the adapter, where `end(string)` merges headers and body
+    // into a single write. Converting to bytes here would forfeit that.
+    if (!context.hasState) {
+      return response.send(body)
     }
 
-    await response.send(this.#applyCompression(context, body))
+    const bytes = typeof body === "string" ? Buffer.from(body, "utf8") : body
+
+    const tagged = this.#applyEtag(context, bytes)
+    if (tagged === "not-modified") {
+      response.status(304).removeHeader("content-type")
+      return response.send(null)
+    }
+
+    return response.send(this.#applyCompression(context, bytes))
   }
 
   #applyEtag(context: HttpContext, body: Uint8Array): "sent" | "not-modified" {
@@ -346,13 +371,19 @@ export class HttpTransport implements Transport {
 }
 
 interface Serialized {
-  readonly body: Uint8Array | undefined
+  readonly body: string | Uint8Array | undefined
   readonly contentType: string
 }
 
+/**
+ * Text results stay strings: the adapter's `end(string)` path writes headers and body in
+ * one pass with the UTF-8 encoding done at the socket, so converting to a `Buffer` here
+ * would only add an allocation. Bytes are produced lazily, and only when a policy
+ * (ETag, compression) actually needs to measure them.
+ */
 function serialize(result: unknown): Serialized {
   if (typeof result === "string") {
-    return { body: Buffer.from(result, "utf8"), contentType: "text/plain; charset=utf-8" }
+    return { body: result, contentType: "text/plain; charset=utf-8" }
   }
 
   if (result instanceof Uint8Array) {
@@ -363,10 +394,7 @@ function serialize(result: unknown): Serialized {
     return { body: undefined, contentType: "application/octet-stream" }
   }
 
-  return {
-    body: Buffer.from(JSON.stringify(result), "utf8"),
-    contentType: "application/json",
-  }
+  return { body: JSON.stringify(result), contentType: "application/json" }
 }
 
 /**
@@ -383,6 +411,14 @@ function linkClientAbort(upstream: AbortSignal | undefined, controller: AbortCon
   // onabort assignment instead of addEventListener: same semantics for a signal we own,
   // without the event-target subscription machinery on every request.
   ;(upstream as { onabort: (() => void) | null }).onabort = () => controller.abort(upstream.reason)
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === "function"
+  )
 }
 
 function flattenQuery(

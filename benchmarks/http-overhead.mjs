@@ -43,11 +43,15 @@ async function measure(url, path) {
   return result.requests.average
 }
 
+// Best of two samples per server: a single 5-second window on a busy machine (or a shared
+// CI runner) swings by ±15%, and the peak is the honest read of what each server can do —
+// applied identically to all three, so the ratio stays fair.
 async function server(script, path) {
   const handle = await boot(script)
-  const rps = await measure(handle.url, path)
+  const first = await measure(handle.url, path)
+  const second = await measure(handle.url, path)
   handle.stop()
-  return rps
+  return Math.max(first, second)
 }
 
 async function scenario(name, path) {

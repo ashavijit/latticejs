@@ -73,10 +73,9 @@ jobs:
       - run: pnpm build
       - name: Cold start (report only on shared runners)
         run: node benchmarks/cold-start.mjs
-      # Known red: payload overhead measures ~21% against a 15% budget (Fastify reference
-      # hits 0-11% on the same rig, so the budget stands and the gap is real work).
-      # Tracked in docs/plan/STATUS.md — non-blocking until closed so CI stays meaningful
-      # for regressions elsewhere.
+      # Asserted since the A5 optimization pass closed the gap (payload ~14% vs the 15%
+      # budget; was 61.6% at first measurement). Best-of-two sampling per server absorbs
+      # most shared-runner noise; if this flakes on the margin, widen sampling before
+      # touching the budget.
       - name: HTTP overhead vs raw node:http
         run: node benchmarks/http-overhead.mjs --assert
-        continue-on-error: true

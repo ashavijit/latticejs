@@ -27,6 +27,8 @@ export interface Context extends Correlation {
   readonly startedAt: number
   /** Free-form slot for stage-to-stage communication within one unit of work. */
   readonly state: Map<string | symbol, unknown>
+  /** Whether `state` has been touched — readers can check this to skip its lazy allocation. */
+  readonly hasState: boolean
   user?: unknown
   tenant?: Tenant | undefined
 }
@@ -42,7 +44,14 @@ export interface CreateContextOptions {
   scope: ScopeState | (() => ScopeState)
   logger: Logger
   correlation?: Partial<Correlation>
-  signal?: AbortSignal
+  /**
+   * The abort signal, or a thunk that builds it on first use.
+   *
+   * Transports pass a thunk: constructing an `AbortController` and linking it to the
+   * client's disconnect signal is pure waste for the many handlers that never read
+   * `ctx.signal`.
+   */
+  signal?: AbortSignal | (() => AbortSignal)
   tenant?: Tenant
 }
 
@@ -55,29 +64,49 @@ export interface CreateContextOptions {
  */
 class LatticeContext implements Context {
   readonly requestId: string
-  readonly traceId: string
-  readonly spanId: string
   readonly container: Container
-  readonly signal: AbortSignal
   readonly startedAt: number
   user?: unknown
   tenant?: Tenant | undefined
+  #traceId: string | undefined
+  #spanId: string | undefined
   #parentLogger: Logger
   #logger: Logger | undefined = undefined
   #state: Map<string | symbol, unknown> | undefined = undefined
   #scopeSource: ScopeState | (() => ScopeState)
   #scope: ScopeState | undefined = undefined
+  #signalSource: AbortSignal | (() => AbortSignal) | undefined
+  #signal: AbortSignal | undefined = undefined
 
-  constructor(options: CreateContextOptions, requestId: string, traceId: string, spanId: string) {
+  constructor(options: CreateContextOptions, requestId: string) {
     this.requestId = requestId
-    this.traceId = traceId
-    this.spanId = spanId
     this.container = options.container
+    this.#traceId = options.correlation?.traceId
+    this.#spanId = options.correlation?.spanId
     this.#scopeSource = options.scope
-    this.signal = options.signal ?? neverAborted()
+    this.#signalSource = options.signal
     this.startedAt = Date.now()
     this.tenant = options.tenant
     this.#parentLogger = options.logger
+  }
+
+  get traceId(): string {
+    this.#traceId ??= randomHex(16)
+    return this.#traceId
+  }
+
+  get spanId(): string {
+    this.#spanId ??= randomHex(8)
+    return this.#spanId
+  }
+
+  get signal(): AbortSignal {
+    if (this.#signal === undefined) {
+      const source = this.#signalSource
+      this.#signal =
+        source === undefined ? neverAborted() : typeof source === "function" ? source() : source
+    }
+    return this.#signal
   }
 
   get scope(): ScopeState {
@@ -101,16 +130,26 @@ class LatticeContext implements Context {
     this.#state ??= new Map()
     return this.#state
   }
+
+  /**
+   * Whether anything has touched `state` yet.
+   *
+   * `state` is built lazily on first access, so a hot path that only wants to *read* a
+   * possible entry can check this first and skip both the map allocation and the lookup.
+   */
+  get hasState(): boolean {
+    return this.#state !== undefined
+  }
 }
 
-/** Builds a context, generating any correlation ids the caller did not supply. */
+/**
+ * Builds a context, generating any correlation ids the caller did not supply.
+ *
+ * Only the request id is generated eagerly (transports echo it on a response header);
+ * trace and span ids are minted on first read, typically by the logger.
+ */
 export function createContext(options: CreateContextOptions): Context {
-  return new LatticeContext(
-    options,
-    options.correlation?.requestId ?? `req_${randomHex(8)}`,
-    options.correlation?.traceId ?? randomHex(16),
-    options.correlation?.spanId ?? randomHex(8),
-  )
+  return new LatticeContext(options, options.correlation?.requestId ?? `req_${randomHex(8)}`)
 }
 
 let fallbackSignal: AbortSignal | undefined

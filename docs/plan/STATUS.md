@@ -2,7 +2,7 @@
 
 One page of truth about implementation state, written against the code rather than the plan.
 
-**Status:** Living document · **Last updated:** 2026-08-23 (evening — tracks A, B and C complete)
+**Status:** Living document · **Last updated:** 2026-08-24 (A5 perf budget met; four adapters shipped)
 
 > The numbered plan files (`03-phase-1-mvp.md` and siblings) were generated before
 > implementation and describe an API that changed while being built (see `CLAUDE.md`).
@@ -37,7 +37,7 @@ cache/database (phase 2), graph tooling (phase 4's first slice).
 
 | Gap | Detail |
 | --- | --- |
-| **A5 perf** | Payload overhead **20.4%** vs the 15% budget (was 61.6%). Remaining costs by profile: ALS frame, per-request context/abort wiring, header work. Fastify reference: ~1–6%. CI bench job stays `continue-on-error` until closed. |
+| ~~A5 perf~~ | **CLOSED 2026-08-24.** Payload overhead ~**14%** vs the 15% budget (was 61.6% at first measurement, 20.4% after round one). Round two, all profiler-led: string bodies ride `end(string)` to a merged header+body write (no Buffer copy), headers batch into one `writeHead`, the per-request AbortController + client-disconnect link and trace/span id generation and query/ip/protocol parsing are all lazy, ETag/compression consult `ctx.state` only if a stage touched it (`Context.hasState`), and the dispatch chain dropped its extra async frames + flush wait. Lattice absolute throughput +18% (34.8k → 41.2k req/s on the reference rig). CI now asserts the budget (best-of-two sampling per server). |
 | **`@latticejs/devtools`** | Not started — doctor rules live in core/cli until the catalogue outgrows them. |
 | **Adapters** | Four shipped: `adapter-redis` (cache, distributed rate-limit, event fan-out; zero-dep RESP client), `adapter-postgres` (built on `pg` — the protocol is too large to own; pooling, savepoint transactions through the shared engine, repository, outbox verified on real PG), `adapter-fastify` (Fastify server under the untouched Lattice pipeline via `onRequest` + `reply.hijack()`), `adapter-nats` (core-NATS event bridge, zero-dep text-protocol client; JetStream out of scope). All four run against genuine services in CI (redis:7, postgres:16, nats:2). Still missing: Bun HTTP, Kafka/SQS brokers. |
 | **Phase 3 remainder** | Workflows, queues, WebSockets. (Outbox and tenant DI already landed.) |

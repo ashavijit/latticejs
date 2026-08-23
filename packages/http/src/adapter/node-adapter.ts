@@ -26,40 +26,92 @@ import type { AdapterOptions, Dispatch, HttpAdapter, ListenOptions } from "./ada
 
 const EMPTY: Readonly<Record<string, never>> = Object.freeze({})
 
+/**
+ * Wraps `IncomingMessage` behind the framework's request surface.
+ *
+ * Only what routing needs (method, path, headers) is computed up front; the query map,
+ * client address and forwarded-protocol resolution live behind cached prototype getters, so
+ * a handler that never reads them never pays for them.
+ */
 class NodeRequest implements HttpRequest {
   readonly method: string
   readonly url: string
   readonly path: string
-  readonly query: Readonly<Record<string, QueryValue>>
   readonly headers: Readonly<Record<string, string | undefined>>
-  readonly protocol: string
-  readonly host: string
-  readonly ip: string
   readonly raw: IncomingMessage
-  readonly signal: AbortSignal
   params: Readonly<Record<string, string>> = EMPTY
   body: unknown = undefined
   cookies: Readonly<Record<string, string>> = EMPTY
+  #options: AdapterOptions
+  #addressOptions: ClientAddressOptions
+  #response: ServerResponse
+  #query: Readonly<Record<string, QueryValue>> | undefined = undefined
+  #protocol: string | undefined = undefined
+  #host: string | undefined = undefined
+  #ip: string | undefined = undefined
+  #signal: AbortSignal | undefined = undefined
 
   constructor(
     message: IncomingMessage,
     options: AdapterOptions,
     addressOptions: ClientAddressOptions,
-    signal: AbortSignal,
+    response: ServerResponse,
   ) {
     this.raw = message
-    this.signal = signal
     this.method = message.method ?? "GET"
     this.url = message.url ?? "/"
     this.path = normalizePath(this.url)
-    this.query = parseQuery(this.url)
     this.headers = normalizeHeaders(message.headers)
+    this.#options = options
+    this.#addressOptions = addressOptions
+    this.#response = response
+  }
 
-    const forwardedProto =
-      options.trustProxy === true ? this.headers["x-forwarded-proto"] : undefined
-    this.protocol = forwardedProto?.split(",")[0]?.trim() ?? "http"
-    this.host = this.headers["host"] ?? "localhost"
-    this.ip = clientAddress(this.headers, message.socket.remoteAddress ?? "", addressOptions)
+  /** Built on first read: the controller and close listener cost real time per request. */
+  get signal(): AbortSignal {
+    if (this.#signal === undefined) {
+      const abort = new AbortController()
+      const response = this.#response
+      if (response.destroyed && !response.writableEnded) {
+        abort.abort(new Error("Client disconnected before the response completed."))
+      } else {
+        response.once("close", () => {
+          if (!response.writableEnded) {
+            abort.abort(new Error("Client disconnected before the response completed."))
+          }
+        })
+      }
+      this.#signal = abort.signal
+    }
+    return this.#signal
+  }
+
+  get query(): Readonly<Record<string, QueryValue>> {
+    this.#query ??= parseQuery(this.url)
+    return this.#query
+  }
+
+  get protocol(): string {
+    if (this.#protocol === undefined) {
+      const forwarded =
+        this.#options.trustProxy === true ? this.headers["x-forwarded-proto"] : undefined
+      this.#protocol = forwarded?.split(",")[0]?.trim() ?? "http"
+    }
+    return this.#protocol
+  }
+
+  get host(): string {
+    this.#host ??= this.headers["host"] ?? "localhost"
+    return this.#host
+  }
+
+  get ip(): string {
+    this.#ip ??= clientAddress(
+      this.headers,
+      this.raw.socket.remoteAddress ?? "",
+      this.#addressOptions,
+    )
+    return this.#ip
   }
 
   header(name: string): string | undefined {
@@ -76,6 +128,14 @@ class NodeResponse implements HttpResponse {
   readonly raw: ServerResponse
   readonly #method: string
   #sent = false
+  #status = 200
+  // Headers accumulate in a plain object and reach Node in ONE writeHead call at send
+  // time: per-setHeader storage and validation was measured at 3x the header cost of the
+  // batched form. Names are lowercased on the way in so reads are exact-match.
+  #headers: Record<string, string | number | string[]> = Object.create(null) as Record<
+    string,
+    string | number | string[]
+  >
 
   constructor(response: ServerResponse, method: string) {
     this.raw = response
@@ -83,7 +143,7 @@ class NodeResponse implements HttpResponse {
   }
 
   get statusCode(): number {
-    return this.raw.statusCode
+    return this.#status
   }
 
   get sent(): boolean {
@@ -92,40 +152,45 @@ class NodeResponse implements HttpResponse {
 
   status(code: number): this {
     this.#assertOpen("status")
-    this.raw.statusCode = code
+    this.#status = code
     return this
   }
 
   header(name: string, value: string | readonly string[]): this {
     this.#assertOpen("header")
-    this.raw.setHeader(name, value as string | string[])
+    this.#headers[name.toLowerCase()] = value as string | string[]
     return this
   }
 
   appendHeader(name: string, value: string): this {
     this.#assertOpen("appendHeader")
-    const existing = this.raw.getHeader(name)
+    const key = name.toLowerCase()
+    const existing = this.#headers[key]
     if (existing === undefined) {
-      this.raw.setHeader(name, value)
+      this.#headers[key] = value
+    } else if (Array.isArray(existing)) {
+      existing.push(value)
     } else {
-      this.raw.setHeader(name, [
-        ...(Array.isArray(existing) ? existing : [String(existing)]),
-        value,
-      ])
+      this.#headers[key] = [String(existing), value]
     }
     return this
   }
 
   getHeader(name: string): string | readonly string[] | undefined {
-    const value = this.raw.getHeader(name)
+    const value = this.#headers[name.toLowerCase()]
     if (value === undefined) return undefined
     return Array.isArray(value) ? value : String(value)
   }
 
   removeHeader(name: string): this {
     this.#assertOpen("removeHeader")
-    this.raw.removeHeader(name)
+    // biome-ignore lint/performance/noDelete: #headers is a null-prototype dictionary, not a shaped object — delete is the correct removal here.
+    delete this.#headers[name.toLowerCase()]
     return this
+  }
+
+  #flush(): void {
+    this.raw.writeHead(this.#status, this.#headers)
   }
 
   type(contentType: string): this {
@@ -152,65 +217,65 @@ class NodeResponse implements HttpResponse {
     await this.send(JSON.stringify(body))
   }
 
-  async send(body?: ResponseBody): Promise<void> {
+  send(body?: ResponseBody): Promise<void> {
     this.#assertOpen("send")
     this.#sent = true
+    const headers = this.#headers
 
-    if (isBodyless(this.raw.statusCode) || this.#method === "HEAD") {
-      this.raw.removeHeader("content-length")
-      await finish(this.raw)
-      return
+    if (isBodyless(this.#status) || this.#method === "HEAD") {
+      // biome-ignore lint/performance/noDelete: removal must be real — writeHead would serialize an undefined value.
+      delete headers["content-length"]
+      this.#flush()
+      return finish(this.raw)
     }
 
     if (body === undefined || body === null) {
-      this.raw.setHeader("content-length", 0)
-      await finish(this.raw)
-      return
+      headers["content-length"] = 0
+      this.#flush()
+      return finish(this.raw)
     }
 
     if (typeof body === "string") {
-      const buffer = Buffer.from(body, "utf8")
-      if (this.getHeader("content-type") === undefined) {
-        this.type("text/plain; charset=utf-8")
-      }
-      this.raw.setHeader("content-length", buffer.byteLength)
-      await finish(this.raw, buffer)
-      return
+      headers["content-type"] ??= "text/plain; charset=utf-8"
+      // Passed through as a string: `end(string)` lets Node emit headers and body in a
+      // single write, with the UTF-8 encoding done at the socket instead of here.
+      headers["content-length"] = Buffer.byteLength(body)
+      this.#flush()
+      return finish(this.raw, body)
     }
 
     if (body instanceof Uint8Array) {
-      if (this.getHeader("content-type") === undefined) {
-        this.type("application/octet-stream")
-      }
-      this.raw.setHeader("content-length", body.byteLength)
-      await finish(this.raw, body)
-      return
+      headers["content-type"] ??= "application/octet-stream"
+      headers["content-length"] = body.byteLength
+      this.#flush()
+      return finish(this.raw, body)
     }
 
     if (isAsyncIterable(body)) {
-      if (this.getHeader("content-type") === undefined) {
-        this.type("application/octet-stream")
-      }
-      for await (const chunk of body) {
-        if (this.raw.destroyed) return
-        if (!this.raw.write(chunk)) await drain(this.raw)
-      }
-      await finish(this.raw)
-      return
+      headers["content-type"] ??= "application/octet-stream"
+      this.#flush()
+      return this.#stream(body)
     }
 
-    const serialized = Buffer.from(JSON.stringify(body), "utf8")
-    if (this.getHeader("content-type") === undefined) {
-      this.type("application/json")
+    const serialized = JSON.stringify(body)
+    headers["content-type"] ??= "application/json"
+    headers["content-length"] = Buffer.byteLength(serialized)
+    this.#flush()
+    return finish(this.raw, serialized)
+  }
+
+  async #stream(body: AsyncIterable<Uint8Array>): Promise<void> {
+    for await (const chunk of body) {
+      if (this.raw.destroyed) return
+      if (!this.raw.write(chunk)) await drain(this.raw)
     }
-    this.raw.setHeader("content-length", serialized.byteLength)
-    await finish(this.raw, serialized)
+    await finish(this.raw)
   }
 
   #assertOpen(operation: string): void {
     if (!this.#sent) return
     throw new Error(
-      `Cannot call ${operation}() after the response was sent (${this.raw.statusCode} ${statusText(this.raw.statusCode)}).`,
+      `Cannot call ${operation}() after the response was sent (${this.#status} ${statusText(this.#status)}).`,
     )
   }
 }
@@ -253,15 +318,8 @@ export class NodeHttpAdapter implements HttpAdapter {
         ? {}
         : { maxHeaderSize: this.#options.maxHeaderSize },
       (message, response) => {
-        const abort = new AbortController()
-        response.once("close", () => {
-          if (!response.writableEnded) {
-            abort.abort(new Error("Client disconnected before the response completed."))
-          }
-        })
-
         const handled = dispatch(
-          new NodeRequest(message, this.#options, this.#addressOptions, abort.signal),
+          new NodeRequest(message, this.#options, this.#addressOptions, response),
           new NodeResponse(response, message.method ?? "GET"),
         )
 
@@ -337,14 +395,21 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<Uint8Array> {
   return typeof value === "object" && value !== null && Symbol.asyncIterator in value
 }
 
-function finish(response: ServerResponse, body?: Uint8Array): Promise<void> {
-  return new Promise((resolve) => {
-    if (body === undefined) {
-      response.end(resolve)
-    } else {
-      response.end(body, resolve)
-    }
-  })
+const FLUSHED = Promise.resolve()
+
+/**
+ * Ends the response without waiting for the socket flush: `end()` has already accepted the
+ * whole body, Node delivers it on its own, and parking a promise until the "finish" event
+ * only delays the request's teardown by a turn of the event loop. Backpressure is the
+ * streaming path's concern, handled by `drain` before each chunk.
+ */
+function finish(response: ServerResponse, body?: Uint8Array | string): Promise<void> {
+  if (body === undefined) {
+    response.end()
+  } else {
+    response.end(body)
+  }
+  return FLUSHED
 }
 
 /**
