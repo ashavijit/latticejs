@@ -13,10 +13,17 @@ export default defineConfig({
       "@latticejs/cli": source("cli"),
       "@latticejs/events": source("events"),
       latticejs: source("latticejs"),
+      "@latticejs/adapter-redis": fileURLToPath(
+        new URL("./adapters/redis/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
-    include: ["packages/*/tests/**/*.test.ts", "packages/*/src/**/*.test.ts"],
+    include: [
+      "packages/*/tests/**/*.test.ts",
+      "packages/*/src/**/*.test.ts",
+      "adapters/*/tests/**/*.test.ts",
+    ],
     environment: "node",
     coverage: {
       provider: "v8",

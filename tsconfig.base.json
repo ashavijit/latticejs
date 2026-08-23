@@ -14,6 +14,7 @@
       "@latticejs/cli": ["./packages/cli/src/index.ts"],
       "@latticejs/events": ["./packages/events/src/index.ts"],
       "latticejs": ["./packages/latticejs/src/index.ts"],
+      "@latticejs/adapter-redis": ["./adapters/redis/src/index.ts"],
       "@latticejs/data/*": ["./packages/data/src/*/index.ts"]
     },
 

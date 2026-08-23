@@ -39,7 +39,7 @@ cache/database (phase 2), graph tooling (phase 4's first slice).
 | --- | --- |
 | **A5 perf** | Payload overhead **20.4%** vs the 15% budget (was 61.6%). Remaining costs by profile: ALS frame, per-request context/abort wiring, header work. Fastify reference: ~1–6%. CI bench job stays `continue-on-error` until closed. |
 | **`@latticejs/devtools`** | Not started — doctor rules live in core/cli until the catalogue outgrows them. |
-| **Adapters** | No `adapters/` yet: Fastify/Bun HTTP, Redis cache, Postgres, broker-backed event buses. |
+| **Adapters** | `adapter-redis` shipped (cache, distributed rate-limit, event fan-out; zero-dep RESP client, real-Redis CI). Still missing: Fastify/Bun HTTP, Postgres, broker event buses. |
 | **Phase 3 remainder** | Workflows, queues, WebSockets. (Outbox and tenant DI already landed.) |
 | **Docs site** | `docs/packages/*` are now accurate; a rendered site (Starlight) is not set up. |
 
