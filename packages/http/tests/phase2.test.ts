@@ -78,7 +78,15 @@ describe("health probes", () => {
       name: "app",
       imports: [HttpModule.forRoot({ health: { timeoutMs: 50 } })],
       providers: [
-        { provide: HEALTHY, useValue: { onHealthCheck: () => new Promise<boolean>(() => {}) } },
+        {
+          provide: HEALTHY,
+          useValue: {
+            onHealthCheck: () =>
+              new Promise<boolean>(() => {
+                /* never settles — the probe must time it out */
+              }),
+          },
+        },
       ],
       exports: [HEALTHY],
     })

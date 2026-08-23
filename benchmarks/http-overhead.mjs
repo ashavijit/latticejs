@@ -75,7 +75,7 @@ console.log(
   CONNECTIONS,
   BUDGET * 100,
 )
-const echo = await scenario("echo", "/users")
+await scenario("echo", "/users") // reported as the fixed-cost floor, not asserted
 const payload = await scenario("payload", "/users/catalog")
 
 const withinBudget = payload < BUDGET

@@ -1,5 +1,4 @@
 import { type AnySchema, isDto, type JsonSchema } from "@latticejs/data"
-import type { RouteContract } from "../contract/route-contract.js"
 import type { CompiledRoute } from "../router/router.js"
 
 export interface OpenApiInfo {
