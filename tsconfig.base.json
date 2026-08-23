@@ -15,6 +15,9 @@
       "@latticejs/events": ["./packages/events/src/index.ts"],
       "latticejs": ["./packages/latticejs/src/index.ts"],
       "@latticejs/adapter-redis": ["./adapters/redis/src/index.ts"],
+      "@latticejs/adapter-postgres": ["./adapters/postgres/src/index.ts"],
+      "@latticejs/adapter-fastify": ["./adapters/fastify/src/index.ts"],
+      "@latticejs/adapter-nats": ["./adapters/nats/src/index.ts"],
       "@latticejs/data/*": ["./packages/data/src/*/index.ts"]
     },
 

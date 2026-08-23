@@ -18,10 +18,30 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      postgres:
+        image: postgres:16-alpine
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: lattice
+          POSTGRES_PASSWORD: lattice
+          POSTGRES_DB: lattice
+        options: >-
+          --health-cmd "pg_isready -U lattice"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      nats:
+        image: nats:2-alpine
+        ports:
+          - 4222:4222
     env:
-      # The adapter suite runs against this genuine Redis; locally it falls back to an
-      # in-process RESP server speaking the same wire protocol.
+      # The adapter suites run against these genuine services; locally they fall back to
+      # in-process fakes speaking the same wire protocols (Postgres integration is skipped
+      # outright — there is no wire fake for pg).
       REDIS_URL: redis://127.0.0.1:6379
+      PG_URL: postgres://lattice:lattice@127.0.0.1:5432/lattice
+      NATS_URL: nats://127.0.0.1:4222
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

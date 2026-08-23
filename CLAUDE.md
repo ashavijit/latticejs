@@ -3,8 +3,9 @@
 **LatticeJS** is a modular TypeScript application runtime: NestJS-class capability, built around a
 first-class **Application Graph** instead of scattered decorator metadata.
 
-Implemented and tested: `core`, `http`, `data`, `events`, `cli`, and the `latticejs`
-meta-package — 236 tests, CI, changesets, benchmarks. Not started: `devtools`, `adapters/`.
+Implemented and tested: `core`, `http`, `data`, `events`, `cli`, the `latticejs`
+meta-package, and four adapters (`adapters/{redis,postgres,fastify,nats}`) — 267 tests, CI
+with real service containers, changesets, benchmarks. Not started: `devtools`.
 `docs/packages/*.md` are rewritten from the implementation and accurate as of 2026-08-23;
 `docs/plan/STATUS.md` is the live status page. The numbered plan files are historical.
 

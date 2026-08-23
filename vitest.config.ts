@@ -16,6 +16,15 @@ export default defineConfig({
       "@latticejs/adapter-redis": fileURLToPath(
         new URL("./adapters/redis/src/index.ts", import.meta.url),
       ),
+      "@latticejs/adapter-postgres": fileURLToPath(
+        new URL("./adapters/postgres/src/index.ts", import.meta.url),
+      ),
+      "@latticejs/adapter-fastify": fileURLToPath(
+        new URL("./adapters/fastify/src/index.ts", import.meta.url),
+      ),
+      "@latticejs/adapter-nats": fileURLToPath(
+        new URL("./adapters/nats/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
