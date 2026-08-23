@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { createServer, type Server, type Socket } from "node:net"
 import { asNumber, asString, RespDecoder, type RespValue } from "@latticejs/adapter-redis"
 
@@ -15,6 +16,7 @@ export class FakeRedis {
   readonly #sets = new Map<string, Set<string>>()
   readonly #hashes = new Map<string, Map<string, string>>()
   readonly #subscribers = new Map<string, Set<Socket>>()
+  readonly #scripts = new Map<string, string>()
   #server: Server | undefined
   port = 0
 
@@ -117,8 +119,21 @@ export class FakeRedis {
         return array([bulk("0"), array(keys.map((key) => bulk(key)))])
       }
 
-      case "EVAL":
+      case "EVAL": {
+        const [script = ""] = args
+        this.#scripts.set(sha1(script), script)
         return this.#evaluateScript(args, now)
+      }
+
+      case "EVALSHA": {
+        const script = this.#scripts.get(args[0] ?? "")
+        if (script === undefined) return error("NOSCRIPT No matching script.")
+        return this.#evaluateScript([script, ...args.slice(1)], now)
+      }
+
+      case "HANG":
+        // Test-only: never reply, so the client's timeout/teardown path can be exercised.
+        return undefined
 
       case "SUBSCRIBE": {
         const channel = args[0] ?? ""
@@ -147,6 +162,17 @@ export class FakeRedis {
 
   #evaluateScript(args: string[], now: number): Buffer {
     const [script = "", , key = "", ...scriptArgs] = args
+
+    if (script.includes("SMEMBERS")) {
+      // The cache's atomic tag-invalidation script.
+      const members = this.#sets.get(key) ?? new Set()
+      let removed = 0
+      for (const member of members) {
+        if (this.#strings.delete(member)) removed += 1
+      }
+      this.#sets.delete(key)
+      return integer(removed)
+    }
 
     if (script.includes("INCR")) {
       // The fixed-window script.
@@ -177,6 +203,10 @@ export class FakeRedis {
     this.#hashes.set(key, hash)
     return array([integer(allowed), integer(Math.floor(refilled))])
   }
+}
+
+function sha1(text: string): string {
+  return createHash("sha1").update(text).digest("hex")
 }
 
 function simple(text: string): Buffer {

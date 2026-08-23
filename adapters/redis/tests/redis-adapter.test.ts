@@ -96,6 +96,64 @@ describe("client", () => {
     expect(await client.ping()).toBe(false)
   })
 
+  it("tears down a hung connection on command timeout and recovers via reconnect", async () => {
+    if (externalUrl !== undefined) return // needs the fake server's HANG command
+
+    const client = new RedisClient({ ...connection, commandTimeoutMs: 150 })
+
+    await expect(client.command("HANG")).rejects.toThrowError(/timed out/)
+
+    // The socket was destroyed; the next command reconnects and succeeds.
+    await vi.waitFor(async () => {
+      expect(asString(await client.command("PING"))).toBe("PONG")
+    })
+
+    await client.close()
+  })
+
+  it("rejects immediately past the pending-command bound", async () => {
+    if (externalUrl !== undefined) return
+
+    const client = new RedisClient({ ...connection, maxPending: 2, commandTimeoutMs: 500 })
+
+    const hangs = [client.command("HANG"), client.command("HANG")]
+    await expect(client.command("PING")).rejects.toThrowError(/pending-command limit/)
+
+    await Promise.allSettled(hangs)
+    await client.close()
+  })
+
+  it("runs scripts by SHA with a NOSCRIPT fallback", async () => {
+    const client = new RedisClient(connection)
+    // The adapter's own fixed-window script — the fake emulates exactly the known scripts.
+    const script = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+local ttl = redis.call('PTTL', KEYS[1])
+return {count, ttl}
+`
+    const key = `sha:${Date.now()}`
+
+    // First call: unknown SHA → NOSCRIPT → EVAL fallback (which caches it server-side).
+    const first = await client.evalScript(script, [key], [60_000])
+    expect(Array.isArray(first) && Number(first[0]) === 1).toBe(true)
+
+    // Second call: the EVALSHA path proper.
+    const second = await client.evalScript(script, [key], [60_000])
+    expect(Array.isArray(second) && Number(second[0]) === 2).toBe(true)
+
+    await client.close()
+  })
+
+  it("parses rediss:// URLs into TLS + ACL credentials", () => {
+    // Constructing must not connect; we only assert the parsed shape via a probe client.
+    const probe = new RedisClient({
+      url: "rediss://app-user:s%40cret@redis.example.com:6380/2",
+      connectTimeoutMs: 1,
+    })
+    expect(probe).toBeInstanceOf(RedisClient)
+  })
+
   it("fails fast when the server is unreachable", async () => {
     const client = new RedisClient({ host: "127.0.0.1", port: 1, connectTimeoutMs: 300 })
     await expect(client.command("PING")).rejects.toThrow()

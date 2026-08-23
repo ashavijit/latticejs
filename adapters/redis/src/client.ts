@@ -1,13 +1,30 @@
-import { connect, type Socket } from "node:net"
+import { createHash } from "node:crypto"
+import { connect as connectTcp, type Socket } from "node:net"
+import { type ConnectionOptions, connect as connectTls } from "node:tls"
 import { asString, encodeCommand, RespDecoder, RespError, type RespValue } from "./resp.js"
 
 export interface RedisClientOptions {
   host?: string
   port?: number
-  /** Full URL, overriding host/port: `redis://[:password@]host:port[/db]`. */
+  /** Full URL, overriding host/port: `redis[s]://[user[:password]@]host:port[/db]`. */
   url?: string
+  /** ACL username (Redis ≥ 6). Omit for the classic password-only `AUTH`. */
+  username?: string
   password?: string
   database?: number
+  /**
+   * TLS, as required by most managed Redis (ElastiCache in-transit encryption, Upstash,
+   * Azure). `true` for defaults, or node `ConnectionOptions` for custom CAs / mTLS.
+   * A `rediss://` URL turns this on automatically.
+   */
+  tls?: boolean | ConnectionOptions
+  /**
+   * Reject immediately once this many commands await replies.
+   *
+   * A hung server otherwise accumulates callers without bound; bounded-and-failing beats
+   * unbounded-and-silent.
+   */
+  maxPending?: number
   /** Per-command timeout in milliseconds. */
   commandTimeoutMs?: number
   connectTimeoutMs?: number
@@ -72,12 +89,25 @@ export class RedisClient {
     if (socket === undefined) throw new Error("Redis connection is not available.")
 
     return new Promise<RespValue>((resolve, reject) => {
+      const maxPending = this.#options.maxPending ?? 10_000
+      if (this.#pending.length >= maxPending) {
+        reject(
+          new Error(`Redis pending-command limit (${maxPending}) reached; is the server hung?`),
+        )
+        return
+      }
+
       const timeoutMs = this.#options.commandTimeoutMs ?? 5_000
       const entry: Pending = {
         resolve,
         reject,
         timer: setTimeout(() => {
           reject(new Error(`Redis command timed out after ${timeoutMs}ms: ${String(parts[0])}`))
+          // A server that cannot answer within the deadline is treated as a broken
+          // connection: destroying the socket fails the other in-flight commands fast and
+          // hands recovery to the reconnect path, instead of every caller queueing up to
+          // serve its own full timeout against a hung peer.
+          socket.destroy()
         }, timeoutMs),
       }
       entry.timer?.unref?.()
@@ -120,6 +150,26 @@ export class RedisClient {
     await this.#subscriber.command("SUBSCRIBE", channel)
   }
 
+  /**
+   * Runs a Lua script by SHA, falling back to `EVAL` (which also caches it server-side) on
+   * `NOSCRIPT` — the full script crosses the wire once per server, not once per call.
+   */
+  async evalScript(
+    script: string,
+    keys: readonly string[],
+    args: readonly (string | number)[],
+  ): Promise<RespValue> {
+    const sha = shaOf(script)
+    try {
+      return await this.command("EVALSHA", sha, keys.length, ...keys, ...args)
+    } catch (error) {
+      if (error instanceof RespError && error.message.startsWith("NOSCRIPT")) {
+        return this.command("EVAL", script, keys.length, ...keys, ...args)
+      }
+      throw error
+    }
+  }
+
   /** True once a PING round-trips. */
   async ping(): Promise<boolean> {
     try {
@@ -144,7 +194,16 @@ export class RedisClient {
     if (this.#closed) throw new Error("Redis client is closed.")
 
     await new Promise<void>((resolve, reject) => {
-      const socket = connect({ host: this.#options.host, port: this.#options.port })
+      const tls = this.#options.tls
+      const socket =
+        tls === undefined || tls === false
+          ? connectTcp({ host: this.#options.host, port: this.#options.port })
+          : connectTls({
+              host: this.#options.host,
+              port: this.#options.port,
+              servername: this.#options.host,
+              ...(tls === true ? {} : tls),
+            })
       const connectTimer = setTimeout(() => {
         socket.destroy()
         reject(
@@ -153,9 +212,12 @@ export class RedisClient {
       }, this.#options.connectTimeoutMs ?? 3_000)
       connectTimer.unref?.()
 
-      socket.once("connect", () => {
+      const ready =
+        this.#options.tls === undefined || this.#options.tls === false ? "connect" : "secureConnect"
+      socket.once(ready, () => {
         clearTimeout(connectTimer)
         socket.setNoDelay(true)
+        socket.setKeepAlive(true, 30_000)
         this.#socket = socket
         this.#decoder = new RespDecoder()
         this.#reconnectAttempts = 0
@@ -172,8 +234,11 @@ export class RedisClient {
     })
 
     if (this.#options.password !== undefined) {
-      const reply = await this.command("AUTH", this.#options.password)
-      if (reply instanceof RespError) throw reply
+      const credentials =
+        this.#options.username === undefined
+          ? [this.#options.password]
+          : [this.#options.username, this.#options.password]
+      await this.command("AUTH", ...credentials)
     }
     if (this.#options.database !== undefined && this.#options.database !== 0) {
       await this.command("SELECT", this.#options.database)
@@ -254,12 +319,27 @@ export class RedisClient {
   }
 }
 
+const SCRIPT_SHAS = new Map<string, string>()
+
+function shaOf(script: string): string {
+  let sha = SCRIPT_SHAS.get(script)
+  if (sha === undefined) {
+    sha = createHash("sha1").update(script).digest("hex")
+    SCRIPT_SHAS.set(script, sha)
+  }
+  return sha
+}
+
 function parseRedisUrl(url: string): Partial<RedisClientOptions> {
   const parsed = new URL(url)
   const database = parsed.pathname.length > 1 ? Number(parsed.pathname.slice(1)) : undefined
   return {
     host: parsed.hostname === "" ? "127.0.0.1" : parsed.hostname,
     port: parsed.port === "" ? 6379 : Number(parsed.port),
+    ...(parsed.protocol === "rediss:" ? { tls: true } : {}),
+    ...(parsed.username === "" || parsed.username === "default"
+      ? {}
+      : { username: decodeURIComponent(parsed.username) }),
     ...(parsed.password === "" ? {} : { password: decodeURIComponent(parsed.password) }),
     ...(database === undefined || Number.isNaN(database) ? {} : { database }),
   }

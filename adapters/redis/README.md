@@ -31,5 +31,20 @@ Semantics worth knowing:
   misses messages — that is Redis, not the adapter; relay from the Outbox when delivery
   must survive restarts.
 
+## Production posture
+
+Supported: TLS (`rediss://` or `tls: true | ConnectionOptions` — required by ElastiCache
+in-transit encryption, Upstash, Azure), ACL usernames (Redis ≥ 6), `EVALSHA` script caching
+with `NOSCRIPT` fallback, TCP keepalive, bounded pending queue (`maxPending`, default
+10 000), and hung-server teardown: a command that exceeds its deadline destroys the
+connection so every in-flight caller fails fast and recovery goes through reconnect —
+instead of each caller serving its own full timeout against a dead peer. Tag invalidation
+is a single atomic Lua pass.
+
+**Explicit non-goals (for now): Redis Cluster and Sentinel.** This client targets a single
+endpoint — which covers self-hosted primaries and every managed offering that fronts the
+cluster with one address. If your deployment hands out `MOVED` redirects, use a proxying
+endpoint or wait for the cluster-aware client.
+
 Tests run against real Redis when `REDIS_URL` is set (CI does) and an in-process RESP
 server otherwise — same suite, same client, same wire protocol.

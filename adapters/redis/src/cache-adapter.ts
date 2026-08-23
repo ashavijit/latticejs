@@ -7,6 +7,16 @@ export interface RedisCacheOptions extends RedisClientOptions {
   keyPrefix?: string
 }
 
+const INVALIDATE_TAG = `
+local keys = redis.call('SMEMBERS', KEYS[1])
+local removed = 0
+for i = 1, #keys do
+  removed = removed + redis.call('DEL', keys[i])
+end
+redis.call('DEL', KEYS[1])
+return removed
+`
+
 interface StoredEntry {
   value: unknown
   expiresAt: number | null
@@ -115,19 +125,10 @@ export class RedisCacheAdapter implements CacheAdapter {
   }
 
   async invalidateTag(tag: string): Promise<number> {
-    const members = await this.#client.command("SMEMBERS", this.#tagKey(tag))
-    const keys = (Array.isArray(members) ? members : [])
-      .map((entry) => asString(entry))
-      .filter((entry): entry is string => entry !== null)
-
-    if (keys.length === 0) {
-      await this.#client.command("DEL", this.#tagKey(tag))
-      return 0
-    }
-
-    const removed = asNumber(await this.#client.command("DEL", ...keys))
-    await this.#client.command("DEL", this.#tagKey(tag))
-    return removed
+    // One atomic pass: read-members-then-delete from the client leaves a window where a
+    // concurrent set() survives its own tag's invalidation.
+    const reply = await this.#client.evalScript(INVALIDATE_TAG, [this.#tagKey(tag)], [])
+    return asNumber(reply)
   }
 
   async size(): Promise<number> {

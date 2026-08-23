@@ -102,12 +102,10 @@ export class RedisRateLimitStore {
   }
 
   async #consumeFixedWindow(key: string, cost: number, now: number): Promise<RateLimitVerdict> {
-    const reply = await this.#client.command(
-      "EVAL",
+    const reply = await this.#client.evalScript(
       FIXED_WINDOW,
-      1,
-      `${this.#prefix}${key}`,
-      this.#windowMs,
+      [`${this.#prefix}${key}`],
+      [this.#windowMs],
     )
 
     const [count, ttl] = Array.isArray(reply) ? reply : [0, this.#windowMs]
@@ -123,14 +121,10 @@ export class RedisRateLimitStore {
   }
 
   async #consumeTokenBucket(key: string, now: number): Promise<RateLimitVerdict> {
-    const reply = await this.#client.command(
-      "EVAL",
+    const reply = await this.#client.evalScript(
       TOKEN_BUCKET,
-      1,
-      `${this.#prefix}${key}`,
-      this.#limit,
-      this.#windowMs,
-      now,
+      [`${this.#prefix}${key}`],
+      [this.#limit, this.#windowMs, now],
     )
 
     const [allowed, remaining] = Array.isArray(reply) ? reply : [0, 0]
