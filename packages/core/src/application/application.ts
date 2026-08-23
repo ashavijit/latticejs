@@ -8,6 +8,7 @@ import type {
   ApplicationGraph,
   DependencyEdge,
   EventNode,
+  QueueNode,
   RouteNode,
   WorkflowNode,
 } from "../graph/nodes.js"
@@ -139,6 +140,7 @@ export class Application {
     const routes: RouteNode[] = []
     const events: EventNode[] = []
     const workflows: WorkflowNode[] = []
+    const queues: QueueNode[] = []
     const edges: DependencyEdge[] = [...base.dependencies]
 
     for (const plugin of plugins) {
@@ -149,6 +151,7 @@ export class Application {
         addRoutes: (nodes) => routes.push(...nodes),
         addEvents: (nodes) => events.push(...nodes),
         addWorkflows: (nodes) => workflows.push(...nodes),
+        addQueues: (nodes) => queues.push(...nodes),
         addEdges: (contributed) => edges.push(...contributed),
       })
     }
@@ -158,6 +161,7 @@ export class Application {
       routes: Object.freeze(routes),
       events: Object.freeze(events),
       workflows: Object.freeze(workflows),
+      queues: Object.freeze(queues),
       dependencies: Object.freeze(edges),
     })
 
@@ -244,6 +248,7 @@ export class Application {
     const routes: RouteNode[] = []
     const events: EventNode[] = []
     const workflows: WorkflowNode[] = []
+    const queues: QueueNode[] = []
     const edges: DependencyEdge[] = [...base.dependencies]
 
     for (const plugin of plugins) {
@@ -254,6 +259,7 @@ export class Application {
         addRoutes: (nodes) => routes.push(...nodes),
         addEvents: (nodes) => events.push(...nodes),
         addWorkflows: (nodes) => workflows.push(...nodes),
+        addQueues: (nodes) => queues.push(...nodes),
         addEdges: (contributed) => edges.push(...contributed),
       })
     }
@@ -263,6 +269,7 @@ export class Application {
       routes: Object.freeze(routes),
       events: Object.freeze(events),
       workflows: Object.freeze(workflows),
+      queues: Object.freeze(queues),
       dependencies: Object.freeze(edges),
     })
 

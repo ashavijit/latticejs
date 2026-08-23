@@ -13,6 +13,7 @@ export interface MetadataCounts {
   readonly routes: number
   readonly events: number
   readonly workflows: number
+  readonly queues: number
   readonly edges: number
   readonly tenantVariants: number
 }
@@ -96,6 +97,11 @@ export interface AppMetadata {
     readonly steps: readonly string[]
     readonly trigger: string | null
   }[]
+  readonly queues: readonly {
+    readonly id: string
+    readonly name: string
+    readonly workers: number
+  }[]
   readonly diagnostics: readonly MetadataDiagnostic[]
 }
 
@@ -139,6 +145,7 @@ export function buildMetadata(input: BuildMetadataInput): AppMetadata {
       routes: graph.routes.length,
       events: graph.events.length,
       workflows: graph.workflows.length,
+      queues: graph.queues.length,
       edges: graph.dependencies.length,
       tenantVariants: graph.providers.filter((node) => node.variantOf !== undefined).length,
     },
@@ -192,6 +199,9 @@ export function buildMetadata(input: BuildMetadataInput): AppMetadata {
         steps: [...node.steps],
         trigger: node.trigger,
       })),
+    queues: [...graph.queues]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((node) => ({ id: node.id, name: node.name, workers: node.workers })),
     diagnostics: [...input.issues]
       .sort((a, b) => a.rule.localeCompare(b.rule) || a.message.localeCompare(b.message))
       .map((issue) => ({

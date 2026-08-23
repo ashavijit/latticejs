@@ -347,6 +347,7 @@ describe("app.config.metadata.json", () => {
     ],
     events: [],
     workflows: [],
+    queues: [],
     dependencies: [],
   }
 
@@ -395,6 +396,7 @@ describe("app.config.metadata.json", () => {
       routes: 1,
       events: 0,
       workflows: 0,
+      queues: 0,
       edges: 0,
       tenantVariants: 0,
     })

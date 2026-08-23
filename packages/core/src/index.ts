@@ -102,6 +102,8 @@ export {
   type ProviderNode,
   type ProviderRole,
   providerId,
+  type QueueNode,
+  queueId,
   type RouteNode,
   routeId,
   type Visibility,

@@ -4,6 +4,7 @@ import type {
   ApplicationGraph,
   DependencyEdge,
   EventNode,
+  QueueNode,
   RouteNode,
   WorkflowNode,
 } from "../graph/nodes.js"
@@ -26,6 +27,8 @@ export interface PluginSetupContext {
   addEvents(nodes: readonly EventNode[]): void
   /** Adds workflow nodes contributed by an orchestration package. */
   addWorkflows(nodes: readonly WorkflowNode[]): void
+  /** Adds queue nodes contributed by a jobs package. */
+  addQueues(nodes: readonly QueueNode[]): void
   /** Adds edges between any nodes already in the graph. */
   addEdges(edges: readonly DependencyEdge[]): void
 }

@@ -27,11 +27,29 @@ export {
   readEventHandlers,
 } from "./handler.js"
 export {
+  defineWorker,
+  type EnqueueOptions,
+  type JobContext,
+  JobQueue,
+  type JobQueueOptions,
+  type JobRecord,
+  type JobStatus,
+  type WorkerOptions,
+} from "./job-queue.js"
+export { InMemoryRepository } from "./memory-repository.js"
+export {
   Outbox,
   type OutboxOptions,
   type OutboxRecord,
   publishAfterCommit,
 } from "./outbox.js"
+export {
+  type AnyQueueDefinition,
+  defineQueue,
+  type QueueDefinition,
+  type QueuePayload,
+} from "./queue.js"
+export { JOB_QUEUE, QueuesModule, type QueuesModuleOptions } from "./queues-module.js"
 export { DEFAULT_RETRY, type ResolvedRetry, type RetryOptions, resolveRetry } from "./retry.js"
 export {
   defineWorkflow,

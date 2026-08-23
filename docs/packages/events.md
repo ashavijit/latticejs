@@ -139,3 +139,44 @@ second run.
 In the graph: each workflow is a `workflow:<name>` node listing its steps, with a
 `triggers` edge from its trigger event — `lattice graph` and `app.config.metadata.json`
 show both.
+
+## Queues — persistent background jobs
+
+```ts
+const SendEmail = defineQueue("send-email", { to: string(), subject: string() })
+
+@Module({
+  imports: [
+    QueuesModule.forRoot({
+      store: db.repository("jobs"),                 // in-memory by default
+      workers: [
+        defineWorker({
+          queue: SendEmail,
+          concurrency: 4,
+          retry: { attempts: 5 },
+          handle: ({ payload, jobId }) => mailer.send(payload, { idempotencyKey: jobId }),
+        }),
+      ],
+    }),
+  ],
+})
+class AppModule {}
+
+const jobs = await app.resolve(JOB_QUEUE)
+await jobs.enqueue(SendEmail, { to: "a@example.com", subject: "Welcome" }, {
+  delayMs: 5_000,                                   // scheduled jobs
+  idempotencyKey: `welcome:${userId}`,              // enqueue-twice is a no-op
+})
+```
+
+Payloads validate against the queue's contract **at enqueue time** — a malformed job blames
+its producer, not a worker at 3am. Failed jobs stay in the store as `status: "failed"` with
+their last error (the dead-letter surface); `jobs.retryFailed()` re-arms them. At startup
+the module returns crashed `active` jobs to `pending`; shutdown stops polling and waits for
+in-flight handlers.
+
+Semantics: **at-least-once**, `jobId` as the idempotency key. The claim is read-then-update
+— correct for single-process deployments; multiple polling replicas against one store need
+atomic claims (`FOR UPDATE SKIP LOCKED`) and are out of scope for the built-in engine.
+
+In the graph: each queue is a `queue:<name>` node with its worker count.

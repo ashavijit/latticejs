@@ -87,6 +87,14 @@ export interface WorkflowNode {
   readonly trigger: string | null
 }
 
+export interface QueueNode {
+  readonly id: string
+  readonly name: string
+  readonly module: string
+  /** Workers subscribed to this queue. */
+  readonly workers: number
+}
+
 export type EdgeKind = "provides" | "imports" | "handles" | "emits" | "consumes" | "triggers"
 
 export interface DependencyEdge {
@@ -111,6 +119,7 @@ export interface ApplicationGraph {
   readonly routes: readonly RouteNode[]
   readonly events: readonly EventNode[]
   readonly workflows: readonly WorkflowNode[]
+  readonly queues: readonly QueueNode[]
   readonly dependencies: readonly DependencyEdge[]
 }
 
@@ -137,4 +146,9 @@ export function eventId(name: string): string {
 /** Builds the stable id for a workflow node. */
 export function workflowId(name: string): string {
   return `workflow:${name}`
+}
+
+/** Builds the stable id for a queue node. */
+export function queueId(name: string): string {
+  return `queue:${name}`
 }
