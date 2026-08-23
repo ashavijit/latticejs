@@ -10,7 +10,7 @@ export default defineConfig({
         "A modular TypeScript application runtime built around a first-class Application Graph.",
       social: { github: "https://github.com/ashavijit/latticejs" },
       sidebar: [
-        { label: "Start here", items: [{ label: "Overview", slug: "index" }] },
+        { label: "Start here", items: [{ label: "Overview", link: "/" }] },
         { label: "Packages", autogenerate: { directory: "packages" } },
         { label: "Guides", autogenerate: { directory: "guides" } },
         { label: "Architecture decisions", autogenerate: { directory: "adr" }, collapsed: true },
