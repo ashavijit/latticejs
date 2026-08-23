@@ -1,0 +1,36 @@
+---
+title: LatticeJS
+description: A modular TypeScript application runtime built around a first-class Application Graph.
+template: splash
+hero:
+  tagline: The Application Graph is the framework — every module, provider, route, event, workflow and queue is a serializable node you can inspect, diff and validate.
+  actions:
+    - text: Framework guide
+      link: /guides/framework-guide/
+      icon: right-arrow
+    - text: GitHub
+      link: https://github.com/ashavijit/latticejs
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components"
+
+<CardGrid stagger>
+  <Card title="Graph-first" icon="puzzle">
+    `Application.inspect()` produces the whole app as JSON — no boot, no side effects. The
+    CLI, doctor, OpenAPI and devtools all read the same structure.
+  </Card>
+  <Card title="Standard decorators, dual API" icon="seti:typescript">
+    TC39 decorators only — no reflect-metadata — and every capability also works through
+    `defineX()` functions producing identical graph nodes.
+  </Card>
+  <Card title="Batteries included" icon="rocket">
+    Radix-tree router, 11 middleware, contracts + OpenAPI 3.1, five-scope DI, multi-tenancy,
+    events with outbox, durable workflows, job queues, WebSockets.
+  </Card>
+  <Card title="Honest performance" icon="approve-check">
+    Cold start under 30 ms; HTTP overhead benchmarked against raw `node:http` in CI with the
+    budget printed on every run.
+  </Card>
+</CardGrid>
