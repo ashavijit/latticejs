@@ -1,0 +1,38 @@
+import { fileURLToPath } from "node:url"
+import { defineConfig } from "vitest/config"
+
+const source = (name: string): string =>
+  fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url))
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@latticejs/core": source("core"),
+      "@latticejs/http": source("http"),
+      "@latticejs/data": source("data"),
+      "@latticejs/cli": source("cli"),
+      "@latticejs/events": source("events"),
+      latticejs: source("latticejs"),
+    },
+  },
+  test: {
+    include: ["packages/*/tests/**/*.test.ts", "packages/*/src/**/*.test.ts"],
+    environment: "node",
+    coverage: {
+      provider: "v8",
+      include: ["packages/*/src/**/*.ts"],
+      exclude: [
+        "packages/*/src/**/index.ts",
+        "packages/*/src/**/*.d.ts",
+        "packages/cli/src/bin.ts",
+        "packages/latticejs/src/**",
+      ],
+      thresholds: {
+        lines: 80,
+        functions: 80,
+        branches: 75,
+        statements: 80,
+      },
+    },
+  },
+})

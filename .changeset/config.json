@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.0.0/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    [
+      "@latticejs/core",
+      "@latticejs/http",
+      "@latticejs/data",
+      "@latticejs/events",
+      "@latticejs/cli",
+      "latticejs"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": ["@latticejs/example-rest-api", "@latticejs/benchmarks"]
+}

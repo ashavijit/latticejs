@@ -1,0 +1,396 @@
+import {
+  type ApplicationGraph,
+  type Container,
+  createContext,
+  type Logger,
+  runInContext,
+  type ScopeState,
+  type Tenant,
+  type TenantRegistry,
+  type TenantResolver,
+  type TenantScopeManager,
+  type Transport,
+  type TransportAddress,
+} from "@latticejs/core"
+import type { HttpAdapter } from "../adapter/adapter.js"
+import type { HttpContext, RouteInfo } from "../context/http-context.js"
+import { NotFound, toErrorResponse } from "../errors/http-errors.js"
+import type { HttpRequest } from "../http/request.js"
+import type { HttpResponse } from "../http/response.js"
+import { defaultSuccessStatus, isBodyless } from "../http/status.js"
+import { ABORT_CONTROLLER, COMPRESSION_POLICY, ETAG_POLICY } from "../internal/keys.js"
+import { type CompressionPolicy, compress, negotiateEncoding } from "../middleware/compression.js"
+import { computeEtag, type EtagPolicy, matchesEtag } from "../middleware/etag.js"
+import { readCorrelation } from "../middleware/request-id.js"
+import type { Router } from "../router/router.js"
+
+export interface TenancyBinding {
+  readonly resolver: TenantResolver
+  readonly registry: TenantRegistry
+  readonly scopes: TenantScopeManager
+  readonly required: boolean
+  readonly fallback: Tenant | undefined
+}
+
+export interface HttpTransportOptions {
+  port: number
+  host: string
+  adapter: HttpAdapter
+  router: Router
+  container: Container
+  logger: Logger
+  graph: ApplicationGraph
+  tenancy?: TenancyBinding | undefined
+  /** How long in-flight requests get to finish during shutdown. */
+  shutdownGraceMs?: number
+  /** Response header to echo the request id on, or `false` to disable. */
+  echoRequestId?: string | false
+  /**
+   * Publish the abort controller into `ctx.state` for the timeout stage.
+   *
+   * Off unless a stage needs it: the publish is what forces the lazy state map into
+   * existence on every request.
+   */
+  exposeAbortController?: boolean
+}
+
+/**
+ * Serves the compiled routing table over an adapter.
+ *
+ * One request is one pass: resolve the tenant, open a request scope, build the context, match
+ * the route, run its pre-composed pipeline, serialize whatever came back. Every scope opened
+ * here is closed in a `finally`, so a throwing handler cannot leak a database connection.
+ */
+export class HttpTransport implements Transport {
+  readonly name = "http"
+  port: number
+  host: string
+  readonly #options: HttpTransportOptions
+  readonly #adapter: HttpAdapter
+  readonly #router: Router
+  readonly #logger: Logger
+  #inFlight = 0
+  #draining = false
+
+  constructor(options: HttpTransportOptions) {
+    this.#options = options
+    this.#adapter = options.adapter
+    this.#router = options.router
+    this.#logger = options.logger
+    this.port = options.port
+    this.host = options.host
+    this.#adapter.bind((request, response) => this.#handle(request, response))
+  }
+
+  /** Routes registered on this transport, as they appear in the graph. */
+  get routeCount(): number {
+    return this.#router.size
+  }
+
+  async listen(): Promise<TransportAddress> {
+    return this.#adapter.listen({ port: this.port, host: this.host })
+  }
+
+  /** Requests currently being served. */
+  get inFlight(): number {
+    return this.#inFlight
+  }
+
+  /**
+   * Stops accepting connections, waits for in-flight requests, then closes the server.
+   *
+   * The wait is bounded: past the grace period the remaining requests are abandoned and the
+   * sockets destroyed, because a deploy that hangs forever on one stuck handler is worse
+   * than a few dropped responses.
+   */
+  async close(): Promise<void> {
+    this.#draining = true
+    const graceMs = this.#options.shutdownGraceMs ?? 10_000
+    const deadline = Date.now() + graceMs
+
+    while (this.#inFlight > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+
+    if (this.#inFlight > 0) {
+      this.#logger.warn("Shutting down with requests still in flight", {
+        inFlight: this.#inFlight,
+        graceMs,
+      })
+    }
+
+    await this.#adapter.close(Math.max(0, deadline - Date.now()))
+  }
+
+  async #handle(request: HttpRequest, response: HttpResponse): Promise<void> {
+    this.#inFlight += 1
+    const controller = new AbortController()
+    linkClientAbort(request.signal, controller)
+    let scope: ScopeState | undefined
+    let releaseTenant: (() => void) | undefined
+
+    try {
+      const tenant =
+        this.#options.tenancy === undefined ? undefined : await this.#resolveTenant(request)
+      const container = this.#options.container
+      let scopeSource: ScopeState | (() => ScopeState)
+
+      if (tenant !== undefined && this.#options.tenancy !== undefined) {
+        const lease = this.#options.tenancy.scopes.acquire(tenant)
+        releaseTenant = () => lease.release()
+        scope = container.createRequestScope(lease.scope)
+        scopeSource = scope
+      } else {
+        // Lazy: the scope's maps are only built if the request actually resolves a
+        // request-scoped provider.
+        scopeSource = () => {
+          scope ??= container.createRequestScope()
+          return scope
+        }
+      }
+
+      const correlation = readCorrelation(request.headers)
+      const base = createContext({
+        container,
+        scope: scopeSource,
+        logger: this.#logger,
+        ...(correlation === undefined ? {} : { correlation }),
+        signal: controller.signal,
+        ...(tenant === undefined ? {} : { tenant }),
+      })
+
+      const context: HttpContext = Object.assign(base, {
+        request,
+        response,
+        route: undefined as RouteInfo | undefined,
+      })
+
+      if (this.#options.exposeAbortController === true) {
+        context.state.set(ABORT_CONTROLLER, controller)
+      }
+
+      const echo = this.#options.echoRequestId
+      if (echo !== false) response.header(echo ?? "x-request-id", context.requestId)
+
+      if (this.#draining) response.header("connection", "close")
+
+      await runInContext(context, () => this.#dispatch(context))
+    } catch (error) {
+      await this.#fail(request, response, error, undefined)
+    } finally {
+      releaseTenant?.()
+      if (scope !== undefined) await this.#options.container.closeScope(scope)
+      // Deliberately no abort() here: the signal fires for timeouts and client disconnects,
+      // not for ordinary completion. Aborting on every request constructs a DOMException and
+      // dispatches an event each time — measured at ~8% of the entire request budget.
+      this.#inFlight -= 1
+    }
+  }
+
+  async #dispatch(context: HttpContext): Promise<void> {
+    const { request, response } = context
+
+    try {
+      const result = await this.#router.dispatch(context)
+      if (response.sent) return
+
+      await this.#write(context, result)
+    } catch (error) {
+      await this.#fail(request, response, error, context)
+    }
+  }
+
+  async #write(context: HttpContext, result: unknown): Promise<void> {
+    const { request, response } = context
+
+    if (result === undefined || result === null) {
+      if (response.statusCode === 200) response.status(defaultSuccessStatus(request.method, result))
+      await response.send(null)
+      return
+    }
+
+    if (response.statusCode === 200) {
+      const inferred = defaultSuccessStatus(request.method, result)
+      if (inferred !== 200) response.status(inferred)
+    }
+
+    if (isBodyless(response.statusCode) || request.method === "HEAD") {
+      await response.send(null)
+      return
+    }
+
+    const { body, contentType } = serialize(result)
+    if (body === undefined) {
+      await response.send(result as never)
+      return
+    }
+
+    if (response.getHeader("content-type") === undefined) response.type(contentType)
+
+    const tagged = this.#applyEtag(context, body)
+    if (tagged === "not-modified") {
+      response.status(304).removeHeader("content-type")
+      await response.send(null)
+      return
+    }
+
+    await response.send(this.#applyCompression(context, body))
+  }
+
+  #applyEtag(context: HttpContext, body: Uint8Array): "sent" | "not-modified" {
+    const policy = context.state.get(ETAG_POLICY) as EtagPolicy | undefined
+    if (policy === undefined || body.byteLength > policy.maxBytes) return "sent"
+
+    const tag = computeEtag(body, policy.weak)
+    context.response.header("etag", tag)
+
+    const method = context.request.method
+    if (method !== "GET" && method !== "HEAD") return "sent"
+
+    return matchesEtag(context.request.header("if-none-match"), tag) ? "not-modified" : "sent"
+  }
+
+  #applyCompression(context: HttpContext, body: Uint8Array): Uint8Array {
+    const policy = context.state.get(COMPRESSION_POLICY) as CompressionPolicy | undefined
+    if (policy === undefined || body.byteLength < policy.threshold) return body
+
+    const contentType = String(context.response.getHeader("content-type") ?? "")
+    if (!policy.matches(contentType)) return body
+
+    context.response.appendHeader("vary", "Accept-Encoding")
+
+    const encoding = negotiateEncoding(context.request.header("accept-encoding"), policy.encodings)
+    if (encoding === undefined) return body
+
+    try {
+      const compressed = compress(body, encoding, policy.level)
+      if (compressed.byteLength >= body.byteLength) return body
+
+      context.response.header("content-encoding", encoding).removeHeader("content-length")
+      return compressed
+    } catch (error) {
+      this.#logger.warn("Compression failed; sending the body uncompressed", {
+        encoding,
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return body
+    }
+  }
+
+  async #resolveTenant(request: HttpRequest): Promise<Tenant | undefined> {
+    const tenancy = this.#options.tenancy
+    if (tenancy === undefined) return undefined
+
+    const identifier = await tenancy.resolver.resolve({
+      headers: request.headers,
+      host: request.host,
+      path: request.path,
+      query: flattenQuery(request.query),
+      claims: undefined,
+    })
+
+    if (identifier === undefined) {
+      if (tenancy.fallback !== undefined) return tenancy.fallback
+      if (!tenancy.required) return undefined
+      throw new NotFound("No tenant could be identified for this request.", {
+        details: { resolver: tenancy.resolver.name },
+      })
+    }
+
+    const tenant = await tenancy.registry.find(identifier)
+    if (tenant === undefined) {
+      throw new NotFound(`Unknown tenant "${identifier}".`, { details: { tenant: identifier } })
+    }
+
+    if (tenant.status !== "active") {
+      throw new NotFound(`Tenant "${identifier}" is ${tenant.status}.`, {
+        details: { tenant: identifier, status: tenant.status },
+      })
+    }
+
+    return tenant
+  }
+
+  async #fail(
+    request: HttpRequest,
+    response: HttpResponse,
+    error: unknown,
+    context: HttpContext | undefined,
+  ): Promise<void> {
+    const requestId = context?.requestId ?? "-"
+    const mapped = toErrorResponse(error, requestId)
+    const logger = context?.logger ?? this.#logger
+
+    if (mapped.unexpected) {
+      logger.error("Unhandled error while serving a request", {
+        method: request.method,
+        path: request.path,
+        route: context?.route?.pattern ?? null,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      })
+    }
+
+    if (response.sent) return
+
+    try {
+      response.status(mapped.status)
+      for (const [name, value] of Object.entries(mapped.headers)) response.header(name, value)
+      await response.json(mapped.body)
+    } catch (writeError) {
+      logger.error("Failed to write the error response", {
+        error: writeError instanceof Error ? writeError.message : String(writeError),
+      })
+    }
+  }
+}
+
+interface Serialized {
+  readonly body: Uint8Array | undefined
+  readonly contentType: string
+}
+
+function serialize(result: unknown): Serialized {
+  if (typeof result === "string") {
+    return { body: Buffer.from(result, "utf8"), contentType: "text/plain; charset=utf-8" }
+  }
+
+  if (result instanceof Uint8Array) {
+    return { body: result, contentType: "application/octet-stream" }
+  }
+
+  if (typeof result === "object" && result !== null && Symbol.asyncIterator in result) {
+    return { body: undefined, contentType: "application/octet-stream" }
+  }
+
+  return {
+    body: Buffer.from(JSON.stringify(result), "utf8"),
+    contentType: "application/json",
+  }
+}
+
+/**
+ * Chains the adapter's client-disconnect signal into the request's own controller, so a
+ * handler that threads `ctx.signal` into a database call or a fetch stops doing work for a
+ * caller that has already hung up.
+ */
+function linkClientAbort(upstream: AbortSignal | undefined, controller: AbortController): void {
+  if (upstream === undefined) return
+  if (upstream.aborted) {
+    controller.abort(upstream.reason)
+    return
+  }
+  // onabort assignment instead of addEventListener: same semantics for a signal we own,
+  // without the event-target subscription machinery on every request.
+  ;(upstream as { onabort: (() => void) | null }).onabort = () => controller.abort(upstream.reason)
+}
+
+function flattenQuery(
+  query: Readonly<Record<string, string | readonly string[]>>,
+): Readonly<Record<string, string | undefined>> {
+  const flat: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(query)) {
+    flat[key] = Array.isArray(value) ? value[0] : (value as string)
+  }
+  return flat
+}

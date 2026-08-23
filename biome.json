@@ -1,0 +1,217 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.10/schema.json",
+  "vcs": {
+    "enabled": false,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/dist", "!**/node_modules", "!**/coverage", "!**/.turbo", "!**/*.md"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100,
+    "lineEnding": "lf"
+  },
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded",
+      "quoteStyle": "double",
+      "jsxQuoteStyle": "double",
+      "trailingCommas": "all",
+      "arrowParentheses": "always",
+      "bracketSpacing": true,
+      "bracketSameLine": false,
+      "quoteProperties": "asNeeded"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUnusedLabels": "error",
+        "noPrecisionLoss": "error",
+        "noConstantCondition": "error",
+        "noVoidTypeReturn": "error",
+        "noSelfAssign": "error",
+        "useValidTypeof": "error",
+        "noInvalidUseBeforeDeclaration": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": "error",
+        "noDebugger": "error",
+        "noDoubleEquals": "error",
+        "noAsyncPromiseExecutor": "error",
+        "noFallthroughSwitchClause": "error",
+        "noEmptyBlockStatements": "error",
+        "noConfusingVoidType": "error",
+        "noMisleadingInstantiator": "error",
+        "noThenProperty": "error",
+        "noGlobalIsNan": "error",
+        "noShadowRestrictedNames": "error",
+        "noControlCharactersInRegex": "error",
+        "useAwait": "off"
+      },
+      "complexity": {
+        "useOptionalChain": "error",
+        "noUselessTernary": "error",
+        "noBannedTypes": "error",
+        "noUselessCatch": "error",
+        "noUselessConstructor": "error",
+        "noUselessTypeConstraint": "error",
+        "noExtraBooleanCast": "error",
+        "noForEach": "off",
+        "useLiteralKeys": "off"
+      },
+      "style": {
+        "useConst": "error",
+        "useTemplate": "error",
+        "noNonNullAssertion": "error",
+        "noParameterAssign": "error",
+        "useImportType": "error",
+        "useExportType": "error",
+        "useNodejsImportProtocol": "error",
+        "useAsConstAssertion": "error",
+        "useShorthandFunctionType": "error",
+        "noInferrableTypes": "error",
+        "noUselessElse": "error",
+        "useCollapsedElseIf": "error",
+        "useThrowOnlyError": "error",
+        "useDefaultParameterLast": "error",
+        "noDefaultExport": "error",
+        "noNamespace": "error",
+        "useNamingConvention": "off"
+      },
+      "performance": {
+        "noDelete": "error",
+        "noAccumulatingSpread": "off"
+      },
+      "a11y": {
+        "preset": "none"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@latticejs/http": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72). Invert the dependency or move the shared type into core.",
+                  "@latticejs/data": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72).",
+                  "@latticejs/events": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72).",
+                  "@latticejs/devtools": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72).",
+                  "@latticejs/cli": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/http/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@latticejs/events": "@latticejs/http may only depend on core and data (CANON \u00a72).",
+                  "@latticejs/devtools": "@latticejs/http may only depend on core and data (CANON \u00a72).",
+                  "@latticejs/cli": "@latticejs/http may only depend on core and data (CANON \u00a72)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/devtools/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@latticejs/http": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
+                  "@latticejs/data": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
+                  "@latticejs/events": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/events/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@latticejs/http": "@latticejs/events may only depend on core and data (CANON \u00a72).",
+                  "@latticejs/cli": "@latticejs/events may only depend on core and data (CANON \u00a72).",
+                  "@latticejs/devtools": "@latticejs/events may only depend on core and data (CANON \u00a72)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/tests/**", "**/*.test.ts", "benchmarks/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off",
+            "noConsole": "off"
+          },
+          "performance": {
+            "noDelete": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/tsup.config.ts", "**/vitest.config.ts", "**/*.config.ts", "examples/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          },
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    }
+  ]
+}
