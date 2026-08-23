@@ -12,6 +12,7 @@ export interface MetadataCounts {
   readonly controllers: number
   readonly routes: number
   readonly events: number
+  readonly workflows: number
   readonly edges: number
   readonly tenantVariants: number
 }
@@ -89,6 +90,12 @@ export interface AppMetadata {
     readonly name: string
     readonly module: string
   }[]
+  readonly workflows: readonly {
+    readonly id: string
+    readonly name: string
+    readonly steps: readonly string[]
+    readonly trigger: string | null
+  }[]
   readonly diagnostics: readonly MetadataDiagnostic[]
 }
 
@@ -131,6 +138,7 @@ export function buildMetadata(input: BuildMetadataInput): AppMetadata {
       controllers: visible.filter((node) => node.role === "controller").length,
       routes: graph.routes.length,
       events: graph.events.length,
+      workflows: graph.workflows.length,
       edges: graph.dependencies.length,
       tenantVariants: graph.providers.filter((node) => node.variantOf !== undefined).length,
     },
@@ -176,6 +184,14 @@ export function buildMetadata(input: BuildMetadataInput): AppMetadata {
     events: [...graph.events]
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((node) => ({ id: node.id, name: node.name, module: node.module })),
+    workflows: [...graph.workflows]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((node) => ({
+        id: node.id,
+        name: node.name,
+        steps: [...node.steps],
+        trigger: node.trigger,
+      })),
     diagnostics: [...input.issues]
       .sort((a, b) => a.rule.localeCompare(b.rule) || a.message.localeCompare(b.message))
       .map((issue) => ({

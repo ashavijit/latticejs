@@ -88,3 +88,54 @@ emitting, so a crash between emit and mark re-delivers — treat `event.id` as t
 idempotency key. For fire-and-forget effects that must merely never happen on rollback,
 `publishAfterCommit(tx, bus, instance)` is the lightweight sibling (lost on crash, safe on
 rollback).
+
+## Workflows — durable, compensating orchestration
+
+```ts
+const ProvisionTenant = defineWorkflow({
+  name: "provision-tenant",
+  trigger: TenantSignedUp,                       // starts a run per event, payload as input
+  steps: [
+    {
+      name: "create-schema",
+      run: ({ input, runId }) => schemas.create(input.tenantId, { idempotencyKey: runId }),
+      compensate: ({ input }) => schemas.drop(input.tenantId),
+    },
+    {
+      name: "send-welcome",
+      retry: { attempts: 5 },
+      run: ({ input, results }) => mailer.welcome(input.email),
+    },
+  ],
+})
+
+@Module({
+  imports: [
+    EventsModule.forRoot({ events: [TenantSignedUp] }),
+    WorkflowsModule.forRoot({ workflows: [ProvisionTenant], store: db.repository("workflow_runs") }),
+  ],
+})
+class AppModule {}
+```
+
+Steps run in order; each result is persisted under the step's name and visible to later
+steps via `results`. When a step fails past its retries, completed steps' `compensate`
+hooks run in reverse (the saga pattern), and the run ends `"compensated"` — or `"failed"`
+when a compensation itself threw, which flags manual intervention. `WorkflowFailed`
+carries the full post-mortem: failing step, cause, compensation errors.
+
+**Every transition is persisted before the engine acts on it.** That is what makes
+`engine.resume()` honest: after a crash, a run continues from its recorded step with its
+recorded retry budget, and a run that died mid-unwind finishes compensating.
+`WorkflowsModule` sweeps for interrupted runs at startup (`resumeOnStart: false` to opt
+out). The store is the same `Repository` contract the outbox uses — the in-memory store
+for tests, the Postgres adapter's repository for production.
+
+Semantics per step: **at-least-once** — a crash after a step's work but before its result
+persisted re-runs that step. Steps use `runId` as their idempotency key. Triggered runs
+derive `runId` from the event id, so the bus's at-least-once redelivery cannot start a
+second run.
+
+In the graph: each workflow is a `workflow:<name>` node listing its steps, with a
+`triggers` edge from its trigger event — `lattice graph` and `app.config.metadata.json`
+show both.

@@ -3,12 +3,7 @@ import type { Repository, Row } from "@latticejs/data"
 import { type RetryOptions, resolveRetry } from "./retry.js"
 import type { StepDefinition, WorkflowDefinition, WorkflowStepArgs } from "./workflow.js"
 
-export type WorkflowRunStatus =
-  | "running"
-  | "completed"
-  | "compensating"
-  | "compensated"
-  | "failed"
+export type WorkflowRunStatus = "running" | "completed" | "compensating" | "compensated" | "failed"
 
 /** One workflow run, as persisted. Every transition is written before it is acted on. */
 export interface WorkflowRunRecord extends Row {
@@ -123,8 +118,7 @@ export class WorkflowEngine {
     input: In,
     options: StartOptions = {},
   ): Promise<WorkflowRunRecord> {
-    const resolved =
-      typeof definition === "string" ? this.#definitions.get(definition) : definition
+    const resolved = typeof definition === "string" ? this.#definitions.get(definition) : definition
     if (resolved === undefined) {
       throw new Error(`Workflow "${String(definition)}" is not registered.`)
     }
@@ -188,8 +182,9 @@ export class WorkflowEngine {
 
   async #drive(
     definition: WorkflowDefinition<never>,
-    record: WorkflowRunRecord,
+    initial: WorkflowRunRecord,
   ): Promise<WorkflowRunRecord> {
+    let record = initial
     for (let index = record.currentStep; index < definition.steps.length; index += 1) {
       const step = definition.steps[index] as StepDefinition<never>
       const retry = resolveRetry(step.retry, this.#retry)
@@ -245,10 +240,11 @@ export class WorkflowEngine {
    */
   async #compensate(
     definition: WorkflowDefinition<never>,
-    record: WorkflowRunRecord,
+    initial: WorkflowRunRecord,
     reason: string,
   ): Promise<readonly { step: string; message: string }[]> {
     const errors: { step: string; message: string }[] = []
+    let record = initial
 
     for (let index = record.currentStep - 1; index >= 0; index -= 1) {
       const step = definition.steps[index] as StepDefinition<never>

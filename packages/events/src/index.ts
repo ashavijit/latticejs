@@ -33,3 +33,25 @@ export {
   publishAfterCommit,
 } from "./outbox.js"
 export { DEFAULT_RETRY, type ResolvedRetry, type RetryOptions, resolveRetry } from "./retry.js"
+export {
+  defineWorkflow,
+  type StepDefinition,
+  type WorkflowDefinition,
+  type WorkflowDefinitionOptions,
+  type WorkflowStepArgs,
+} from "./workflow.js"
+export {
+  type StartOptions,
+  WorkflowEngine,
+  type WorkflowEngineOptions,
+  WorkflowFailed,
+  type WorkflowRunRecord,
+  type WorkflowRunStatus,
+} from "./workflow-engine.js"
+export { InMemoryWorkflowStore } from "./workflow-store.js"
+export {
+  type AnyWorkflowDefinition,
+  WORKFLOW_ENGINE,
+  WorkflowsModule,
+  type WorkflowsModuleOptions,
+} from "./workflows-module.js"
