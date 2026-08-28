@@ -31,12 +31,18 @@ export async function renderDoc(source: string) {
         format: "md",
         // Required for rehype-raw: without it the HTML never reaches the hast tree.
         remarkRehypeOptions: { allowDangerousHtml: true },
-        remarkPlugins: [remarkGfm, remarkDocLinks, remarkAsciiDiagrams],
+        remarkPlugins: [
+          remarkGfm,
+          remarkDocLinks,
+          remarkAsciiDiagrams,
+          remarkCallouts,
+          // Last, so diagram sources are never touched by the ASCII normalizer.
+          remarkMermaid,
+        ],
         rehypePlugins: [
           // Runs first so embedded HTML is parsed before ids and highlighting are applied.
           rehypeRaw,
           rehypeSlug,
-          [rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: "heading-anchor" } }],
           [
             rehypePrettyCode,
             {
@@ -53,6 +59,69 @@ export async function renderDoc(source: string) {
   })
 
   return content
+}
+
+/**
+ * Lifts `mermaid` fences out of the code path.
+ *
+ * Runs before highlighting, so the syntax highlighter never sees them: the node becomes a
+ * plain `div` carrying the diagram source, which the element map turns into the renderer.
+ */
+function remarkMermaid() {
+  return (tree: Root): void => {
+    visit(tree, "code", (node, index, parent) => {
+      if (node.lang !== "mermaid") return
+      if (parent === undefined || parent === null || index === undefined || index === null) return
+
+      parent.children[index] = {
+        type: "html",
+        value: `<div data-mermaid="${escapeAttribute(node.value)}"></div>`,
+      } as never
+    })
+  }
+}
+
+/**
+ * Turns a blockquote opening with a keyword into a callout.
+ *
+ * `> **Note:** …` is how these docs already write asides, so the marker is the existing
+ * convention rather than a new syntax to learn. The kind lands as a data attribute and
+ * the stylesheet does the rest.
+ */
+function remarkCallouts() {
+  const KINDS = ["note", "tip", "warning", "caution", "important"]
+
+  return (tree: Root): void => {
+    visit(tree, "blockquote", (node) => {
+      const firstParagraph = node.children[0]
+      if (firstParagraph?.type !== "paragraph") return
+
+      const lead = firstParagraph.children[0]
+      if (lead?.type !== "strong") return
+
+      const label = lead.children
+        .map((child) => ("value" in child ? child.value : ""))
+        .join("")
+        .replace(/:$/, "")
+        .trim()
+        .toLowerCase()
+
+      if (!KINDS.includes(label)) return
+
+      node.data = {
+        ...node.data,
+        hProperties: { ...(node.data?.hProperties ?? {}), "data-callout": label },
+      }
+    })
+  }
+}
+
+function escapeAttribute(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
 }
 
 /**

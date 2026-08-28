@@ -197,6 +197,10 @@ in its README.
 
 ---
 
+> **Tip:** If you are unsure whether something is a package, a plugin or an adapter, ask
+> which existing package it would be *wrong* to put it in. If you cannot answer, it is not
+> a package.
+
 ## Adding a seventh package
 
 Don't — or rather, write an ADR first and expect resistance.

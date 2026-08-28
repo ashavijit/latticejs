@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { slugify } from "@/lib/content"
 
 /**
  * Blog posts.
@@ -53,19 +54,77 @@ export function findPost(slug: string): BlogPost | undefined {
   return getPosts().find((post) => post.slug === slug)
 }
 
-/** Previous and next in the series, for the footer pager. */
-export function getSeriesNeighbours(post: BlogPost): {
+/**
+ * Previous and next post for the footer pager.
+ *
+ * Series order wins where a series exists, because parts are meant to be read in
+ * sequence. Outside it — and at either end of one — the whole corpus is the fallback, so
+ * the last part of a series is a door rather than a dead end.
+ */
+export function getNeighbours(post: BlogPost): {
   previous: BlogPost | undefined
   next: BlogPost | undefined
+  inSeries: boolean
 } {
-  if (post.series === undefined) return { previous: undefined, next: undefined }
+  if (post.series !== undefined) {
+    const series = getPosts()
+      .filter((entry) => entry.series === post.series)
+      .sort((a, b) => (a.part ?? 0) - (b.part ?? 0))
 
-  const series = getPosts()
-    .filter((entry) => entry.series === post.series)
-    .sort((a, b) => (a.part ?? 0) - (b.part ?? 0))
+    const index = series.findIndex((entry) => entry.slug === post.slug)
+    const previous = series[index - 1]
+    const next = series[index + 1]
 
-  const index = series.findIndex((entry) => entry.slug === post.slug)
-  return { previous: series[index - 1], next: series[index + 1] }
+    if (previous !== undefined || next !== undefined) {
+      return { previous, next, inSeries: true }
+    }
+  }
+
+  const all = getPosts()
+  const index = all.findIndex((entry) => entry.slug === post.slug)
+  return { previous: all[index - 1], next: all[index + 1], inSeries: false }
+}
+
+/** Every tag that appears on at least one post, with its post count. */
+export function getTags(): readonly { tag: string; count: number }[] {
+  const counts = new Map<string, number>()
+
+  for (const post of getPosts()) {
+    for (const tag of post.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+  }
+
+  return [...counts.entries()]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+}
+
+export function getPostsByTag(tag: string): readonly BlogPost[] {
+  return getPosts().filter((post) => post.tags.includes(tag))
+}
+
+/** Posts and their sections, in the shape the command palette consumes. */
+export function getBlogSearchIndex(): readonly {
+  title: string
+  href: string
+  section: string
+  page?: string
+  kind: "page" | "heading"
+}[] {
+  return getPosts().flatMap((post) => [
+    { title: post.title, href: post.href, section: "Writing", kind: "page" as const },
+    ...[...post.body.matchAll(/^##\s+(.+)$/gm)].map((match) => {
+      const full = (match[1] as string).trim()
+      return {
+        // The anchor comes from the whole heading, numbering included, because that is
+        // what rehype-slug sees; only the label drops the number.
+        title: full.replace(/^\d+\.\s*/, ""),
+        href: `${post.href}#${slugify(full)}`,
+        section: "Writing",
+        page: post.title,
+        kind: "heading" as const,
+      }
+    }),
+  ])
 }
 
 /**

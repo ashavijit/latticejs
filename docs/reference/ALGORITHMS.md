@@ -169,6 +169,19 @@ await db.transaction(async (tx) => {
 A rollback takes the event with it. A commit makes the event durable *before* anything is
 delivered. A relay then polls undelivered rows, oldest first, and emits them.
 
+```mermaid
+flowchart LR
+    A[Business write] --> B{Same transaction}
+    B --> C[(Row)]
+    B --> D[(Outbox row)]
+    C --> E[commit]
+    D --> E
+    E --> F[Relay polls undelivered]
+    F --> G[increment attempts]
+    G --> H[emit to bus]
+    H --> I[mark delivered]
+```
+
 ### Attempts are incremented before emitting, not after
 
 This ordering is deliberate and it is the difference between at-least-once and
@@ -204,6 +217,19 @@ a fresh one.
 When a step fails past its retries, the run flips to `compensating` and the **completed
 steps unwind in reverse**:
 
+```mermaid
+stateDiagram-v2
+    [*] --> running
+    running --> completed: every step succeeded
+    running --> compensating: a step failed past its retries
+    compensating --> compensated: all compensations succeeded
+    compensating --> failed: a compensation itself threw
+    completed --> [*]
+    compensated --> [*]
+    failed --> [*]
+```
+
+
 ```text
 step1 ✓ → step2 ✓ → step3 ✗
                     ↓
@@ -213,6 +239,9 @@ step1 ✓ → step2 ✓ → step3 ✗
 `currentStep` is decremented after each successful compensation, so a crash mid-unwind
 resumes with exactly the steps still owed — no compensation runs twice as a result of the
 crash, and none is skipped.
+
+> **Caution:** `failed` and `compensated` are not two words for the same thing. The first
+> means a human is owed a look; the second means the system put itself back together.
 
 ### When compensation itself fails
 
@@ -309,6 +338,9 @@ Sending the whole script on every request wastes bandwidth. The client uses `EVA
 the script's hash and falls back to a full `EVAL` on `NOSCRIPT` — which happens after a
 Redis restart flushes the script cache. Handling `NOSCRIPT` is not optional; without it the
 limiter breaks permanently on the first restart.
+
+> **Warning:** A rate limiter that fails closed converts a cache outage into a total
+> outage. Choose the behaviour deliberately rather than inheriting a default.
 
 ### Fail-open
 

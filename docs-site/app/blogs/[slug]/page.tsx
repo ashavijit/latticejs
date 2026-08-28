@@ -2,9 +2,10 @@ import { ArrowLeft, ArrowRight, Clock } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { ReadingProgress } from "@/components/blog/reading-progress"
 import { Toc } from "@/components/site/toc"
 import { Eyebrow } from "@/components/ui/mono"
-import { findPost, getPosts, getSeriesNeighbours } from "@/lib/blog"
+import { findPost, getNeighbours, getPosts } from "@/lib/blog"
 import { getHeadings } from "@/lib/content"
 import { renderDoc } from "@/lib/mdx"
 
@@ -33,11 +34,13 @@ export default async function BlogPostPage({ params }: PageProps) {
 
   const content = await renderDoc(post.body)
   const headings = getHeadings(post.body)
-  const { previous, next } = getSeriesNeighbours(post)
+  const { previous, next, inSeries } = getNeighbours(post)
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] gap-16 px-6 py-16 xl:px-10">
-      <article className="mx-auto min-w-0 max-w-3xl flex-1">
+      <ReadingProgress targetId="post-body" />
+
+      <article id="post-body" className="mx-auto min-w-0 max-w-3xl flex-1">
         <header className="flex flex-col gap-4 pb-10">
           <div className="flex flex-wrap items-center gap-4">
             <Eyebrow pulse>
@@ -59,12 +62,13 @@ export default async function BlogPostPage({ params }: PageProps) {
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
             {post.tags.map((tag) => (
-              <span
+              <Link
                 key={tag}
-                className="rounded-[3px] border border-line px-2 py-px font-mono text-caption uppercase tracking-[-0.24px] text-ink-faint"
+                href={`/blogs/tags/${tag}`}
+                className="rounded-[3px] border border-line px-2 py-px font-mono text-caption uppercase tracking-[-0.24px] text-ink-faint hover:border-line-strong hover:text-ink"
               >
                 {tag}
-              </span>
+              </Link>
             ))}
           </div>
         </header>
@@ -80,7 +84,7 @@ export default async function BlogPostPage({ params }: PageProps) {
               >
                 <span className="flex items-center gap-2 font-mono text-caption uppercase tracking-[-0.24px] text-ink-muted">
                   <ArrowLeft className="size-3" />
-                  Part {previous.part}
+                  {inSeries && previous.part !== undefined ? `Part ${previous.part}` : "Previous"}
                 </span>
                 <span className="text-body text-ink">{previous.title}</span>
               </Link>
@@ -94,7 +98,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                 className="group flex flex-col items-end gap-2 rounded-[10px] border border-line p-5 text-right hover:border-line-strong sm:col-start-2"
               >
                 <span className="flex items-center gap-2 font-mono text-caption uppercase tracking-[-0.24px] text-ink-muted">
-                  Part {next.part}
+                  {inSeries && next.part !== undefined ? `Part ${next.part}` : "Next"}
                   <ArrowRight className="size-3" />
                 </span>
                 <span className="text-body text-ink">{next.title}</span>

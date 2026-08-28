@@ -549,6 +549,12 @@
     text-underline-offset: 4px;
   }
 
+  /* Heading links carry the copy affordance, not an underline. */
+  .prose :is(h2, h3, h4) > a {
+    color: inherit;
+    text-decoration: none;
+  }
+
   .prose a:hover {
     text-decoration-color: var(--signal-orange);
   }
@@ -719,6 +725,45 @@
   .prose blockquote blockquote {
     border-left-color: var(--line-strong);
     margin-top: var(--spacing-8);
+  }
+
+  /*
+   * Callouts.
+   *
+   * A blockquote that opens with **Note:**, **Warning:** and friends becomes a panel
+   * instead of a quote — the docs already write asides that way, so the marker is the
+   * existing convention rather than new syntax.
+   */
+  .prose blockquote[data-callout] {
+    border-left: 0;
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-16);
+    background: color-mix(in srgb, var(--callout-tone) 8%, transparent);
+    box-shadow: inset 2px 0 0 var(--callout-tone);
+    color: var(--ink-subtle);
+  }
+
+  .prose blockquote[data-callout] strong:first-child {
+    color: var(--callout-tone);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    text-transform: uppercase;
+    letter-spacing: -0.24px;
+    font-weight: 400;
+  }
+
+  .prose blockquote[data-callout="note"],
+  .prose blockquote[data-callout="important"] {
+    --callout-tone: var(--ink-subtle);
+  }
+
+  .prose blockquote[data-callout="tip"] {
+    --callout-tone: var(--metric-green);
+  }
+
+  .prose blockquote[data-callout="warning"],
+  .prose blockquote[data-callout="caution"] {
+    --callout-tone: var(--signal-orange);
   }
 
   .prose hr {

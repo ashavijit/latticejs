@@ -183,6 +183,22 @@ graph → validate → run plugin `setup` → freeze the graph → run plugin `f
 overrides → construct singletons → run plugin `start` → register transports. Binding ports
 is deliberately *not* part of it; that happens in `listen()`.
 
+```mermaid
+flowchart TD
+    A[collect module definitions] --> B[lower to graph]
+    B --> C[validate]
+    C --> D[plugin setup]
+    D --> E[freeze graph]
+    E --> F[plugin finalize]
+    F --> G[apply overrides]
+    G --> H[construct singletons]
+    H --> I[plugin start]
+    I --> J[register transports]
+```
+
+> **Note:** Binding ports is deliberately not part of bootstrap. `Application.create()`
+> stops short of it so that `inspect()` can build the same graph without opening a socket.
+
 ### Plugin
 
 An extension that participates in bootstrap. A plugin may contribute nodes and edges

@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { CommandPalette } from "@/components/site/command-palette"
 import { Footer } from "@/components/site/footer"
 import { TopNav } from "@/components/site/top-nav"
+import { getBlogSearchIndex } from "@/lib/blog"
 import { getSearchIndex } from "@/lib/content"
 import { site } from "@/lib/site"
 import "./globals.css"
@@ -75,7 +76,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="flex min-h-screen flex-col">
         <TopNav />
-        <CommandPalette index={getSearchIndex()} />
+        <CommandPalette index={[...getSearchIndex(), ...getBlogSearchIndex()]} />
         <main className="flex-1">{children}</main>
         <Footer />
       </body>
