@@ -1,0 +1,111 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
+/**
+ * Blog posts.
+ *
+ * Site-owned content, so it lives in `docs-site/content/blog` rather than in the
+ * repository's `docs/` tree — these are narratives about using the framework, not
+ * reference material the framework ships. Everything else is shared with the docs: the
+ * same MDX pipeline renders them, the same heading extractor builds their outlines, and
+ * the same prose layer styles them.
+ */
+
+const BLOG_ROOT = join(process.cwd(), "content", "blog")
+
+export interface BlogPost {
+  readonly slug: string
+  readonly href: string
+  readonly title: string
+  readonly description: string
+  /** ISO date; posts sort newest first. */
+  readonly date: string
+  readonly tags: readonly string[]
+  /** Position in the series, when the post belongs to one. */
+  readonly series?: string
+  readonly part?: number
+  /** Body with the metadata header and leading H1 removed. */
+  readonly body: string
+  readonly readingMinutes: number
+}
+
+let cache: readonly BlogPost[] | undefined
+
+/** Every post, newest first (ties broken by series order). */
+export function getPosts(): readonly BlogPost[] {
+  if (cache !== undefined) return cache
+
+  cache = readdirSync(BLOG_ROOT)
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => toPost(name))
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.part ?? 0) - (b.part ?? 0))
+
+  return cache
+}
+
+export function findPost(slug: string): BlogPost | undefined {
+  return getPosts().find((post) => post.slug === slug)
+}
+
+/** Previous and next in the series, for the footer pager. */
+export function getSeriesNeighbours(post: BlogPost): {
+  previous: BlogPost | undefined
+  next: BlogPost | undefined
+} {
+  if (post.series === undefined) return { previous: undefined, next: undefined }
+
+  const series = getPosts()
+    .filter((entry) => entry.series === post.series)
+    .sort((a, b) => (a.part ?? 0) - (b.part ?? 0))
+
+  const index = series.findIndex((entry) => entry.slug === post.slug)
+  return { previous: series[index - 1], next: series[index + 1] }
+}
+
+/**
+ * Parses the small key/value header each post opens with.
+ *
+ * A three-line header beats a YAML dependency for four keys, and keeping the format
+ * trivial means a post is still readable as plain markdown.
+ */
+function toPost(fileName: string): BlogPost {
+  const raw = readFileSync(join(BLOG_ROOT, fileName), "utf8")
+  const slug = fileName.replace(/\.md$/, "")
+
+  const match = /^---\n([\s\S]*?)\n---\n/.exec(raw)
+  const header = match === null ? {} : parseHeader(match[1] as string)
+  const withoutHeader = match === null ? raw : raw.slice(match[0].length)
+  const body = withoutHeader.replace(/^#\s+.+\r?\n/m, "").trim()
+
+  const words = body.split(/\s+/).length
+
+  return {
+    slug,
+    href: `/blogs/${slug}`,
+    title: header["title"] ?? slug,
+    description: header["description"] ?? "",
+    date: header["date"] ?? "1970-01-01",
+    tags: (header["tags"] ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+    ...(header["series"] === undefined ? {} : { series: header["series"] }),
+    ...(header["part"] === undefined ? {} : { part: Number(header["part"]) }),
+    body,
+    readingMinutes: Math.max(1, Math.round(words / 220)),
+  }
+}
+
+function parseHeader(block: string): Record<string, string> {
+  const entries: Record<string, string> = {}
+
+  for (const line of block.split("\n")) {
+    const separator = line.indexOf(":")
+    if (separator === -1) continue
+    const key = line.slice(0, separator).trim()
+    const value = line
+      .slice(separator + 1)
+      .trim()
+      .replace(/^["']|["']$/g, "")
+    if (key.length > 0) entries[key] = value
+  }
+
+  return entries
+}
