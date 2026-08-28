@@ -27,6 +27,12 @@ export interface BlogPost {
   /** Body with the metadata header and leading H1 removed. */
   readonly body: string
   readonly readingMinutes: number
+  /** Number of top-level sections — these posts are long, and that is the point. */
+  readonly sectionCount: number
+  /** A few section titles, used as a "what's inside" preview on the index. */
+  readonly topics: readonly string[]
+  /** Pre-formatted for display, so no date library reaches the client. */
+  readonly dateLabel: string
 }
 
 let cache: readonly BlogPost[] | undefined
@@ -78,6 +84,10 @@ function toPost(fileName: string): BlogPost {
   const body = withoutHeader.replace(/^#\s+.+\r?\n/m, "").trim()
 
   const words = body.split(/\s+/).length
+  const sections = [...body.matchAll(/^##\s+(?:\d+\.\s*)?(.+)$/gm)].map((match) =>
+    (match[1] as string).trim(),
+  )
+  const date = header["date"] ?? "1970-01-01"
 
   return {
     slug,
@@ -90,6 +100,14 @@ function toPost(fileName: string): BlogPost {
     ...(header["part"] === undefined ? {} : { part: Number(header["part"]) }),
     body,
     readingMinutes: Math.max(1, Math.round(words / 220)),
+    sectionCount: sections.length,
+    topics: sections.slice(2, 8),
+    dateLabel: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
   }
 }
 
