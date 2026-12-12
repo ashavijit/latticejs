@@ -1,7 +1,7 @@
 {
   "name": "@latticejs/adapter-redis",
-  "version": "0.1.0",
-  "description": "Redis adapter: cache backend, distributed rate limiting and cross-instance event fan-out. Zero dependencies \u2014 speaks RESP directly.",
+  "version": "1.0.0",
+  "description": "Redis adapter: cache backend, distributed rate limiting and cross-instance event fan-out. Zero dependencies — speaks RESP directly.",
   "type": "module",
   "license": "MIT",
   "engines": {
