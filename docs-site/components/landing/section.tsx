@@ -35,9 +35,7 @@ export function Section({
           </h2>
         ) : null}
 
-        {lede !== undefined ? (
-          <p className="max-w-2xl text-body text-ink-muted">{lede}</p>
-        ) : null}
+        {lede !== undefined ? <p className="max-w-2xl text-body text-ink-muted">{lede}</p> : null}
       </Reveal>
 
       <div className="mt-12">{children}</div>

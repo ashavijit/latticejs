@@ -31,9 +31,7 @@ export function GraphPanel({ className }: { className?: string }) {
                 <span
                   aria-hidden
                   className={
-                    row.indent === 0
-                      ? "size-[5px] bg-ink-faint"
-                      : "h-px w-[7px] bg-ink-faint"
+                    row.indent === 0 ? "size-[5px] bg-ink-faint" : "h-px w-[7px] bg-ink-faint"
                   }
                 />
               ) : (

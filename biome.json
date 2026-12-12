@@ -12,8 +12,10 @@
       "!**/node_modules",
       "!**/coverage",
       "!**/.turbo",
+      "!**/.next",
       "!**/*.md",
-      "!docs-site"
+      "!docs-site/package-lock.json",
+      "!docs-site/public"
     ]
   },
   "formatter": {
@@ -33,6 +35,11 @@
       "bracketSpacing": true,
       "bracketSameLine": false,
       "quoteProperties": "asNeeded"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
     }
   },
   "assist": {
@@ -244,6 +251,16 @@
           },
           "performance": {
             "noDelete": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["docs-site/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
           }
         }
       }

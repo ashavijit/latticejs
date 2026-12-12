@@ -154,7 +154,10 @@ function toPost(fileName: string): BlogPost {
     title: header["title"] ?? slug,
     description: header["description"] ?? "",
     date: header["date"] ?? "1970-01-01",
-    tags: (header["tags"] ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+    tags: (header["tags"] ?? "")
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean),
     ...(header["series"] === undefined ? {} : { series: header["series"] }),
     ...(header["part"] === undefined ? {} : { part: Number(header["part"]) }),
     body,

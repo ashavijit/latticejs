@@ -26,7 +26,12 @@ interface CardProps {
 
 /** Panels across the site — light features, dark feature tiles, doc index entries. */
 export function Card({ variant = "outline", children, className, href }: CardProps) {
-  const classes = cn("rounded-[10px] p-6", VARIANTS[variant], href !== undefined && "block", className)
+  const classes = cn(
+    "rounded-[10px] p-6",
+    VARIANTS[variant],
+    href !== undefined && "block",
+    className,
+  )
 
   if (href === undefined) return <div className={classes}>{children}</div>
 

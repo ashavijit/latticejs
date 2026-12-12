@@ -47,26 +47,23 @@ export function GraphResolveViz() {
       <svg viewBox="0 0 280 160" className="absolute inset-0 h-full w-full" aria-hidden>
         <title>Providers resolving in dependency order</title>
 
-        {[
-          "M40 40 L140 80",
-          "M40 120 L140 80",
-          "M140 80 L240 45",
-          "M140 80 L240 115",
-        ].map((d, index) => (
-          <path
-            key={d}
-            d={d}
-            fill="none"
-            strokeWidth="1"
-            className={index > 1 ? ACCENT : STROKE}
-            style={{
-              // biome-ignore lint/style/useNamingConvention: CSS custom property.
-              ["--viz-dash" as string]: "130",
-              strokeDasharray: 130,
-              animation: `viz-trace 4.5s var(--ease-mechanical) ${0.3 + index * 0.25}s infinite`,
-            }}
-          />
-        ))}
+        {["M40 40 L140 80", "M40 120 L140 80", "M140 80 L240 45", "M140 80 L240 115"].map(
+          (d, index) => (
+            <path
+              key={d}
+              d={d}
+              fill="none"
+              strokeWidth="1"
+              className={index > 1 ? ACCENT : STROKE}
+              style={{
+                // biome-ignore lint/style/useNamingConvention: CSS custom property.
+                ["--viz-dash" as string]: "130",
+                strokeDasharray: 130,
+                animation: `viz-trace 4.5s var(--ease-mechanical) ${0.3 + index * 0.25}s infinite`,
+              }}
+            />
+          ),
+        )}
 
         {nodes.map((node) => (
           <circle
@@ -275,7 +272,12 @@ export function FanOutViz() {
                 animation: `viz-trace 4s var(--ease-mechanical) ${index * 0.3}s infinite`,
               }}
             />
-            <circle cx="250" cy={index === 0 ? 30 : index === 1 ? 80 : 130} r="4" className="fill-[var(--ink)]" />
+            <circle
+              cx="250"
+              cy={index === 0 ? 30 : index === 1 ? 80 : 130}
+              r="4"
+              className="fill-[var(--ink)]"
+            />
           </g>
         ))}
 
