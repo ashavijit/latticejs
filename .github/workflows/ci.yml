@@ -5,8 +5,53 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  hygiene:
+    name: Hygiene (format, lint, types, docs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint, format, import order and package boundaries
+        run: pnpm exec biome ci .
+      - name: Typecheck
+        run: pnpm exec turbo run typecheck
+      - name: Check docs-site types
+        run: |
+          npm --prefix docs-site ci
+          npm --prefix docs-site run typecheck
+      - name: Check root CHANGELOG is in sync with changesets
+        run: |
+          node scripts/generate-changelog.mjs
+          if ! git diff --exit-code CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md is out of sync with .changeset/*.md. Run 'pnpm changelog:sync' (auto-synced on push to main)."
+          fi
+      - name: Check changeset on PRs
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-changeset')
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          if echo "$CHANGED" | grep -qE '^(packages|adapters)/[^/]+/src/'; then
+            pnpm exec changeset status --since=origin/${{ github.base_ref }} || {
+              echo "::warning::Source files under packages/ or adapters/ changed without a changeset. Run 'pnpm changeset' or add the 'skip-changeset' label."
+            }
+          fi
+
+  test:
+    name: Build & Test (with coverage)
     runs-on: ubuntu-latest
     services:
       redis:
@@ -36,9 +81,6 @@ jobs:
         ports:
           - 4222:4222
     env:
-      # The adapter suites run against these genuine services; locally they fall back to
-      # in-process fakes speaking the same wire protocols (Postgres integration is skipped
-      # outright — there is no wire fake for pg).
       REDIS_URL: redis://127.0.0.1:6379
       PG_URL: postgres://lattice:lattice@127.0.0.1:5432/lattice
       NATS_URL: nats://127.0.0.1:4222
@@ -50,17 +92,22 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Lint, format and package boundaries
-        run: pnpm exec biome ci .
-      - name: Typecheck
-        run: pnpm exec turbo run typecheck
       - name: Build
         run: pnpm build
       - name: Test with coverage
         run: pnpm exec vitest run --coverage
+      - name: Upload coverage on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7
 
   benchmarks:
-    needs: verify
+    name: Benchmarks
+    needs: test
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'perf')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,11 +120,6 @@ jobs:
       - run: pnpm build
       - name: Cold start (report only on shared runners)
         run: node benchmarks/cold-start.mjs
-      # Budget status after the A5 pass: ~14% on the multi-core reference rig (budget 15%;
-      # was 61.6% at first measurement), but ~27% on this 2-vCPU runner where autocannon
-      # competes with the server for cores and per-request CPU converts 1:1 into lost
-      # throughput. The remaining CPU gap (ALS frame, promise chain, per-request wrappers)
-      # is tracked in docs/plan/STATUS.md; non-blocking here until that closes too.
       - name: HTTP overhead vs raw node:http
         run: node benchmarks/http-overhead.mjs --assert
         continue-on-error: true
