@@ -27,6 +27,8 @@ export interface PostgresDatabaseOptions {
   connectionTimeoutMs?: number
   /** Per-statement timeout enforced by the server. */
   statementTimeoutMs?: number
+  /** Optional handler invoked when an idle pooled client emits an error. */
+  onError?: (error: Error) => void
 }
 
 const ISOLATION: Record<IsolationLevel, string> = {
@@ -74,7 +76,9 @@ export class PostgresDatabase implements Database {
 
     // Idle-connection failures (a restarting server, a dropped VPN) surface here; without a
     // listener each one is an uncaught exception that kills the process.
-    this.#pool.on("error", () => undefined)
+    this.#pool.on("error", (error) => {
+      options.onError?.(error)
+    })
   }
 
   /** The underlying pool, for anything this surface does not cover. */
@@ -100,6 +104,7 @@ export class PostgresDatabase implements Database {
   ): Promise<T> {
     const client = await this.#pool.connect()
     let broken = false
+    let aborted = false
 
     const run = async (sql: string): Promise<void> => {
       try {
@@ -111,13 +116,33 @@ export class PostgresDatabase implements Database {
     }
 
     const driver: TransactionDriver = {
-      begin: ({ isolation, readOnly }) =>
-        run(`BEGIN ISOLATION LEVEL ${ISOLATION[isolation]}${readOnly ? " READ ONLY" : ""}`),
-      commit: () => run("COMMIT"),
+      begin: async ({ isolation, readOnly }) => {
+        await run(`BEGIN ISOLATION LEVEL ${ISOLATION[isolation]}${readOnly ? " READ ONLY" : ""}`)
+        if (options.timeoutMs !== undefined) {
+          if (!Number.isFinite(options.timeoutMs) || options.timeoutMs < 0) {
+            throw new RangeError(
+              `Transaction timeoutMs must be a non-negative finite number, got ${options.timeoutMs}.`,
+            )
+          }
+          await run(`SET LOCAL statement_timeout = ${Math.trunc(options.timeoutMs)}`)
+        }
+      },
+      commit: async () => {
+        if (aborted) {
+          throw new DatabaseError(
+            "Cannot commit an aborted PostgreSQL transaction (current transaction is aborted, commands ignored until end of transaction block).",
+            { details: { code: "25P02" } },
+          )
+        }
+        await run("COMMIT")
+      },
       rollback: () => run("ROLLBACK"),
       savepoint: (name) => run(`SAVEPOINT ${quoteIdentifier(name)}`),
       releaseSavepoint: (name) => run(`RELEASE SAVEPOINT ${quoteIdentifier(name)}`),
-      rollbackTo: (name) => run(`ROLLBACK TO SAVEPOINT ${quoteIdentifier(name)}`),
+      rollbackTo: async (name) => {
+        await run(`ROLLBACK TO SAVEPOINT ${quoteIdentifier(name)}`)
+        aborted = false
+      },
       execute: async <R>(statement: Statement) => {
         try {
           const result = await client.query({
@@ -126,6 +151,7 @@ export class PostgresDatabase implements Database {
           })
           return { rows: result.rows as R[], rowCount: result.rowCount ?? result.rows.length }
         } catch (error) {
+          aborted = true
           throw translate(error)
         }
       },
@@ -159,7 +185,9 @@ export class PostgresDatabase implements Database {
   }
 
   /** A CRUD repository over one table. Identifiers are always quoted. */
-  repository<T extends { id: string }>(table: string): PostgresRepository<T> {
+  repository<T extends { id: string }>(
+    table: string | readonly [string, string],
+  ): PostgresRepository<T> {
     return new PostgresRepository<T>(this, table)
   }
 }
@@ -179,15 +207,17 @@ export interface SqlExecutor {
 export class PostgresRepository<T extends { id: string }> {
   readonly #database: SqlExecutor
   readonly #table: string
+  readonly #quotedTable: string
 
-  constructor(database: SqlExecutor, table: string) {
+  constructor(database: SqlExecutor, table: string | readonly [string, string]) {
     this.#database = database
-    this.#table = table
+    this.#table = typeof table === "string" ? table : table.join(".")
+    this.#quotedTable = quoteTable(table)
   }
 
   async findById(id: string, tx?: Transaction): Promise<T | undefined> {
     const result = await this.#run<T>(
-      { text: `SELECT * FROM ${quoteIdentifier(this.#table)} WHERE "id" = $1`, params: [id] },
+      { text: `SELECT * FROM ${this.#quotedTable} WHERE "id" = $1`, params: [id] },
       tx,
     )
     return result.rows[0]
@@ -199,7 +229,7 @@ export class PostgresRepository<T extends { id: string }> {
   ): Promise<readonly T[]> {
     const { where, params } = buildWhere(criteria)
     const result = await this.#run<T>(
-      { text: `SELECT * FROM ${quoteIdentifier(this.#table)}${where}`, params },
+      { text: `SELECT * FROM ${this.#quotedTable}${where}`, params },
       tx,
     )
     return result.rows
@@ -209,16 +239,16 @@ export class PostgresRepository<T extends { id: string }> {
     const entries = Object.entries(input as Record<string, unknown>).filter(
       ([, value]) => value !== undefined,
     )
-    const columns = entries.map(([key]) => quoteIdentifier(key)).join(", ")
-    const placeholders = entries.map((_, index) => `$${index + 1}`).join(", ")
 
-    const result = await this.#run<T>(
-      {
-        text: `INSERT INTO ${quoteIdentifier(this.#table)} (${columns}) VALUES (${placeholders}) RETURNING *`,
-        params: entries.map(([, value]) => serialize(value)),
-      },
-      tx,
-    )
+    const statement: Statement =
+      entries.length === 0
+        ? { text: `INSERT INTO ${this.#quotedTable} DEFAULT VALUES RETURNING *`, params: [] }
+        : {
+            text: `INSERT INTO ${this.#quotedTable} (${entries.map(([key]) => quoteIdentifier(key)).join(", ")}) VALUES (${entries.map((_, index) => `$${index + 1}`).join(", ")}) RETURNING *`,
+            params: entries.map(([, value]) => serialize(value)),
+          }
+
+    const result = await this.#run<T>(statement, tx)
 
     const created = result.rows[0]
     if (created === undefined) {
@@ -239,7 +269,7 @@ export class PostgresRepository<T extends { id: string }> {
 
     const result = await this.#run<T>(
       {
-        text: `UPDATE ${quoteIdentifier(this.#table)} SET ${assignments} WHERE "id" = $${entries.length + 1} RETURNING *`,
+        text: `UPDATE ${this.#quotedTable} SET ${assignments} WHERE "id" = $${entries.length + 1} RETURNING *`,
         params: [...entries.map(([, value]) => serialize(value)), id],
       },
       tx,
@@ -249,7 +279,7 @@ export class PostgresRepository<T extends { id: string }> {
 
   async delete(id: string, tx?: Transaction): Promise<boolean> {
     const result = await this.#run(
-      { text: `DELETE FROM ${quoteIdentifier(this.#table)} WHERE "id" = $1`, params: [id] },
+      { text: `DELETE FROM ${this.#quotedTable} WHERE "id" = $1`, params: [id] },
       tx,
     )
     return result.rowCount > 0
@@ -258,7 +288,7 @@ export class PostgresRepository<T extends { id: string }> {
   async count(criteria: Readonly<Record<string, unknown>> = {}, tx?: Transaction): Promise<number> {
     const { where, params } = buildWhere(criteria)
     const result = await this.#run<{ count: unknown }>(
-      { text: `SELECT count(*) AS count FROM ${quoteIdentifier(this.#table)}${where}`, params },
+      { text: `SELECT count(*) AS count FROM ${this.#quotedTable}${where}`, params },
       tx,
     )
     return Number(result.rows[0]?.count ?? 0)
@@ -273,7 +303,7 @@ function buildWhere(criteria: Readonly<Record<string, unknown>>): {
   where: string
   params: unknown[]
 } {
-  const entries = Object.entries(criteria)
+  const entries = Object.entries(criteria).filter(([, value]) => value !== undefined)
   if (entries.length === 0) return { where: "", params: [] }
 
   const params: unknown[] = []
@@ -286,26 +316,35 @@ function buildWhere(criteria: Readonly<Record<string, unknown>>): {
   return { where: ` WHERE ${clauses.join(" AND ")}`, params }
 }
 
-/** Plain objects and arrays become JSON text, for json/jsonb columns; pg handles the rest. */
+/**
+ * Plain objects become JSON text for json/jsonb columns; arrays, Dates, Buffers,
+ * Uint8Arrays (converted to Buffer for bytea), and primitives pass through to pg.
+ */
 function serialize(value: unknown): unknown {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    !(value instanceof Date) &&
-    !Buffer.isBuffer(value)
-  ) {
-    return JSON.stringify(value)
+  if (value === null || typeof value !== "object") return value
+  if (value instanceof Date || Buffer.isBuffer(value) || Array.isArray(value)) return value
+  if (value instanceof Uint8Array) {
+    return Buffer.from(value.buffer, value.byteOffset, value.byteLength)
   }
-  return value
+  return JSON.stringify(value)
 }
 
 /** Doubles embedded quotes — identifiers can never smuggle SQL. */
 export function quoteIdentifier(name: string): string {
+  if (name.length === 0 || name.includes("\0")) {
+    throw new DatabaseError("SQL identifier must be non-empty and must not contain NUL bytes.")
+  }
   return `"${name.replace(/"/g, '""')}"`
 }
 
+function quoteTable(table: string | readonly [string, string]): string {
+  const parts = typeof table === "string" ? table.split(".") : table
+  return parts.map((part) => quoteIdentifier(part)).join(".")
+}
+
 function translate(error: unknown): Error {
-  const code = (error as { code?: string }).code
+  const code =
+    error !== null && typeof error === "object" ? (error as { code?: string }).code : undefined
   const message = error instanceof Error ? error.message : String(error)
 
   if (code === "23505") return new UniqueViolation(message)

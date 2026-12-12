@@ -107,9 +107,14 @@ export async function loadProject(from: string = process.cwd()): Promise<Project
  */
 export async function inspectProject(
   project: Project,
+  options: { allowInvalid?: boolean } = {},
 ): Promise<{ graph: ApplicationGraph; issues: readonly GraphIssue[] }> {
   const root = await resolveRoot(project.config)
-  return Application.inspect(root, { silent: true, shutdownHooks: false })
+  return Application.inspect(root, {
+    silent: true,
+    shutdownHooks: false,
+    ...(options.allowInvalid === undefined ? {} : { allowInvalid: options.allowInvalid }),
+  })
 }
 
 function readPackageJson(root: string): { name: string; version: string } {

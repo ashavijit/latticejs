@@ -21,8 +21,13 @@
     },
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
   "scripts": {
     "build": "tsup && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "dev": "tsup --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

@@ -190,3 +190,165 @@ describe("QueuesModule", () => {
     expect(jobs.active).toBe(0)
   })
 })
+
+describe("JobQueue regressions", () => {
+  it("honors worker-level retry.attempts without needing per-job attempts", async () => {
+    const store = new InMemoryRepository<JobRecord>()
+    const jobs = new JobQueue(store, { pollMs: 5, retry: { attempts: 3, delayMs: () => 0 } })
+    const Work = defineQueue("worker-retry")
+    const handle = vi.fn().mockRejectedValue(new Error("fail"))
+
+    jobs.registerWorker({ queue: Work, handle, retry: { attempts: 5, delayMs: () => 0 } })
+
+    const job = await jobs.enqueue(Work, {})
+    for (let i = 0; i < 5; i += 1) await jobs.drainOnce()
+
+    expect(handle).toHaveBeenCalledTimes(5)
+    expect((await store.findById(job.id))?.status).toBe("failed")
+  })
+
+  it("scopes idempotencyKey per queue and handles concurrent enqueue races", async () => {
+    const store = new InMemoryRepository<JobRecord>()
+    const jobs = new JobQueue(store, FAST)
+    const Q1 = defineQueue("q1")
+    const Q2 = defineQueue("q2")
+
+    const a = await jobs.enqueue(Q1, { n: 1 }, { idempotencyKey: "same-key" })
+    const b = await jobs.enqueue(Q2, { n: 2 }, { idempotencyKey: "same-key" })
+    expect(a.id).not.toBe(b.id)
+    expect(await store.count()).toBe(2)
+
+    // Concurrent duplicate enqueue race
+    const [r1, r2] = await Promise.all([
+      jobs.enqueue(Q1, { n: 10 }, { idempotencyKey: "race-key" }),
+      jobs.enqueue(Q1, { n: 11 }, { idempotencyKey: "race-key" }),
+    ])
+    expect(r1.id).toBe(r2.id)
+  })
+
+  it("only recovers active jobs with expired leases unless force: true", async () => {
+    const store = new InMemoryRepository<JobRecord>()
+    const now = Date.now()
+    await store.create({
+      id: "job_live",
+      queue: "work",
+      payload: {},
+      status: "active",
+      attempts: 1,
+      maxAttempts: 3,
+      runAt: new Date(now).toISOString(),
+      leaseExpiresAt: new Date(now + 60_000).toISOString(),
+      lastError: null,
+      correlation: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    })
+    await store.create({
+      id: "job_expired",
+      queue: "work",
+      payload: {},
+      status: "active",
+      attempts: 1,
+      maxAttempts: 3,
+      runAt: new Date(now).toISOString(),
+      leaseExpiresAt: new Date(now - 1_000).toISOString(),
+      lastError: null,
+      correlation: null,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+    })
+
+    const jobs = new JobQueue(store, FAST)
+    expect(await jobs.recover()).toBe(1)
+    expect((await store.findById("job_expired"))?.status).toBe("pending")
+    expect((await store.findById("job_live"))?.status).toBe("active")
+
+    expect(await jobs.recover({ force: true })).toBe(1)
+    expect((await store.findById("job_live"))?.status).toBe("pending")
+  })
+
+  it("does not head-of-line block fast queues behind a slow queue", async () => {
+    const store = new InMemoryRepository<JobRecord>()
+    const jobs = new JobQueue(store, { pollMs: 5, retry: { attempts: 1, delayMs: () => 0 } })
+    const Slow = defineQueue("slow")
+    const Fast = defineQueue("fast")
+    let releaseSlow!: () => void
+    const fastDone: number[] = []
+
+    jobs.registerWorker({
+      queue: Slow,
+      handle: () =>
+        new Promise<void>((resolve) => {
+          releaseSlow = resolve
+        }),
+    })
+    jobs.registerWorker({
+      queue: Fast,
+      handle: ({ payload }) => void fastDone.push((payload as { n: number }).n),
+    })
+
+    await jobs.enqueue(Slow, {})
+    jobs.start()
+
+    await vi.waitFor(() => {
+      expect(releaseSlow).toBeTypeOf("function")
+    })
+
+    await jobs.enqueue(Fast, { n: 1 })
+    await jobs.enqueue(Fast, { n: 2 })
+
+    await vi.waitFor(() => {
+      expect(fastDone).toEqual([1, 2])
+    })
+
+    releaseSlow()
+    await jobs.stop()
+  })
+
+  it("propagates correlation into currentContext() inside worker.handle() and honors stop() timeout", async () => {
+    const { createContext, currentContext, runInContext } = await import("@latticejs/core")
+    const store = new InMemoryRepository<JobRecord>()
+    const jobs = new JobQueue(store, FAST)
+    const Correlated = defineQueue("correlated")
+    let seenRequestId: string | undefined
+
+    jobs.registerWorker({
+      queue: Correlated,
+      handle: () => {
+        seenRequestId = currentContext()?.requestId
+      },
+    })
+
+    const ctx = createContext({
+      container: undefined as never,
+      scope: undefined as never,
+      logger: { child: () => ({}) } as never,
+      correlation: { requestId: "req_job_99", traceId: "c".repeat(32), spanId: "d".repeat(16) },
+    })
+
+    await runInContext(ctx, () => jobs.enqueue(Correlated, {}))
+    await jobs.drainOnce()
+    expect(seenRequestId).toBe("req_job_99")
+
+    // stop() respects shutdownTimeoutMs when a job hangs
+    const Hanging = defineQueue("hanging")
+    let releaseHang!: () => void
+    jobs.registerWorker({
+      queue: Hanging,
+      handle: () =>
+        new Promise<void>((resolve) => {
+          releaseHang = resolve
+        }),
+    })
+    await jobs.enqueue(Hanging, {})
+    jobs.start()
+    await vi.waitFor(() => {
+      expect(releaseHang).toBeTypeOf("function")
+    })
+
+    const start = Date.now()
+    await jobs.stop(30)
+    expect(Date.now() - start).toBeLessThan(200)
+    releaseHang()
+  })
+})

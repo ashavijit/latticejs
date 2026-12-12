@@ -130,6 +130,21 @@ export interface Schema<T> {
 
   /** Internal: validates into a shared issue list. Not part of the stable surface. */
   readonly check: (value: unknown, context: CheckContext) => T | Invalid
+
+  /** Standard Schema v1 interop handle. */
+  readonly "~standard": {
+    readonly version: 1
+    readonly vendor: "latticejs"
+    readonly validate: (value: unknown) =>
+      | { readonly value: T }
+      | {
+          readonly issues: readonly {
+            readonly message: string
+            readonly path?: readonly (string | number)[]
+          }[]
+        }
+    readonly types?: { readonly input: unknown; readonly output: T } | undefined
+  }
 }
 
 /**

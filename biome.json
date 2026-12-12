@@ -157,6 +157,26 @@
       }
     },
     {
+      "includes": ["packages/data/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@latticejs/http": "@latticejs/data may only depend on core (CANON \u00a72).",
+                  "@latticejs/events": "@latticejs/data may only depend on core (CANON \u00a72).",
+                  "@latticejs/devtools": "@latticejs/data may only depend on core (CANON \u00a72).",
+                  "@latticejs/cli": "@latticejs/data may only depend on core (CANON \u00a72)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/devtools/src/**"],
       "linter": {
         "rules": {
@@ -167,7 +187,27 @@
                 "paths": {
                   "@latticejs/http": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
                   "@latticejs/data": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
-                  "@latticejs/events": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72)."
+                  "@latticejs/events": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
+                  "@latticejs/cli": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/cli/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@latticejs/http": "@latticejs/cli depends only on core and devtools; load http dynamically (CANON \u00a72).",
+                  "@latticejs/data": "@latticejs/cli depends only on core and devtools; load data dynamically (CANON \u00a72).",
+                  "@latticejs/events": "@latticejs/cli depends only on core and devtools; load events dynamically (CANON \u00a72)."
                 }
               }
             }

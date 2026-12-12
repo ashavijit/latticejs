@@ -10,6 +10,8 @@ const frameworkStart = performance.now()
 const { Application, defineModule, defineService } = await import("@latticejs/core")
 const { HttpModule, routes } = await import("@latticejs/http")
 
+const USERS = [{ id: 1, name: "Avijit" }]
+
 const CATALOG = Array.from({ length: 24 }, (_, index) => ({
   id: `item-${index}`,
   name: `Product ${index}`,
@@ -20,7 +22,7 @@ const CATALOG = Array.from({ length: 24 }, (_, index) => ({
 
 const UserService = defineService({
   name: "UserService",
-  factory: () => ({ findAll: () => [{ id: 1, name: "Avijit" }], catalog: () => CATALOG }),
+  factory: () => ({ findAll: () => USERS, catalog: () => CATALOG }),
 })
 
 // Resolved once, exactly as constructor injection in a controller would be — a handler

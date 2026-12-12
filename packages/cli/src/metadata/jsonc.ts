@@ -76,6 +76,10 @@ export function stripJsonComments(text: string): string {
     index += 1
   }
 
+  if (inBlock) {
+    throw new SyntaxError("Unterminated block comment in JSONC input.")
+  }
+
   return result
 }
 

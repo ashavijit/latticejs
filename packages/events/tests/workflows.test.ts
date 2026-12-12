@@ -299,3 +299,178 @@ describe("WorkflowsModule", () => {
     await app.close()
   })
 })
+
+describe("workflow regressions", () => {
+  it("scopes triggered runIds per workflow so multiple workflows can trigger from the same event", async () => {
+    const OrderPlaced = event("wf.OrderPlaced", { orderId: string() })
+    const ran: string[] = []
+
+    const Billing = defineWorkflow<{ orderId: string }>({
+      name: "billing",
+      trigger: OrderPlaced,
+      steps: [{ name: "bill", run: ({ input }) => void ran.push(`bill:${input.orderId}`) }],
+    })
+    const Shipping = defineWorkflow<{ orderId: string }>({
+      name: "shipping",
+      trigger: OrderPlaced,
+      steps: [{ name: "ship", run: ({ input }) => void ran.push(`ship:${input.orderId}`) }],
+    })
+
+    @Module({
+      name: "app",
+      imports: [
+        EventsModule.forRoot({ events: [OrderPlaced] }),
+        WorkflowsModule.forRoot({ workflows: [Billing, Shipping], ...FAST }),
+      ],
+    })
+    class AppModule {}
+
+    const app = await Application.create(AppModule, BOOT)
+    const { EVENT_BUS } = await import("@latticejs/events")
+    const bus = await app.resolve(EVENT_BUS)
+
+    await bus.emit(OrderPlaced({ orderId: "ord_1" }))
+    await vi.waitFor(() => {
+      expect(ran.sort()).toEqual(["bill:ord_1", "ship:ord_1"])
+    })
+
+    await app.close()
+  })
+
+  it("re-executes an interrupted attempts:1 step on resume()", async () => {
+    const store = new InMemoryWorkflowStore()
+    const ran: string[] = []
+
+    const Wf = defineWorkflow({
+      name: "single-attempt",
+      steps: [{ name: "only", retry: { attempts: 1 }, run: () => void ran.push("only") }],
+    })
+
+    // Crashed mid-flight during its only attempt
+    await store.create({
+      id: "run_interrupted",
+      workflowName: "single-attempt",
+      status: "running",
+      input: {},
+      results: {},
+      currentStep: 0,
+      attempts: 1,
+      attemptStatus: "running",
+      compensationErrors: [],
+      error: null,
+      correlation: null,
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+
+    const engine = new WorkflowEngine(store, FAST)
+    engine.register(Wf)
+
+    expect(await engine.resume()).toBe(1)
+    expect(ran).toEqual(["only"])
+    expect((await store.findById("run_interrupted"))?.status).toBe("completed")
+  })
+
+  it("preserves persisted compensationErrors across crashes mid-compensation", async () => {
+    const store = new InMemoryWorkflowStore()
+    const undone: string[] = []
+
+    const Wf = defineWorkflow({
+      name: "comp-crash",
+      steps: [
+        { name: "one", run: () => 1, compensate: () => void undone.push("one") },
+        { name: "two", run: () => 2, compensate: () => void undone.push("two") },
+      ],
+    })
+
+    // Step two's compensation already failed before the crash
+    await store.create({
+      id: "run_comp_crash",
+      workflowName: "comp-crash",
+      status: "compensating",
+      input: {},
+      results: { one: 1, two: 2 },
+      currentStep: 1,
+      attempts: 0,
+      compensationErrors: [{ step: "two", message: "comp-two-failed" }],
+      error: "boom",
+      correlation: null,
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+
+    const engine = new WorkflowEngine(store, FAST)
+    engine.register(Wf)
+
+    expect(await engine.resume()).toBe(1)
+    expect(undone).toEqual(["one"])
+    const record = await store.findById("run_comp_crash")
+    expect(record?.status).toBe("failed")
+    expect(record?.compensationErrors).toEqual([{ step: "two", message: "comp-two-failed" }])
+  })
+
+  it("restores correlation into currentContext() during workflow step execution", async () => {
+    const { currentContext } = await import("@latticejs/core")
+    const store = new InMemoryWorkflowStore()
+    const engine = new WorkflowEngine(store, FAST)
+    let seenRequestId: string | undefined
+
+    const Wf = defineWorkflow({
+      name: "correlated",
+      steps: [
+        {
+          name: "check",
+          run: () => {
+            seenRequestId = currentContext()?.requestId
+          },
+        },
+      ],
+    })
+
+    await engine.start(
+      Wf,
+      {},
+      {
+        correlation: { requestId: "req_wf_123", traceId: "a".repeat(32), spanId: "b".repeat(16) },
+      },
+    )
+    expect(seenRequestId).toBe("req_wf_123")
+  })
+
+  it("delivers events buffered during bootstrap to triggered workflows", async () => {
+    const { Injectable } = await import("@latticejs/core")
+    const { EVENT_BUS } = await import("@latticejs/events")
+    const BootEvent = event("wf.BootEvent", { id: string() })
+    const handled: string[] = []
+
+    const BootWf = defineWorkflow<{ id: string }>({
+      name: "boot-wf",
+      trigger: BootEvent,
+      steps: [{ name: "run", run: ({ input }) => void handled.push(input.id) }],
+    })
+
+    @Injectable({ deps: [EVENT_BUS] })
+    class EarlyEmitter {
+      constructor(private readonly bus: import("@latticejs/events").EventBus) {}
+      async onModuleInit(): Promise<void> {
+        await this.bus.emit(BootEvent({ id: "early-1" }))
+      }
+    }
+
+    @Module({
+      name: "app",
+      imports: [
+        EventsModule.forRoot({ events: [BootEvent] }),
+        WorkflowsModule.forRoot({ workflows: [BootWf], ...FAST }),
+      ],
+      providers: [EarlyEmitter],
+    })
+    class AppModule {}
+
+    const app = await Application.create(AppModule, BOOT)
+    await vi.waitFor(() => {
+      expect(handled).toEqual(["early-1"])
+    })
+    await app.close()
+  })
+})

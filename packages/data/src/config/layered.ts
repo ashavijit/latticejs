@@ -24,11 +24,17 @@ export interface NamedSource {
  * const config = AppConfig.load({ source })
  * ```
  */
+const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"])
+
 export function layered(sources: readonly NamedSource[]): ConfigSource {
-  const merged: Record<string, string | undefined> = {}
+  const merged: Record<string, string | undefined> = Object.create(null) as Record<
+    string,
+    string | undefined
+  >
 
   for (const source of [...sources].reverse()) {
     for (const key of Object.keys(source.values)) {
+      if (PROTO_KEYS.has(key)) continue
       const value = source.values[key]
       if (value !== undefined && value !== "") merged[key] = value
     }
@@ -39,10 +45,11 @@ export function layered(sources: readonly NamedSource[]): ConfigSource {
 
 /** Reports which source supplied each key, for `lattice doctor` and startup diagnostics. */
 export function provenance(sources: readonly NamedSource[]): Readonly<Record<string, string>> {
-  const origin: Record<string, string> = {}
+  const origin: Record<string, string> = Object.create(null) as Record<string, string>
 
   for (const source of [...sources].reverse()) {
     for (const key of Object.keys(source.values)) {
+      if (PROTO_KEYS.has(key)) continue
       const value = source.values[key]
       if (value !== undefined && value !== "") origin[key] = source.name
     }
@@ -58,7 +65,7 @@ export function provenance(sources: readonly NamedSource[]): Readonly<Record<str
  * prefixes. Anything more elaborate belongs in a real secret store, not a file in the repo.
  */
 export function parseDotenv(contents: string): ConfigSource {
-  const values: Record<string, string> = {}
+  const values: Record<string, string> = Object.create(null) as Record<string, string>
 
   for (const rawLine of contents.split(/\r?\n/)) {
     const line = rawLine.trim()
@@ -69,24 +76,45 @@ export function parseDotenv(contents: string): ConfigSource {
     if (equals <= 0) continue
 
     const key = withoutExport.slice(0, equals).trim()
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || PROTO_KEYS.has(key)) continue
 
-    let value = withoutExport.slice(equals + 1).trim()
-
-    if (
-      (value.startsWith('"') && value.endsWith('"') && value.length > 1) ||
-      (value.startsWith("'") && value.endsWith("'") && value.length > 1)
-    ) {
-      const quote = value[0]
-      value = value.slice(1, -1)
-      if (quote === '"') value = value.replaceAll("\\n", "\n").replaceAll('\\"', '"')
-    } else {
-      const comment = value.indexOf(" #")
-      if (comment !== -1) value = value.slice(0, comment).trim()
-    }
-
-    values[key] = value
+    const rawValue = withoutExport.slice(equals + 1).trim()
+    values[key] = parseDotenvValue(rawValue)
   }
 
   return values
+}
+
+function parseDotenvValue(rawValue: string): string {
+  if (rawValue.startsWith('"') || rawValue.startsWith("'")) {
+    const quote = rawValue[0] as '"' | "'"
+    let end = -1
+    for (let index = 1; index < rawValue.length; index += 1) {
+      if (quote === '"' && rawValue[index] === "\\") {
+        index += 1
+        continue
+      }
+      if (rawValue[index] === quote) {
+        end = index
+        break
+      }
+    }
+
+    if (end !== -1) {
+      const trailing = rawValue.slice(end + 1).trim()
+      if (trailing === "" || trailing.startsWith("#")) {
+        const inner = rawValue.slice(1, end)
+        if (quote === "'") return inner
+        return inner.replace(/\\(["\\nrt])/g, (_match, char: string) => {
+          if (char === "n") return "\n"
+          if (char === "r") return "\r"
+          if (char === "t") return "\t"
+          return char
+        })
+      }
+    }
+  }
+
+  const comment = rawValue.indexOf(" #")
+  return comment === -1 ? rawValue : rawValue.slice(0, comment).trim()
 }

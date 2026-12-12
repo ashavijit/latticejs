@@ -23,6 +23,10 @@ export interface EventBusOptions {
   logger?: Logger
   /** Fallback retry policy for subscriptions that do not declare their own. */
   retry?: RetryOptions
+  /** Maximum buffered events retained before {@link EventBus.start}. Default 10_000. */
+  maxBuffer?: number
+  /** Maximum dead-letter entries retained. Default 1_000. */
+  maxDeadLetters?: number
 }
 
 export interface EventBusStats {
@@ -48,9 +52,13 @@ export class EventBus {
   readonly #definitions = new Map<string, AnyEventDefinition>()
   readonly #deadLetters: DeadLetter[] = []
   readonly #buffer: EventInstance[] = []
+  readonly #inFlight = new Set<Promise<void>>()
   readonly #logger: Logger | undefined
   readonly #fallbackRetry: RetryOptions | undefined
+  readonly #maxBuffer: number
+  readonly #maxDeadLetters: number
   #started = false
+  #stopped = false
   #emitted = 0
   #delivered = 0
   #retried = 0
@@ -58,6 +66,8 @@ export class EventBus {
   constructor(options: EventBusOptions = {}) {
     this.#logger = options.logger
     this.#fallbackRetry = options.retry
+    this.#maxBuffer = Math.max(1, Math.floor(options.maxBuffer ?? 10_000))
+    this.#maxDeadLetters = Math.max(1, Math.floor(options.maxDeadLetters ?? 1_000))
   }
 
   /** Makes a definition reconstructable by name, for outbox relays. */
@@ -70,28 +80,44 @@ export class EventBus {
     return this.#definitions.get(name)
   }
 
-  /** Adds a handler. Its retry policy falls back to the bus default. */
-  subscribe(subscription: Omit<Subscription, "retry"> & { retry?: RetryOptions }): void {
-    const list = this.#subscriptions.get(subscription.eventName) ?? []
-    list.push({
+  /** Adds a handler. Its retry policy falls back to the bus default. Returns an unsubscribe handle. */
+  subscribe(subscription: Omit<Subscription, "retry"> & { retry?: RetryOptions }): () => void {
+    const entry: Subscription = {
       eventName: subscription.eventName,
       handlerName: subscription.handlerName,
       retry: resolveRetry(subscription.retry, this.#fallbackRetry),
       dispatch: subscription.dispatch,
-    })
+    }
+    const list = this.#subscriptions.get(subscription.eventName) ?? []
+    list.push(entry)
     this.#subscriptions.set(subscription.eventName, list)
+
+    return () => {
+      const current = this.#subscriptions.get(subscription.eventName)
+      if (current === undefined) return
+      const index = current.indexOf(entry)
+      if (index !== -1) current.splice(index, 1)
+      if (current.length === 0) this.#subscriptions.delete(subscription.eventName)
+    }
   }
 
-  /** Wires are live: flushes anything emitted during bootstrap. */
+  /** Wires are live: flushes anything emitted during bootstrap in FIFO order. */
   async start(): Promise<void> {
-    this.#started = true
-    const buffered = this.#buffer.splice(0)
-    for (const instance of buffered) await this.#fanOut(instance)
+    this.#stopped = false
+    while (this.#buffer.length > 0 && !this.#stopped) {
+      const next = this.#buffer.shift()
+      if (next !== undefined) await this.#track(() => this.#fanOut(next))
+    }
+    if (!this.#stopped) this.#started = true
   }
 
-  /** Stops accepting emissions into the buffer path. In-memory, nothing else to close. */
-  stop(): void {
+  /** Stops accepting emissions and waits for in-flight deliveries to settle. */
+  async stop(): Promise<void> {
+    this.#stopped = true
     this.#started = false
+    if (this.#inFlight.size > 0) {
+      await Promise.allSettled([...this.#inFlight])
+    }
   }
 
   /**
@@ -101,19 +127,33 @@ export class EventBus {
    * rejects because of a handler: a consumer's bug is the consumer's incident.
    */
   async emit(instance: EventInstance): Promise<void> {
+    if (this.#stopped) {
+      this.#logger?.warn("Event emitted after bus stopped; dropping", {
+        event: instance.name,
+        eventId: instance.id,
+      })
+      return
+    }
+
     this.#emitted += 1
 
     if (!this.#started) {
+      if (this.#buffer.length >= this.#maxBuffer) {
+        this.#buffer.shift()
+        this.#logger?.warn("EventBus buffer full; dropping oldest buffered event", {
+          maxBuffer: this.#maxBuffer,
+        })
+      }
       this.#buffer.push(instance)
       return
     }
 
-    await this.#fanOut(instance)
+    await this.#track(() => this.#fanOut(instance))
   }
 
   /** Deliveries that exhausted their retries, oldest first. */
   deadLetters(): readonly DeadLetter[] {
-    return this.#deadLetters
+    return [...this.#deadLetters]
   }
 
   /**
@@ -124,19 +164,28 @@ export class EventBus {
   async replayDeadLetters(): Promise<number> {
     const entries = this.#deadLetters.splice(0)
     let replayed = 0
+    let index = 0
 
-    for (const entry of entries) {
-      const subscription = this.#subscriptions
-        .get(entry.event.name)
-        ?.find((candidate) => candidate.handlerName === entry.handler)
+    try {
+      for (; index < entries.length; index += 1) {
+        const entry = entries[index] as DeadLetter
+        const subscription = this.#subscriptions
+          .get(entry.event.name)
+          ?.find((candidate) => candidate.handlerName === entry.handler)
 
-      if (subscription === undefined) {
-        this.#deadLetters.push(entry)
-        continue
+        if (subscription === undefined) {
+          this.#pushDeadLetter(entry)
+          continue
+        }
+
+        replayed += 1
+        await this.#track(() => this.#deliver(subscription, entry.event))
       }
-
-      replayed += 1
-      await this.#deliver(subscription, entry.event)
+    } catch (error) {
+      for (let rest = index; rest < entries.length; rest += 1) {
+        this.#pushDeadLetter(entries[rest] as DeadLetter)
+      }
+      throw error
     }
 
     return replayed
@@ -151,11 +200,29 @@ export class EventBus {
     }
   }
 
+  #track(work: () => Promise<void>): Promise<void> {
+    const promise = work()
+    this.#inFlight.add(promise)
+    const tracked = promise.finally(() => {
+      this.#inFlight.delete(promise)
+    })
+    return tracked
+  }
+
+  #pushDeadLetter(letter: DeadLetter): void {
+    if (this.#deadLetters.length >= this.#maxDeadLetters) {
+      this.#deadLetters.shift()
+    }
+    this.#deadLetters.push(letter)
+  }
+
   async #fanOut(instance: EventInstance): Promise<void> {
     const subscriptions = this.#subscriptions.get(instance.name)
     if (subscriptions === undefined || subscriptions.length === 0) return
 
-    await Promise.all(subscriptions.map((subscription) => this.#deliver(subscription, instance)))
+    await Promise.all(
+      [...subscriptions].map((subscription) => this.#deliver(subscription, instance)),
+    )
   }
 
   async #deliver(subscription: Subscription, instance: EventInstance): Promise<void> {
@@ -182,7 +249,7 @@ export class EventBus {
       error: lastError instanceof Error ? lastError.message : String(lastError),
       failedAt: new Date().toISOString(),
     }
-    this.#deadLetters.push(letter)
+    this.#pushDeadLetter(letter)
 
     this.#logger?.error("Event handler dead-lettered", {
       event: instance.name,

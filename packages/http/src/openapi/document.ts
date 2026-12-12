@@ -1,4 +1,5 @@
 import { type AnySchema, isDto, type JsonSchema } from "@latticejs/data"
+import { isBodyless } from "../http/status.js"
 import type { CompiledRoute } from "../router/router.js"
 
 export interface OpenApiInfo {
@@ -89,10 +90,11 @@ export function buildOpenApiDocument(
       ...(route.node.controller === undefined ? {} : { tags: [tagOf(route.node.controller)] }),
     }
 
-    const parameters = [
-      ...parametersFrom(contract?.params, "path"),
-      ...parametersFrom(contract?.query, "query"),
-    ]
+    const pathParams = mergePathParameters(
+      route.node.path,
+      parametersFrom(contract?.params, "path"),
+    )
+    const parameters = [...pathParams, ...parametersFrom(contract?.query, "query")]
     if (parameters.length > 0) operation["parameters"] = parameters
 
     if (contract?.body !== undefined) {
@@ -102,15 +104,21 @@ export function buildOpenApiDocument(
       }
     }
 
+    const statusCode = route.statusCode ?? (route.node.method === "POST" ? 201 : 200)
+    const statusKey = String(statusCode)
     const responses: Record<string, unknown> = {
-      "200": {
-        description: "Success",
-        ...(contract?.response === undefined
+      [statusKey]: {
+        description: statusCode === 201 ? "Created" : statusCode === 204 ? "No Content" : "Success",
+        ...(contract?.response === undefined || isBodyless(statusCode)
           ? {}
           : { content: { "application/json": { schema: reference(contract.response) } } }),
       },
     }
-    if (contract !== undefined) {
+    const hasRequestContract =
+      contract?.params !== undefined ||
+      contract?.query !== undefined ||
+      contract?.body !== undefined
+    if (hasRequestContract) {
       responses["422"] = {
         description: "Validation failed",
         content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
@@ -135,7 +143,37 @@ export function buildOpenApiDocument(
   }
 }
 
-function parametersFrom(schema: AnySchema | undefined, where: "path" | "query"): unknown[] {
+interface OpenApiParameter {
+  readonly name: string
+  readonly in: "path" | "query"
+  readonly required: boolean
+  readonly schema: JsonSchema
+}
+
+function mergePathParameters(
+  routePath: string,
+  declared: readonly OpenApiParameter[],
+): OpenApiParameter[] {
+  const result = [...declared]
+  const seen = new Set(declared.map((param) => param.name))
+  for (const match of routePath.matchAll(/:([A-Za-z0-9_]+)/g)) {
+    const name = match[1] as string
+    if (seen.has(name)) continue
+    seen.add(name)
+    result.push({
+      name,
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+    })
+  }
+  return result
+}
+
+function parametersFrom(
+  schema: AnySchema | undefined,
+  where: "path" | "query",
+): OpenApiParameter[] {
   if (schema === undefined) return []
 
   const shape = (schema as { shape?: Record<string, AnySchema> }).shape

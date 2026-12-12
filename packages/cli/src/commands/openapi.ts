@@ -1,5 +1,5 @@
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { dirname, isAbsolute, join } from "node:path"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"
@@ -55,7 +55,8 @@ export const openapiCommand = defineCommand({
       return ExitCode.Ok
     }
 
-    const path = target.startsWith("/") ? target : join(project.root, target)
+    const path = isAbsolute(target) ? target : join(project.root, target)
+    mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, rendered)
     err(`  ${symbol.success()} Wrote ${color.bold(path)}`)
     return ExitCode.Ok

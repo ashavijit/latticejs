@@ -5,6 +5,7 @@ export {
   type ArrayOptions,
   type ArraySchema,
   array,
+  lazy,
   type ObjectOptions,
   type ObjectSchema,
   object,
@@ -18,6 +19,7 @@ export { ValidationError } from "./dto/errors.js"
 export { componentRef, type NamedSchema, toOpenApi, withNull } from "./dto/json-schema.js"
 export {
   boolean,
+  coerce,
   date,
   email,
   enums,

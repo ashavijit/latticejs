@@ -1,6 +1,19 @@
-import { brotliCompressSync, constants, deflateSync, gzipSync } from "node:zlib"
+import { promisify } from "node:util"
+import {
+  brotliCompress,
+  brotliCompressSync,
+  constants,
+  deflate,
+  deflateSync,
+  gzip,
+  gzipSync,
+} from "node:zlib"
 import { COMPRESSION_POLICY } from "../internal/keys.js"
 import { type NamedStage, named } from "../pipeline/stage.js"
+
+const brotliCompressAsync = promisify(brotliCompress)
+const gzipAsync = promisify(gzip)
+const deflateAsync = promisify(deflate)
 
 export type Encoding = "br" | "gzip" | "deflate"
 
@@ -52,9 +65,11 @@ export function compression(options: CompressionOptions = {}): NamedStage {
     level: options.level,
     matches(contentType: string): boolean {
       const media = contentType.split(";")[0]?.trim().toLowerCase() ?? ""
-      return types.some((entry) =>
-        typeof entry === "string" ? entry === media : entry.test(media),
-      )
+      return types.some((entry) => {
+        if (typeof entry === "string") return entry === media
+        entry.lastIndex = 0
+        return entry.test(media)
+      })
     },
   }
 
@@ -85,10 +100,11 @@ export function negotiateEncoding(
 
     const quality = params
       .map((param) => param.trim())
-      .find((param) => param.startsWith("q="))
+      .find((param) => param.toLowerCase().startsWith("q="))
       ?.slice(2)
 
-    weights.set(name, quality === undefined ? 1 : Number(quality))
+    const parsed = quality === undefined ? 1 : Number(quality)
+    weights.set(name, Number.isFinite(parsed) && parsed >= 0 ? parsed : 0)
   }
 
   const wildcard = weights.get("*")
@@ -106,7 +122,26 @@ export function negotiateEncoding(
   return bestWeight > 0 ? best : undefined
 }
 
-/** Compresses a buffer with the chosen encoding. */
+/** Compresses a buffer asynchronously on the libuv threadpool. */
+export async function compressAsync(
+  body: Uint8Array,
+  encoding: Encoding,
+  level?: number,
+): Promise<Uint8Array> {
+  if (encoding === "br") {
+    return brotliCompressAsync(body, {
+      params: {
+        [constants.BROTLI_PARAM_QUALITY]: level ?? 5,
+        [constants.BROTLI_PARAM_SIZE_HINT]: body.byteLength,
+      },
+    })
+  }
+
+  const options = level === undefined ? {} : { level }
+  return encoding === "gzip" ? gzipAsync(body, options) : deflateAsync(body, options)
+}
+
+/** Compresses a buffer synchronously with the chosen encoding. */
 export function compress(body: Uint8Array, encoding: Encoding, level?: number): Uint8Array {
   if (encoding === "br") {
     return brotliCompressSync(body, {

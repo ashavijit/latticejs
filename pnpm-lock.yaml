@@ -167,6 +167,9 @@ importers:
       '@latticejs/core':
         specifier: workspace:*
         version: link:../core
+      '@latticejs/devtools':
+        specifier: workspace:*
+        version: link:../devtools
     devDependencies:
       tsup:
         specifier: ^8.3.5

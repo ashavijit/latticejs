@@ -4,8 +4,11 @@ import {
   Injectable,
   Module,
   type ModuleRef,
+  parseGraph,
+  serializeGraph,
 } from "@latticejs/core"
 import {
+  dependenciesOf,
   dependentsOf,
   diffGraphs,
   doctorRules,
@@ -92,12 +95,44 @@ describe("runDoctor", () => {
     expect(rules).toContain("uncontracted-route")
   })
 
-  it("flags an exported provider nothing consumes, but not one that is used", () => {
-    const findings = runDoctor(graphFixture())
-    const unused = findings.filter((finding) => finding.rule === "unused-export")
+  it("flags an exported provider nothing externally consumes, but not one used by another module", () => {
+    const intraOnly = runDoctor(graphFixture()).filter(
+      (finding) => finding.rule === "unused-export",
+    )
+    // B depends on A within the same module, so neither export has an external consumer.
+    expect(intraOnly.map((finding) => finding.location)).toEqual([
+      "provider:app/A",
+      "provider:app/B",
+    ])
 
-    // B depends on A, so A's export is "used"; B itself is exported and unconsumed.
-    expect(unused.map((finding) => finding.location)).toEqual(["provider:app/B"])
+    const base = graphFixture()
+    const crossModule = runDoctor(
+      graphFixture({
+        modules: [
+          ...base.modules,
+          {
+            id: "module:consumer",
+            name: "consumer",
+            global: false,
+            internal: false,
+            imports: ["module:app"],
+            providers: ["provider:consumer/C"],
+            controllers: [],
+            exports: [],
+          },
+        ],
+        providers: [
+          ...base.providers,
+          {
+            ...provider("provider:consumer/C", "C", ["provider:app/A"]),
+            module: "module:consumer",
+          },
+        ],
+      }),
+    ).filter((finding) => finding.rule === "unused-export")
+
+    // C in module:consumer depends on A, so A's export is externally used; B is still unused.
+    expect(crossModule.map((finding) => finding.location)).toEqual(["provider:app/B"])
   })
 
   it("fires god-module only past the threshold", () => {
@@ -217,5 +252,119 @@ describe("against a live application", () => {
 
     // The lone exported, unconsumed provider is exactly what unused-export exists to flag.
     expect(findings.some((finding) => finding.rule === "unused-export")).toBe(true)
+  })
+})
+
+describe("devtools regressions", () => {
+  it("diffGraphs produces no false positives between live and serialized graphs", () => {
+    const live = graphFixture()
+    const serialized = parseGraph(serializeGraph(live))
+    expect(diffGraphs(live, serialized).clean).toBe(true)
+  })
+
+  it("dependentsOf and dependenciesOf traverse variants and never self-include on cycles", () => {
+    const graph = graphFixture({
+      providers: [
+        {
+          ...provider("provider:app/Dispatcher", "Dispatcher", []),
+          variants: {
+            byTenant: { acme: "provider:app/Acme" },
+            fallback: "provider:app/Default",
+          },
+        },
+        provider("provider:app/Acme", "Acme", ["provider:app/Dep"]),
+        provider("provider:app/Default", "Default", []),
+        provider("provider:app/Dep", "Dep", ["provider:app/Dispatcher"]),
+      ],
+    })
+
+    expect(dependenciesOf(graph, "provider:app/Dispatcher").map((n) => n.name)).toEqual([
+      "Acme",
+      "Default",
+      "Dep",
+    ])
+    expect(dependentsOf(graph, "provider:app/Dep").map((n) => n.name)).toEqual([
+      "Acme",
+      "Dispatcher",
+    ])
+  })
+
+  it("runDoctor skips internal modules in uncontracted-route, backtracks deep-import-chain, and rejects unknown rules", () => {
+    const graph = graphFixture({
+      modules: [
+        {
+          id: "module:internal-custom",
+          name: "internal-custom",
+          global: false,
+          internal: true,
+          imports: [],
+          providers: [],
+          controllers: [],
+          exports: [],
+        },
+        {
+          id: "module:a",
+          name: "a",
+          global: false,
+          internal: false,
+          imports: ["module:b", "module:c"],
+          providers: [],
+          controllers: [],
+          exports: [],
+        },
+        {
+          id: "module:b",
+          name: "b",
+          global: false,
+          internal: false,
+          imports: ["module:c"],
+          providers: [],
+          controllers: [],
+          exports: [],
+        },
+        {
+          id: "module:c",
+          name: "c",
+          global: false,
+          internal: false,
+          imports: ["module:d"],
+          providers: [],
+          controllers: [],
+          exports: [],
+        },
+        {
+          id: "module:d",
+          name: "d",
+          global: false,
+          internal: false,
+          imports: [],
+          providers: [],
+          controllers: [],
+          exports: [],
+        },
+      ],
+      routes: [
+        {
+          id: "route:GET /health",
+          method: "GET",
+          path: "/health",
+          module: "module:internal-custom",
+          controller: undefined,
+          handler: "health",
+          contracts: {},
+        },
+      ],
+    })
+
+    expect(runDoctor(graph, { rules: ["uncontracted-route"] })).toHaveLength(0)
+
+    const deep = runDoctor(graph, {
+      rules: ["deep-import-chain"],
+      thresholds: { importChainDepth: 3 },
+    })
+    // a -> b -> c -> d has depth 4 (> 3), even though a also imports c directly (diamond DAG)
+    expect(deep.map((f) => f.location)).toEqual(["module:a"])
+
+    expect(() => runDoctor(graph, { rules: ["not-a-real-rule"] })).toThrow("Unknown doctor rule")
   })
 })

@@ -1,3 +1,4 @@
+import { connect as connectTcp } from "node:net"
 import { FastifyHttpAdapter } from "@latticejs/adapter-fastify"
 import { Injectable, Module } from "@latticejs/core"
 import { dto, string, uuid } from "@latticejs/data"
@@ -124,5 +125,59 @@ describe("the Lattice pipeline on Fastify", () => {
     expect(adapter.instance).toBeDefined()
     expect(typeof adapter.instance.register).toBe("function")
     await adapter.close()
+  })
+
+  it("supports onUpgrade, applies server timeouts, strips 204 content-length, and guards double-send", async () => {
+    const adapter = new FastifyHttpAdapter({ keepAliveTimeout: 4_321, requestTimeout: 9_876 })
+    let upgradePath = ""
+    let postSendThrew = false
+
+    adapter.onUpgrade((request, socket) => {
+      upgradePath = request.url ?? ""
+      socket.write("HTTP/1.1 101 Switching Protocols\r\n\r\n")
+      socket.destroy()
+    })
+
+    adapter.bind(async (request, response) => {
+      if (request.path === "/empty") {
+        response.status(204).header("content-length", "123")
+        await response.send(null)
+        try {
+          response.header("x-late", "1")
+        } catch {
+          postSendThrew = true
+        }
+        return
+      }
+      await response.send("ok")
+    })
+
+    const address = await adapter.listen({ port: 0, host: "127.0.0.1" })
+    expect(adapter.instance.server.keepAliveTimeout).toBe(4_321)
+    expect(adapter.instance.server.requestTimeout).toBe(9_876)
+
+    const emptyRes = await fetch(`${address.url}/empty`)
+    expect(emptyRes.status).toBe(204)
+    expect(emptyRes.headers.get("content-length")).toBeNull()
+    expect(postSendThrew).toBe(true)
+
+    // Exercise raw HTTP upgrade through Fastify's underlying server.
+    const upgradeReply = await new Promise<string>((resolve, reject) => {
+      const sock = connectTcp({ host: "127.0.0.1", port: address.port }, () => {
+        sock.write(
+          "GET /ws/chat HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n",
+        )
+      })
+      let data = ""
+      sock.on("data", (chunk) => {
+        data += chunk.toString("utf8")
+      })
+      sock.on("close", () => resolve(data))
+      sock.on("error", reject)
+    })
+    expect(upgradePath).toBe("/ws/chat")
+    expect(upgradeReply).toContain("101 Switching Protocols")
+
+    await adapter.close(50)
   })
 })

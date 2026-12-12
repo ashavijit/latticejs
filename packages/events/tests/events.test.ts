@@ -309,3 +309,141 @@ describe("transactional outbox", () => {
     expect(delivered).toHaveLength(1)
   })
 })
+
+describe("events & outbox regressions", () => {
+  it("clamps retry attempts to at least 1", async () => {
+    const { resolveRetry } = await import("@latticejs/events")
+    expect(resolveRetry({ attempts: 0 }).attempts).toBe(1)
+    expect(resolveRetry({ attempts: -5 }).attempts).toBe(1)
+    expect(resolveRetry({ attempts: 2.9 }).attempts).toBe(2)
+  })
+
+  it("supports unsubscribe(), drops events after stop(), copies deadLetters(), and drains in FIFO order", async () => {
+    const bus = new EventBus({ maxDeadLetters: 2 })
+    const order: string[] = []
+
+    const unsub = bus.subscribe({
+      eventName: "UserCreated",
+      handlerName: "fifo",
+      dispatch: async (instance) => {
+        order.push((instance.payload as { email: string }).email)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      },
+    })
+
+    await bus.emit(UserCreated({ ...VALID, email: "1@a.com" }))
+    await bus.emit(UserCreated({ ...VALID, email: "2@a.com" }))
+
+    const starting = bus.start()
+    // Emitted while start() is draining: must queue behind buffered events in FIFO order.
+    await bus.emit(UserCreated({ ...VALID, email: "3@a.com" }))
+    await starting
+
+    expect(order).toEqual(["1@a.com", "2@a.com", "3@a.com"])
+
+    unsub()
+    await bus.emit(UserCreated({ ...VALID, email: "4@a.com" }))
+    expect(order).toEqual(["1@a.com", "2@a.com", "3@a.com"])
+
+    // Dead letters are returned as a shallow copy and capped.
+    bus.subscribe({
+      eventName: "UserCreated",
+      handlerName: "fail",
+      retry: { attempts: 1 },
+      dispatch: async () => {
+        throw new Error("boom")
+      },
+    })
+    await bus.emit(UserCreated({ ...VALID, email: "d1@a.com" }))
+    await bus.emit(UserCreated({ ...VALID, email: "d2@a.com" }))
+    await bus.emit(UserCreated({ ...VALID, email: "d3@a.com" }))
+    const letters = bus.deadLetters()
+    expect(letters).toHaveLength(2)
+    ;(letters as unknown[]).push("mutated")
+    expect(bus.deadLetters()).toHaveLength(2)
+
+    await bus.stop()
+    const emittedBefore = bus.stats().emitted
+    await bus.emit(UserCreated({ ...VALID, email: "after-stop@a.com" }))
+    expect(bus.stats().emitted).toBe(emittedBefore)
+  })
+
+  it("waits for in-flight deliveries on stop()", async () => {
+    const bus = new EventBus()
+    let finished = false
+    bus.subscribe({
+      eventName: "UserCreated",
+      handlerName: "slow",
+      dispatch: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        finished = true
+      },
+    })
+    await bus.start()
+
+    const emitting = bus.emit(UserCreated(VALID))
+    await bus.stop()
+    expect(finished).toBe(true)
+    await emitting
+  })
+
+  it("isolates poison-pill outbox records, guards concurrent relayOnce(), and awaits in-flight pass on stop()", async () => {
+    const db = createTestDatabase()
+    const repository = db.repository<OutboxRecord>("outbox")
+    const bus = new EventBus()
+    bus.registerDefinition(UserCreated)
+    const delivered: string[] = []
+    bus.subscribe({
+      eventName: "UserCreated",
+      handlerName: "sink",
+      dispatch: async (instance) => {
+        await new Promise((resolve) => setTimeout(resolve, 15))
+        delivered.push(instance.id)
+      },
+    })
+    await bus.start()
+
+    const outbox = new Outbox(repository, bus, { pollMs: 10, maxAttempts: 2 })
+
+    // Poison pill: invalid payload for UserCreated schema
+    await repository.create({
+      id: "evt_poison",
+      eventName: "UserCreated",
+      payload: { userId: "not-a-uuid", email: 123 },
+      occurredAt: "2026-08-23T10:00:00.000Z",
+      correlation: null,
+      deliveredAt: null,
+      attempts: 0,
+    })
+
+    const good = UserCreated.from(VALID, {
+      id: "evt_good",
+      occurredAt: "2026-08-23T10:00:00.000Z",
+    })
+    await outbox.publish(good)
+
+    // Concurrent relayOnce calls: second returns 0 without double-delivering
+    const [first, second] = await Promise.all([outbox.relayOnce(), outbox.relayOnce()])
+    expect(first).toBe(1)
+    expect(second).toBe(0)
+    expect(delivered).toEqual(["evt_good"])
+
+    // Second pass exhausts poison pill maxAttempts (2) and marks it failedAt
+    expect(await outbox.relayOnce()).toBe(0)
+    const poison = await repository.findById("evt_poison")
+    expect(poison?.failedAt).toBeTypeOf("string")
+    expect(poison?.lastError).toBeTypeOf("string")
+
+    // Subsequent pass skips failed poison pill
+    expect(await outbox.relayOnce()).toBe(0)
+    expect((await repository.findById("evt_poison"))?.attempts).toBe(2)
+
+    // stop() awaits in-flight relayOnce()
+    const third = UserCreated.from(VALID, { id: "evt_third" })
+    await outbox.publish(third)
+    const relay = outbox.relayOnce()
+    await outbox.stop()
+    expect(delivered).toContain("evt_third")
+    await relay
+  })
+})

@@ -143,6 +143,79 @@ describe("client", () => {
 
     await client.close()
   })
+
+  it("rejects invalid subjects to prevent protocol/CRLF injection", async () => {
+    const client = new NatsClient(connection)
+    await expect(client.publish("", "hi")).rejects.toThrow(/Invalid NATS subject/)
+    await expect(client.publish("a b", "hi")).rejects.toThrow(/Invalid NATS subject/)
+    await expect(client.publish("a\r\nPUB evil 1\r\nx", "hi")).rejects.toThrow(
+      /Invalid NATS subject/,
+    )
+    await expect(client.subscribe("a\nb", () => undefined)).rejects.toThrow(/Invalid NATS subject/)
+    await client.close()
+  })
+
+  it("consumes HMSG frames cleanly and handles -ERR frames", async () => {
+    const server = createServer((socket) => {
+      socket.write('INFO {"server_id":"hmsg","headers":true}\r\n')
+      let buf = ""
+      socket.on("data", (chunk) => {
+        buf += chunk.toString("utf8")
+        if (buf.includes("SUB ")) {
+          buf = ""
+          const headers = "NATS/1.0\r\nX-Test: 1\r\n\r\n"
+          const body = "payload"
+          const total = Buffer.byteLength(headers) + Buffer.byteLength(body)
+          socket.write(
+            `HMSG test 1 ${Buffer.byteLength(headers)} ${total}\r\n${headers}${body}\r\n`,
+          )
+          socket.write("MSG test 1 5\r\nafter\r\n")
+          socket.write("-ERR 'Permissions Violation'\r\n")
+        }
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const addr = server.address()
+    const port = typeof addr === "object" && addr !== null ? addr.port : 0
+
+    const received: string[] = []
+    const errors: string[] = []
+    const client = new NatsClient({
+      host: "127.0.0.1",
+      port,
+      echo: false,
+      maxReconnectAttempts: 0,
+      onError: (err) => errors.push(err.message),
+    })
+
+    await client.subscribe("test", (payload) => {
+      received.push(payload.toString("utf8"))
+    })
+
+    await vi.waitFor(() => {
+      expect(received).toEqual(["payload", "after"])
+      expect(errors.length).toBe(1)
+    })
+
+    await client.close()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  })
+
+  it("rejects connect() when server responds with -ERR before INFO", async () => {
+    const errServer = createServer((socket) => {
+      socket.write("-ERR 'Authorization Violation'\r\n")
+    })
+    await new Promise<void>((resolve) => errServer.listen(0, "127.0.0.1", resolve))
+    const addr = errServer.address()
+    const port = typeof addr === "object" && addr !== null ? addr.port : 0
+
+    const client = new NatsClient({ host: "127.0.0.1", port, maxReconnectAttempts: 0 })
+    await expect(client.connect()).rejects.toThrow(/Authorization Violation/)
+    expect(client.connected).toBe(false)
+
+    await client.close()
+    await new Promise<void>((resolve) => errServer.close(() => resolve()))
+  })
 })
 
 describe("event bridge", () => {
@@ -190,5 +263,35 @@ describe("event bridge", () => {
 
     await bridgeA.stop()
     await bridgeB.stop()
+  })
+
+  it("ignores schema-invalid remote messages, guards double start, and preserves injected client on stop", async () => {
+    const shared = new NatsClient(connection)
+    const bus = new EventBus()
+    bus.registerDefinition(UserCreated)
+    await bus.start()
+
+    const subject = `bridge.guard.${Date.now()}`
+    const bridge = new NatsEventBridge(bus, { subject }, shared)
+    await bridge.start()
+    await bridge.start() // idempotent
+
+    await shared.publish(
+      subject,
+      JSON.stringify({
+        origin: "other",
+        event: {
+          name: UserCreated.eventName,
+          id: "e1",
+          occurredAt: new Date().toISOString(),
+          payload: { invalid: true },
+        },
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 40))
+
+    await bridge.stop()
+    expect(shared.connected).toBe(true)
+    await shared.close()
   })
 })

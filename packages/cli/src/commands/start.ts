@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 import { defineCommand, ExitCode } from "../command.js"
 import { loadProject } from "../project/project.js"
 import { color } from "../ui/color.js"
@@ -20,7 +20,7 @@ export const startCommand = defineCommand({
     const project = await loadProject(cwd)
     const configured =
       (args.flags["entry"] as string | undefined) ?? guess(project.outDir, project.config.entry)
-    const entryPath = configured.startsWith("/") ? configured : join(project.root, configured)
+    const entryPath = isAbsolute(configured) ? configured : join(project.root, configured)
 
     if (!existsSync(entryPath)) {
       err(color.red(`  Nothing to start at ${entryPath}.`))
@@ -34,15 +34,35 @@ export const startCommand = defineCommand({
       env: { ...process.env, NODE_ENV: process.env["NODE_ENV"] ?? "production" },
     })
 
-    for (const signal of ["SIGINT", "SIGTERM"] as const) {
-      process.on(signal, () => child.kill(signal))
+    const onSigint = (): void => {
+      child.kill("SIGINT")
     }
+    const onSigterm = (): void => {
+      child.kill("SIGTERM")
+    }
+    process.on("SIGINT", onSigint)
+    process.on("SIGTERM", onSigterm)
 
-    const code = await new Promise<number>((resolve) => {
-      child.once("exit", (exitCode) => resolve(exitCode ?? 0))
-    })
+    try {
+      const code = await new Promise<number>((resolve) => {
+        child.once("error", (error) => {
+          err(color.red(`  Failed to start ${entryPath}: ${error.message}`))
+          resolve(1)
+        })
+        child.once("exit", (exitCode, signal) => {
+          if (signal !== null) {
+            resolve(1)
+            return
+          }
+          resolve(exitCode ?? 0)
+        })
+      })
 
-    return code === 0 ? ExitCode.Ok : ExitCode.Failure
+      return code === 0 ? ExitCode.Ok : ExitCode.Failure
+    } finally {
+      process.off("SIGINT", onSigint)
+      process.off("SIGTERM", onSigterm)
+    }
   },
 })
 

@@ -54,6 +54,7 @@ export function isController(target: object): boolean {
 /** Joins a controller prefix and a route path into the pattern the router registers. */
 export function joinPath(prefix: string, path: string): string {
   if (prefix === "/") return normalizePath(path)
-  if (path === "/") return normalizePath(prefix)
-  return normalizePath(`${prefix}${path}`)
+  if (path === "/" || path === "") return normalizePath(prefix)
+  const sep = path.startsWith("/") ? "" : "/"
+  return normalizePath(`${prefix}${sep}${path}`)
 }

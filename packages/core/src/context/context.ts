@@ -104,7 +104,11 @@ class LatticeContext implements Context {
     if (this.#signal === undefined) {
       const source = this.#signalSource
       this.#signal =
-        source === undefined ? neverAborted() : typeof source === "function" ? source() : source
+        source === undefined
+          ? new AbortController().signal
+          : typeof source === "function"
+            ? source()
+            : source
     }
     return this.#signal
   }
@@ -152,17 +156,10 @@ export function createContext(options: CreateContextOptions): Context {
   return new LatticeContext(options, options.correlation?.requestId ?? `req_${randomHex(8)}`)
 }
 
-let fallbackSignal: AbortSignal | undefined
-
-function neverAborted(): AbortSignal {
-  fallbackSignal ??= new AbortController().signal
-  return fallbackSignal
-}
-
 const HEX_BYTE = Array.from({ length: 256 }, (_, value) => value.toString(16).padStart(2, "0"))
 
 const POOL_SIZE = 4096
-let pool = new Uint8Array(0)
+const pool = new Uint8Array(POOL_SIZE)
 let poolOffset = POOL_SIZE
 
 /**
@@ -170,8 +167,7 @@ let poolOffset = POOL_SIZE
  * worth of ids instead of three syscalls per request.
  */
 function randomHex(bytes: number): string {
-  if (poolOffset + bytes > pool.length) {
-    pool = new Uint8Array(POOL_SIZE)
+  if (poolOffset + bytes > POOL_SIZE) {
     crypto.getRandomValues(pool)
     poolOffset = 0
   }

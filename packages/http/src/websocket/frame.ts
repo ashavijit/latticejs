@@ -45,8 +45,29 @@ export function encodeFrame(opcode: Opcode, payload: Uint8Array): Buffer {
   return Buffer.concat([header, payload])
 }
 
+const EMPTY_BUFFER = Buffer.alloc(0)
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true })
+
+/**
+ * Checks whether a WebSocket close status code is valid on the wire (RFC 6455 §7.4).
+ * Codes 1004, 1005, 1006, 1015 are reserved and must not be sent in a Close frame.
+ */
+export function isValidCloseCode(code: number): boolean {
+  return (
+    (code >= 1000 && code <= 1003) ||
+    (code >= 1007 && code <= 1014) ||
+    (code >= 3000 && code <= 4999)
+  )
+}
+
 export function encodeClose(code: number, reason = ""): Buffer {
-  const reasonBytes = Buffer.from(reason, "utf8")
+  if (!isValidCloseCode(code)) {
+    throw new RangeError(`Invalid WebSocket close code ${code}.`)
+  }
+  let reasonBytes = Buffer.from(reason, "utf8")
+  if (reasonBytes.byteLength > 123) {
+    reasonBytes = reasonBytes.subarray(0, 123)
+  }
   const payload = Buffer.alloc(2 + reasonBytes.byteLength)
   payload.writeUInt16BE(code, 0)
   reasonBytes.copy(payload, 2)
@@ -73,8 +94,9 @@ export interface ParserFailure {
  * the server must answer with.
  */
 export class FrameParser {
-  #buffer: Buffer = Buffer.alloc(0)
+  #buffer: Buffer = EMPTY_BUFFER
   #fragments: Buffer[] = []
+  #fragmentBytes = 0
   #fragmentOpcode: Opcode | undefined
   readonly #maxMessageBytes: number
 
@@ -102,13 +124,28 @@ export class FrameParser {
     const first = buffer[0] as number
     const second = buffer[1] as number
     const fin = (first & 0x80) !== 0
+    const rsv = first & 0x70
     const opcode = (first & 0x0f) as Opcode
     const masked = (second & 0x80) !== 0
     let length = second & 0x7f
     let offset = 2
 
+    if (rsv !== 0) {
+      return { failure: { code: 1002, reason: "Non-zero RSV bits without negotiated extension." } }
+    }
+
     if (!masked) {
       return { failure: { code: 1002, reason: "Client frames must be masked." } }
+    }
+
+    const isControl = (opcode & 0x08) !== 0
+    if (isControl) {
+      if (!fin) {
+        return { failure: { code: 1002, reason: "Control frames must not be fragmented." } }
+      }
+      if (length > 125) {
+        return { failure: { code: 1002, reason: "Control frame payload exceeds 125 bytes." } }
+      }
     }
 
     if (length === 126) {
@@ -117,6 +154,9 @@ export class FrameParser {
       offset += 2
     } else if (length === 127) {
       if (buffer.byteLength < offset + 8) return undefined
+      if (((buffer[offset] as number) & 0x80) !== 0) {
+        return { failure: { code: 1002, reason: "64-bit payload length must have MSB 0." } }
+      }
       const big = buffer.readBigUInt64BE(offset)
       if (big > BigInt(this.#maxMessageBytes)) {
         return { failure: { code: 1009, reason: "Message too large." } }
@@ -137,10 +177,35 @@ export class FrameParser {
     for (let index = 0; index < length; index += 1) {
       payload[index] = (buffer[offset + index] as number) ^ (mask[index % 4] as number)
     }
-    this.#buffer = buffer.subarray(offset + length)
+
+    const remaining = buffer.subarray(offset + length)
+    if (remaining.byteLength === 0) {
+      this.#buffer = EMPTY_BUFFER
+    } else if (
+      remaining.buffer.byteLength > remaining.byteLength * 4 &&
+      remaining.buffer.byteLength > 4096
+    ) {
+      this.#buffer = Buffer.from(remaining)
+    } else {
+      this.#buffer = remaining
+    }
 
     // Control frames: never fragmented, may interleave with a fragmented message.
-    if (opcode === OPCODE.CLOSE) return { message: { kind: "close", payload } }
+    if (opcode === OPCODE.CLOSE) {
+      if (payload.byteLength === 1) {
+        return { failure: { code: 1002, reason: "Close frame payload cannot be 1 byte." } }
+      }
+      if (payload.byteLength >= 2) {
+        const code = payload.readUInt16BE(0)
+        if (!isValidCloseCode(code)) {
+          return { failure: { code: 1002, reason: `Invalid close code ${code}.` } }
+        }
+        if (payload.byteLength > 2 && !isValidUtf8(payload.subarray(2))) {
+          return { failure: { code: 1007, reason: "Invalid UTF-8 in close reason." } }
+        }
+      }
+      return { message: { kind: "close", payload } }
+    }
     if (opcode === OPCODE.PING) return { message: { kind: "ping", payload } }
     if (opcode === OPCODE.PONG) return { message: { kind: "pong", payload } }
 
@@ -148,14 +213,22 @@ export class FrameParser {
       if (this.#fragmentOpcode === undefined) {
         return { failure: { code: 1002, reason: "Continuation frame with nothing to continue." } }
       }
+      if (this.#fragmentBytes + payload.byteLength > this.#maxMessageBytes) {
+        this.#fragments = []
+        this.#fragmentBytes = 0
+        this.#fragmentOpcode = undefined
+        return { failure: { code: 1009, reason: "Message too large." } }
+      }
       this.#fragments.push(payload)
+      this.#fragmentBytes += payload.byteLength
       if (!fin) return {}
       const whole = Buffer.concat(this.#fragments)
       const kind = this.#fragmentOpcode === OPCODE.TEXT ? ("text" as const) : ("binary" as const)
       this.#fragments = []
+      this.#fragmentBytes = 0
       this.#fragmentOpcode = undefined
-      if (whole.byteLength > this.#maxMessageBytes) {
-        return { failure: { code: 1009, reason: "Message too large." } }
+      if (kind === "text" && !isValidUtf8(whole)) {
+        return { failure: { code: 1007, reason: "Invalid UTF-8 in text message." } }
       }
       return { message: { kind, payload: whole } }
     }
@@ -166,15 +239,30 @@ export class FrameParser {
       }
     }
 
+    if (this.#fragmentOpcode !== undefined) {
+      return { failure: { code: 1002, reason: "New data frame inside a fragmented message." } }
+    }
+
     if (!fin) {
-      if (this.#fragmentOpcode !== undefined) {
-        return { failure: { code: 1002, reason: "New data frame inside a fragmented message." } }
-      }
       this.#fragmentOpcode = opcode
       this.#fragments = [payload]
+      this.#fragmentBytes = payload.byteLength
       return {}
     }
 
+    if (opcode === OPCODE.TEXT && !isValidUtf8(payload)) {
+      return { failure: { code: 1007, reason: "Invalid UTF-8 in text frame." } }
+    }
+
     return { message: { kind: opcode === OPCODE.TEXT ? "text" : "binary", payload } }
+  }
+}
+
+function isValidUtf8(bytes: Uint8Array): boolean {
+  try {
+    utf8Decoder.decode(bytes)
+    return true
+  } catch {
+    return false
   }
 }

@@ -4,7 +4,14 @@ import {
   quoteIdentifier,
   type SqlExecutor,
 } from "@latticejs/adapter-postgres"
-import { type QueryResult, type Statement, string, UniqueViolation, uuid } from "@latticejs/data"
+import {
+  DatabaseError,
+  type QueryResult,
+  type Statement,
+  string,
+  UniqueViolation,
+  uuid,
+} from "@latticejs/data"
 import { EventBus, event, Outbox, type OutboxRecord } from "@latticejs/events"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -69,6 +76,109 @@ describe("SQL generation", () => {
       'UPDATE "t" SET "attempts" = $1 WHERE "id" = $2 RETURNING *',
     )
     expect(executor.statements[0]?.params).toEqual([2, "x"])
+  })
+
+  it("rejects empty and NUL identifiers and supports schema-qualified table names", async () => {
+    expect(() => quoteIdentifier("")).toThrow(DatabaseError)
+    expect(() => quoteIdentifier("a\0b")).toThrow(DatabaseError)
+
+    const executor = new CapturingExecutor()
+    const dotted = new PostgresRepository<{ id: string }>(executor, "public.users")
+    await dotted.findById("1")
+    expect(executor.statements[0]?.text).toBe('SELECT * FROM "public"."users" WHERE "id" = $1')
+
+    const tuple = new PostgresRepository<{ id: string }>(executor, ["app", "orders"])
+    await tuple.findById("2")
+    expect(executor.statements[1]?.text).toBe('SELECT * FROM "app"."orders" WHERE "id" = $1')
+  })
+
+  it("emits DEFAULT VALUES on create({}), filters undefined in WHERE, and preserves arrays and Uint8Arrays", async () => {
+    const executor = new CapturingExecutor()
+    executor.replies = [
+      { rows: [{ id: "auto" }], rowCount: 1 },
+      { rows: [], rowCount: 0 },
+      { rows: [{ id: "2" }], rowCount: 1 },
+    ]
+    const repo = new PostgresRepository<{ id: string; tags?: string[]; raw?: Uint8Array }>(
+      executor,
+      "items",
+    )
+
+    await repo.create({})
+    expect(executor.statements[0]?.text).toBe('INSERT INTO "items" DEFAULT VALUES RETURNING *')
+    expect(executor.statements[0]?.params).toEqual([])
+
+    await repo.findMany({ id: "1", skipped: undefined })
+    expect(executor.statements[1]?.text).toBe('SELECT * FROM "items" WHERE "id" = $1')
+    expect(executor.statements[1]?.params).toEqual(["1"])
+
+    const bytes = new Uint8Array([1, 2, 3])
+    await repo.create({ tags: ["a", "b"], raw: bytes })
+    expect(executor.statements[2]?.params?.[0]).toEqual(["a", "b"])
+    const rawParam = executor.statements[2]?.params?.[1]
+    expect(Buffer.isBuffer(rawParam)).toBe(true)
+    expect(Buffer.isBuffer(rawParam) && rawParam.equals(Buffer.from([1, 2, 3]))).toBe(true)
+  })
+
+  it("tracks aborted transactions, supports savepoint recovery, sets statement_timeout, and forwards pool errors", async () => {
+    const poolErrors: Error[] = []
+    const db = new PostgresDatabase({ onError: (error) => poolErrors.push(error) })
+    const sentSql: string[] = []
+    let failNext = false
+
+    const fakeClient = {
+      query: async (arg: string | { text: string }) => {
+        const sql = typeof arg === "string" ? arg : arg.text
+        sentSql.push(sql)
+        if (failNext) {
+          failNext = false
+          throw Object.assign(new Error("syntax error"), { code: "42601" })
+        }
+        return { rows: [], rowCount: 0 }
+      },
+      release: () => undefined,
+    }
+    ;(db.pool as unknown as { connect: () => Promise<typeof fakeClient> }).connect = async () =>
+      fakeClient
+
+    // 1. Aborted transaction must reject commit() instead of silently succeeding.
+    await expect(
+      db.transaction(
+        async (tx) => {
+          failNext = true
+          try {
+            await tx.execute({ text: "BAD SQL" })
+          } catch {
+            // User swallowed the error; PG transaction is now in aborted state (25P02).
+          }
+        },
+        { timeoutMs: 2500 },
+      ),
+    ).rejects.toThrow(/aborted/i)
+
+    expect(sentSql).toContain("SET LOCAL statement_timeout = 2500")
+    expect(sentSql).toContain("ROLLBACK")
+    expect(sentSql).not.toContain("COMMIT")
+
+    // 2. Savepoint rollback clears aborted state so outer transaction commits.
+    sentSql.length = 0
+    await db.transaction(async (tx) => {
+      try {
+        await tx.nested(async (inner) => {
+          failNext = true
+          await inner.execute({ text: "BAD SQL" })
+        })
+      } catch {
+        // Savepoint rolled back cleanly.
+      }
+    })
+    expect(sentSql).toContain("COMMIT")
+
+    // 3. Pool errors are forwarded to onError.
+    db.pool.emit("error", new Error("idle boom"), fakeClient as never)
+    expect(poolErrors.map((e) => e.message)).toEqual(["idle boom"])
+
+    await db.close()
   })
 })
 

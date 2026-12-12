@@ -8,10 +8,28 @@ import type { JsonSchema } from "./types.js"
  * or a code generator without a translation step.
  */
 export function withNull(schema: JsonSchema): JsonSchema {
+  if (schema.enum !== undefined) {
+    const nextEnum = schema.enum.includes(null) ? schema.enum : [...schema.enum, null]
+    if (schema.type === undefined) {
+      return nextEnum === schema.enum ? schema : { ...schema, enum: nextEnum }
+    }
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type]
+    const nextType = types.includes("null") ? schema.type : [...types, "null"]
+    if (nextEnum === schema.enum && nextType === schema.type) return schema
+    return { ...schema, type: nextType, enum: nextEnum }
+  }
+
+  if (schema.const !== undefined) {
+    if (schema.const === null) return schema
+    return { anyOf: [schema, { type: "null" }] }
+  }
+
   if (schema.type === undefined) {
-    return schema.anyOf === undefined
-      ? { anyOf: [schema, { type: "null" }] }
-      : { ...schema, anyOf: [...schema.anyOf, { type: "null" }] }
+    if (schema.anyOf !== undefined) {
+      if (schema.anyOf.some((branch) => branch.type === "null")) return schema
+      return { ...schema, anyOf: [...schema.anyOf, { type: "null" }] }
+    }
+    return { anyOf: [schema, { type: "null" }] }
   }
 
   const types = Array.isArray(schema.type) ? schema.type : [schema.type]

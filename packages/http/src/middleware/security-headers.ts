@@ -84,7 +84,7 @@ export function securityHeaders(options: SecurityHeadersOptions = {}): NamedStag
     const { request, response } = context
 
     if (csp !== undefined) response.header(cspHeader, csp)
-    if (hsts !== undefined && request.protocol === "https") {
+    if (hsts !== undefined && request.protocol.toLowerCase() === "https") {
       response.header("strict-transport-security", hsts)
     }
     if (frame !== false) response.header("x-frame-options", frame)
@@ -104,7 +104,8 @@ export function securityHeaders(options: SecurityHeadersOptions = {}): NamedStag
 function buildCsp(options: ContentSecurityPolicyOptions | false | undefined): string | undefined {
   if (options === false) return undefined
 
-  const directives = options?.directives ?? DEFAULT_CSP
+  const directives =
+    options?.directives === undefined ? DEFAULT_CSP : { ...DEFAULT_CSP, ...options.directives }
   const parts: string[] = []
 
   for (const [directive, sources] of Object.entries(directives)) {
@@ -120,6 +121,9 @@ function buildHsts(
   if (options === false) return undefined
 
   const maxAge = options?.maxAge ?? 63_072_000
+  if (!Number.isFinite(maxAge) || maxAge < 0) {
+    throw new TypeError("Strict-Transport-Security maxAge must be a finite non-negative number.")
+  }
   const parts = [`max-age=${Math.floor(maxAge)}`]
 
   if (options?.includeSubDomains !== false) parts.push("includeSubDomains")

@@ -1,4 +1,4 @@
-import { isScopeCompatible } from "../di/scope.js"
+import { isScopeCompatible, Scope } from "../di/scope.js"
 import { LatticeErrorCode } from "../errors/error-codes.js"
 import { LatticeError } from "../errors/lattice-error.js"
 import type { UnresolvedDependency } from "./builder.js"
@@ -87,6 +87,18 @@ function unresolvedIssues(
   })
 }
 
+function variantIds(node: ProviderNode): readonly string[] {
+  if (node.variants === undefined) return []
+  const ids = Object.values(node.variants.byTenant)
+  return node.variants.fallback === undefined ? ids : [...ids, node.variants.fallback]
+}
+
+function nodeTargets(node: ProviderNode | undefined): readonly string[] {
+  if (node === undefined) return []
+  const variants = variantIds(node)
+  return variants.length === 0 ? node.dependencies : [...node.dependencies, ...variants]
+}
+
 function cycleIssues(
   graph: ApplicationGraph,
   byId: ReadonlyMap<string, ProviderNode>,
@@ -102,8 +114,9 @@ function cycleIssues(
 
     if (current === "visiting") {
       const start = stack.indexOf(id)
-      const cycle = [...stack.slice(start), id].map((node) => byId.get(node)?.name ?? node)
-      const key = [...cycle].sort().join("|")
+      const cycleIds = stack.slice(start)
+      const key = [...cycleIds].sort().join("|")
+      const cycle = [...cycleIds, id].map((node) => byId.get(node)?.name ?? node)
       if (!reported.has(key)) {
         reported.add(key)
         issues.push({
@@ -121,7 +134,7 @@ function cycleIssues(
 
     state.set(id, "visiting")
     stack.push(id)
-    for (const dependency of byId.get(id)?.dependencies ?? []) {
+    for (const dependency of nodeTargets(byId.get(id))) {
       walk(dependency)
     }
     stack.pop()
@@ -139,28 +152,46 @@ function scopeIssues(
   const issues: GraphIssue[] = []
 
   for (const node of graph.providers) {
-    for (const dependencyId of node.dependencies) {
-      const dependency = byId.get(dependencyId)
-      if (dependency === undefined) continue
-      if (isScopeCompatible(node.scope, dependency.scope)) continue
+    if (node.scope === Scope.Transient) continue
+    const reportedTargets = new Set<string>()
+    const visited = new Set<string>([node.id])
 
-      issues.push({
-        rule: "scope-widening",
-        severity: "error",
-        code: LatticeErrorCode.SCOPE_WIDENING,
-        message: `${node.name} is ${node.scope}-scoped but depends on ${dependency.name}, which is ${dependency.scope}-scoped.`,
-        fix: `Narrow ${node.name} to ${dependency.scope} scope, or inject a factory instead of the instance so the narrower value is resolved per call.`,
-        location: node.id,
-        trace: [`${node.name} (${node.scope})`, `${dependency.name} (${dependency.scope})`],
-      })
+    const check = (targets: readonly string[], path: readonly string[]): void => {
+      for (const dependencyId of targets) {
+        const dependency = byId.get(dependencyId)
+        if (dependency === undefined) continue
+
+        if (!isScopeCompatible(node.scope, dependency.scope)) {
+          if (!reportedTargets.has(dependency.id)) {
+            reportedTargets.add(dependency.id)
+            issues.push({
+              rule: "scope-widening",
+              severity: "error",
+              code: LatticeErrorCode.SCOPE_WIDENING,
+              message: `${node.name} is ${node.scope}-scoped but depends on ${dependency.name}, which is ${dependency.scope}-scoped.`,
+              fix: `Narrow ${node.name} to ${dependency.scope} scope, or inject a factory instead of the instance so the narrower value is resolved per call.`,
+              location: node.id,
+              trace: [...path, `${dependency.name} (${dependency.scope})`],
+            })
+          }
+          continue
+        }
+
+        if (dependency.scope === Scope.Transient && !visited.has(dependency.id)) {
+          visited.add(dependency.id)
+          check(nodeTargets(dependency), [...path, `${dependency.name} (${dependency.scope})`])
+        }
+      }
     }
+
+    check(nodeTargets(node), [`${node.name} (${node.scope})`])
   }
 
   return issues
 }
 
 function unusedIssues(graph: ApplicationGraph): GraphIssue[] {
-  const consumed = new Set(graph.providers.flatMap((node) => node.dependencies))
+  const consumed = new Set(graph.providers.flatMap((node) => nodeTargets(node)))
   const exported = new Set(graph.modules.flatMap((node) => node.exports))
   const handlers = new Set(graph.routes.map((route) => route.controller ?? ""))
 
@@ -185,12 +216,17 @@ function unusedIssues(graph: ApplicationGraph): GraphIssue[] {
 
 function overExposedIssues(graph: ApplicationGraph): GraphIssue[] {
   return graph.modules
-    .filter((node) => node.providers.length > 3 && node.exports.length === node.providers.length)
+    .filter((node) => {
+      if (node.providers.length <= 3) return false
+      const own = new Set(node.providers)
+      const ownExported = node.exports.filter((id) => own.has(id)).length
+      return ownExported === node.providers.length
+    })
     .map((node) => ({
       rule: "over-exposed-module",
       severity: "warning" as const,
       code: LatticeErrorCode.MODULE_BOUNDARY_VIOLATION,
-      message: `Module "${node.name}" exports all ${node.exports.length} of its providers.`,
+      message: `Module "${node.name}" exports all ${node.providers.length} of its providers.`,
       fix: "Export only the providers other modules actually consume — repositories and mappers usually belong to the module's internals.",
       location: node.id,
       trace: undefined,

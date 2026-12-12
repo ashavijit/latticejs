@@ -163,9 +163,8 @@ function createEventsPlugin(options: EventsModuleOptions): Plugin {
         })
       }
 
-      await bus.start()
-
       addLifecycleListener("events", {
+        onApplicationBootstrap: () => bus.start(),
         onApplicationShutdown: () => bus.stop(),
       })
     },

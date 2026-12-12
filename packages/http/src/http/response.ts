@@ -62,11 +62,12 @@ export interface HttpResponse {
 }
 
 const RESERVED = /[;=\n\r]/
+const RESERVED_ATTR = /[;\r\n]/
 
 /**
  * Serializes one `Set-Cookie` header value.
  *
- * @throws {TypeError} When a name or value contains a character that would let a caller
+ * @throws {TypeError} When a name or attribute contains a character that would let a caller
  * inject additional cookie attributes or headers.
  */
 export function serializeCookie(
@@ -76,6 +77,18 @@ export function serializeCookie(
 ): string {
   if (RESERVED.test(name)) {
     throw new TypeError(`Cookie name "${name}" contains a reserved character.`)
+  }
+  if (options.domain !== undefined && RESERVED_ATTR.test(options.domain)) {
+    throw new TypeError(`Cookie domain "${options.domain}" contains a reserved character.`)
+  }
+  if (options.path !== undefined && RESERVED_ATTR.test(options.path)) {
+    throw new TypeError(`Cookie path "${options.path}" contains a reserved character.`)
+  }
+  if (options.maxAge !== undefined && !Number.isFinite(options.maxAge)) {
+    throw new TypeError("Cookie maxAge must be a finite number.")
+  }
+  if (options.expires !== undefined && Number.isNaN(options.expires.getTime())) {
+    throw new TypeError("Cookie expires must be a valid Date.")
   }
 
   const encoded = encodeURIComponent(value)
@@ -99,7 +112,7 @@ export function serializeCookie(
 export function parseCookies(header: string | undefined): Readonly<Record<string, string>> {
   if (header === undefined || header.length === 0) return EMPTY_COOKIES
 
-  const cookies: Record<string, string> = {}
+  const cookies: Record<string, string> = Object.create(null) as Record<string, string>
 
   for (const pair of header.split(";")) {
     const equals = pair.indexOf("=")
@@ -109,7 +122,9 @@ export function parseCookies(header: string | undefined): Readonly<Record<string
     if (name.length === 0 || name in cookies) continue
 
     let value = pair.slice(equals + 1).trim()
-    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1)
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      value = value.slice(1, -1)
+    }
 
     try {
       cookies[name] = decodeURIComponent(value)
@@ -121,4 +136,6 @@ export function parseCookies(header: string | undefined): Readonly<Record<string
   return cookies
 }
 
-const EMPTY_COOKIES: Readonly<Record<string, string>> = Object.freeze({})
+const EMPTY_COOKIES: Readonly<Record<string, string>> = Object.freeze(
+  Object.create(null) as Record<string, string>,
+)

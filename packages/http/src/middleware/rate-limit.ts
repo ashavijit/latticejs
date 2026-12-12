@@ -35,6 +35,8 @@ export interface RateLimitOptions {
   skip?: (context: HttpContext) => boolean | Promise<boolean>
   /** Emit `RateLimit-*` headers on every response, not just rejections. */
   headers?: boolean
+  /** Maximum distinct keys tracked by the default in-memory store. Defaults to 100,000. */
+  maxEntries?: number
   store?: RateLimitStore
 }
 
@@ -54,12 +56,19 @@ export class MemoryRateLimitStore implements RateLimitStore {
   readonly #limit: number
   readonly #windowMs: number
   readonly #tokenBucket: boolean
+  readonly #maxEntries: number
   readonly #sweeper: NodeJS.Timeout
 
-  constructor(limit: number, windowMs: number, strategy: "fixed-window" | "token-bucket") {
-    this.#limit = limit
+  constructor(
+    limit: number,
+    windowMs: number,
+    strategy: "fixed-window" | "token-bucket",
+    maxEntries = 100_000,
+  ) {
+    this.#limit = Math.max(0, limit)
     this.#windowMs = windowMs
     this.#tokenBucket = strategy === "token-bucket"
+    this.#maxEntries = Math.max(1, maxEntries)
 
     this.#sweeper = setInterval(() => this.#sweep(), Math.max(windowMs, 30_000))
     this.#sweeper.unref?.()
@@ -69,32 +78,45 @@ export class MemoryRateLimitStore implements RateLimitStore {
     const bucket = this.#buckets.get(key)
 
     if (bucket === undefined) {
-      this.#buckets.set(key, { tokens: this.#limit - cost, updatedAt: now })
+      if (this.#limit < cost) {
+        return {
+          allowed: false,
+          limit: this.#limit,
+          remaining: 0,
+          resetAt: now + this.#windowMs,
+        }
+      }
+
+      this.#ensureCapacity()
+      const remaining = this.#limit - cost
+      this.#buckets.set(key, { tokens: remaining, updatedAt: now })
       return {
         allowed: true,
         limit: this.#limit,
-        remaining: this.#limit - cost,
+        remaining,
         resetAt: now + this.#windowMs,
       }
     }
 
-    const elapsed = now - bucket.updatedAt
+    const elapsed = Math.max(0, now - bucket.updatedAt)
 
     if (this.#tokenBucket) {
-      const refilled = Math.min(
-        this.#limit,
-        bucket.tokens + (elapsed * this.#limit) / this.#windowMs,
-      )
+      const refilled =
+        this.#limit <= 0
+          ? 0
+          : Math.min(this.#limit, bucket.tokens + (elapsed * this.#limit) / this.#windowMs)
       bucket.updatedAt = now
 
       if (refilled < cost) {
         bucket.tokens = refilled
         const deficit = cost - refilled
+        const retryMs =
+          this.#limit <= 0 ? this.#windowMs : Math.ceil((deficit * this.#windowMs) / this.#limit)
         return {
           allowed: false,
           limit: this.#limit,
           remaining: 0,
-          resetAt: now + Math.ceil((deficit * this.#windowMs) / this.#limit),
+          resetAt: now + retryMs,
         }
       }
 
@@ -108,8 +130,17 @@ export class MemoryRateLimitStore implements RateLimitStore {
     }
 
     if (elapsed >= this.#windowMs) {
-      bucket.tokens = this.#limit - cost
       bucket.updatedAt = now
+      if (this.#limit < cost) {
+        bucket.tokens = 0
+        return {
+          allowed: false,
+          limit: this.#limit,
+          remaining: 0,
+          resetAt: now + this.#windowMs,
+        }
+      }
+      bucket.tokens = this.#limit - cost
       return {
         allowed: true,
         limit: this.#limit,
@@ -138,6 +169,16 @@ export class MemoryRateLimitStore implements RateLimitStore {
     this.#buckets.clear()
   }
 
+  #ensureCapacity(): void {
+    if (this.#buckets.size < this.#maxEntries) return
+    this.#sweep()
+    while (this.#buckets.size >= this.#maxEntries) {
+      const oldest = this.#buckets.keys().next().value
+      if (oldest === undefined) break
+      this.#buckets.delete(oldest)
+    }
+  }
+
   #sweep(): void {
     const cutoff = Date.now() - this.#windowMs * 2
     for (const [key, bucket] of this.#buckets) {
@@ -158,7 +199,8 @@ export function rateLimit(options: RateLimitOptions = {}): NamedStage {
   const limit = options.limit ?? 100
   const windowMs = options.windowMs ?? 60_000
   const strategy = options.strategy ?? "fixed-window"
-  const store = options.store ?? new MemoryRateLimitStore(limit, windowMs, strategy)
+  const store =
+    options.store ?? new MemoryRateLimitStore(limit, windowMs, strategy, options.maxEntries)
   const keyOf = options.key ?? defaultKey
   const emitHeaders = options.headers ?? true
 

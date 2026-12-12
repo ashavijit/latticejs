@@ -98,6 +98,16 @@ export function parsePattern(pattern: string): readonly PatternToken[] {
     const code = path.charCodeAt(index)
 
     if (code === COLON) {
+      if (index > 0 && path.charCodeAt(index - 1) !== SLASH) {
+        throw new LatticeError(
+          LatticeErrorCode.ROUTE_CONFLICT,
+          `Route "${pattern}" has a parameter that does not start on a path segment boundary.`,
+          {
+            location: pattern,
+            fix: "Place parameters as whole segments, for example `/files/:id` instead of `/files/pre:id`.",
+          },
+        )
+      }
       flush()
       let end = index + 1
       while (end < path.length && isNameChar(path.charCodeAt(end))) end += 1
@@ -108,6 +118,17 @@ export function parsePattern(pattern: string): readonly PatternToken[] {
           LatticeErrorCode.ROUTE_CONFLICT,
           `Route "${pattern}" has a ":" with no parameter name.`,
           { location: pattern, fix: "Write the parameter as `:name`, for example `/users/:id`." },
+        )
+      }
+
+      if (end < path.length && path.charCodeAt(end) !== SLASH) {
+        throw new LatticeError(
+          LatticeErrorCode.ROUTE_CONFLICT,
+          `Route "${pattern}" has trailing characters after parameter ":${name}" in the same segment.`,
+          {
+            location: pattern,
+            fix: "Parameters must occupy an entire path segment, for example `/files/:id` instead of `/files/:id.json`.",
+          },
         )
       }
 

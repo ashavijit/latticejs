@@ -60,20 +60,51 @@ export function isSecret(value: unknown): value is Secret<unknown> {
  * key called `password` is just as dangerous.
  */
 export function redact<T>(value: T, depth = 6): T {
-  return redactValue(value, depth) as T
+  return redactValue(value, depth, new WeakSet<object>()) as T
 }
 
 const SENSITIVE =
   /(password|secret|token|api[-_]?key|authorization|cookie|credential|private[-_]?key)/i
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^/\s@]*:[^/\s@]+@/gi
 
-function redactValue(value: unknown, depth: number): unknown {
+function scrubString(value: string): string {
+  return value.replace(URL_CREDENTIALS, `$1${REDACTED}@`)
+}
+
+function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   if (isSecret(value)) return REDACTED
-  if (depth <= 0 || value === null || typeof value !== "object") return value
-  if (Array.isArray(value)) return value.map((entry) => redactValue(entry, depth - 1))
+  if (typeof value === "string") return scrubString(value)
+  if (value === null || typeof value !== "object") return value
+  if (depth <= 0) return "[REDACTED]"
+  if (seen.has(value)) return "[Circular]"
 
-  const result: Record<string, unknown> = {}
-  for (const [key, entry] of Object.entries(value)) {
-    result[key] = SENSITIVE.test(key) ? REDACTED : redactValue(entry, depth - 1)
+  seen.add(value)
+  try {
+    if (Array.isArray(value)) {
+      return value.map((entry) => redactValue(entry, depth - 1, seen))
+    }
+
+    if (value instanceof Error) {
+      const result: Record<string, unknown> = {
+        name: value.name,
+        message: scrubString(value.message),
+      }
+      if (value.stack !== undefined) result.stack = scrubString(value.stack)
+      if ("cause" in value && value.cause !== undefined) {
+        result.cause = redactValue(value.cause, depth - 1, seen)
+      }
+      for (const [key, entry] of Object.entries(value)) {
+        result[key] = SENSITIVE.test(key) ? REDACTED : redactValue(entry, depth - 1, seen)
+      }
+      return result
+    }
+
+    const result: Record<string, unknown> = {}
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = SENSITIVE.test(key) ? REDACTED : redactValue(entry, depth - 1, seen)
+    }
+    return result
+  } finally {
+    seen.delete(value)
   }
-  return result
 }

@@ -35,27 +35,47 @@ export interface RedisRateLimitOptions extends RedisClientOptions {
  * functions of their inputs.
  */
 const FIXED_WINDOW = `
-local count = redis.call('INCR', KEYS[1])
-if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+local window = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local cost = tonumber(ARGV[3])
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
 local ttl = redis.call('PTTL', KEYS[1])
-return {count, ttl}
+if current > 0 and ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], window)
+  ttl = window
+end
+if current + cost > limit then
+  if ttl < 0 then ttl = window end
+  return {0, current, ttl}
+end
+local next = redis.call('INCRBY', KEYS[1], cost)
+if next == cost or ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], window)
+  ttl = window
+end
+return {1, next, ttl}
 `
 
 const TOKEN_BUCKET = `
-local tokens = tonumber(redis.call('HGET', KEYS[1], 't') or ARGV[1])
-local updated = tonumber(redis.call('HGET', KEYS[1], 'u') or ARGV[3])
 local limit = tonumber(ARGV[1])
 local window = tonumber(ARGV[2])
 local now = tonumber(ARGV[3])
-local refilled = math.min(limit, tokens + ((now - updated) * limit / window))
+local cost = tonumber(ARGV[4])
+local tokens = tonumber(redis.call('HGET', KEYS[1], 't') or ARGV[1])
+local updated = tonumber(redis.call('HGET', KEYS[1], 'u') or ARGV[3])
+local elapsed = math.max(0, now - updated)
+local refilled = math.min(limit, tokens + (elapsed * limit / window))
 local allowed = 0
-if refilled >= 1 then
+if refilled >= cost then
   allowed = 1
-  refilled = refilled - 1
+  refilled = refilled - cost
 end
-redis.call('HSET', KEYS[1], 't', refilled, 'u', now)
+local nextUpdated = math.max(updated, now)
+redis.call('HSET', KEYS[1], 't', refilled, 'u', nextUpdated)
 redis.call('PEXPIRE', KEYS[1], window * 2)
-return {allowed, math.floor(refilled)}
+local deficit = math.max(0, cost - refilled)
+local waitMs = math.ceil(deficit * window / limit)
+return {allowed, math.floor(refilled), waitMs}
 `
 
 /**
@@ -67,6 +87,7 @@ return {allowed, math.floor(refilled)}
  */
 export class RedisRateLimitStore {
   readonly #client: RedisClient
+  readonly #ownsClient: boolean
   readonly #limit: number
   readonly #windowMs: number
   readonly #tokenBucket: boolean
@@ -74,19 +95,34 @@ export class RedisRateLimitStore {
   readonly #onUnavailable: "allow" | "deny"
 
   constructor(options: RedisRateLimitOptions = {}, client?: RedisClient) {
+    const limit = options.limit ?? 100
+    const windowMs = options.windowMs ?? 60_000
+    if (!Number.isFinite(limit) || limit <= 0) {
+      throw new RangeError(
+        `RedisRateLimitStore limit must be a positive finite number, got ${limit}.`,
+      )
+    }
+    if (!Number.isFinite(windowMs) || windowMs <= 0) {
+      throw new RangeError(
+        `RedisRateLimitStore windowMs must be a positive finite number, got ${windowMs}.`,
+      )
+    }
+
     this.#client = client ?? new RedisClient(options)
-    this.#limit = options.limit ?? 100
-    this.#windowMs = options.windowMs ?? 60_000
+    this.#ownsClient = client === undefined
+    this.#limit = limit
+    this.#windowMs = windowMs
     this.#tokenBucket = options.strategy === "token-bucket"
     this.#prefix = options.keyPrefix ?? "lattice:rl:"
     this.#onUnavailable = options.onUnavailable ?? "allow"
   }
 
   async consume(key: string, cost: number, now: number): Promise<RateLimitVerdict> {
+    const effectiveCost = Number.isFinite(cost) && cost > 0 ? cost : 1
     try {
       return this.#tokenBucket
-        ? await this.#consumeTokenBucket(key, now)
-        : await this.#consumeFixedWindow(key, cost, now)
+        ? await this.#consumeTokenBucket(key, effectiveCost, now)
+        : await this.#consumeFixedWindow(key, effectiveCost, now)
     } catch {
       const allowed = this.#onUnavailable === "allow"
       return { allowed, limit: this.#limit, remaining: allowed ? this.#limit : 0, resetAt: now }
@@ -98,42 +134,55 @@ export class RedisRateLimitStore {
   }
 
   async close(): Promise<void> {
-    await this.#client.close()
+    if (this.#ownsClient) {
+      await this.#client.close()
+    }
+  }
+
+  /** Called by the framework during application shutdown. */
+  async onApplicationShutdown(): Promise<void> {
+    await this.close()
+  }
+
+  /** Reports whether Redis answers. Contributes to the readiness probe. */
+  async onHealthCheck(): Promise<boolean> {
+    return this.#client.ping()
   }
 
   async #consumeFixedWindow(key: string, cost: number, now: number): Promise<RateLimitVerdict> {
     const reply = await this.#client.evalScript(
       FIXED_WINDOW,
       [`${this.#prefix}${key}`],
-      [this.#windowMs],
+      [this.#windowMs, this.#limit, Math.trunc(cost)],
     )
 
-    const [count, ttl] = Array.isArray(reply) ? reply : [0, this.#windowMs]
+    const [allowed, count, ttl] = Array.isArray(reply) ? reply : [0, 0, this.#windowMs]
     const used = asNumber(count ?? 0)
     const resetAt = now + Math.max(0, asNumber(ttl ?? this.#windowMs, this.#windowMs))
 
     return {
-      allowed: used <= this.#limit - (cost - 1),
+      allowed: asNumber(allowed ?? 0) === 1,
       limit: this.#limit,
       remaining: Math.max(0, this.#limit - used),
       resetAt,
     }
   }
 
-  async #consumeTokenBucket(key: string, now: number): Promise<RateLimitVerdict> {
+  async #consumeTokenBucket(key: string, cost: number, now: number): Promise<RateLimitVerdict> {
     const reply = await this.#client.evalScript(
       TOKEN_BUCKET,
       [`${this.#prefix}${key}`],
-      [this.#limit, this.#windowMs, now],
+      [this.#limit, this.#windowMs, now, cost],
     )
 
-    const [allowed, remaining] = Array.isArray(reply) ? reply : [0, 0]
+    const [allowed, remaining, waitMs] = Array.isArray(reply) ? reply : [0, 0, 0]
+    const wait = asNumber(waitMs ?? 0)
 
     return {
       allowed: asNumber(allowed ?? 0) === 1,
       limit: this.#limit,
       remaining: asNumber(remaining ?? 0),
-      resetAt: now + Math.ceil(this.#windowMs / this.#limit),
+      resetAt: now + (wait > 0 ? wait : Math.ceil((cost * this.#windowMs) / this.#limit)),
     }
   }
 }

@@ -24,8 +24,12 @@ export const DEFAULT_RETRY: ResolvedRetry = {
 
 /** Fills a partial policy from a fallback, then the defaults. */
 export function resolveRetry(options?: RetryOptions, fallback?: RetryOptions): ResolvedRetry {
+  const rawAttempts = options?.attempts ?? fallback?.attempts ?? DEFAULT_RETRY.attempts
+  const attempts = Number.isFinite(rawAttempts)
+    ? Math.max(1, Math.floor(rawAttempts))
+    : DEFAULT_RETRY.attempts
   return {
-    attempts: options?.attempts ?? fallback?.attempts ?? DEFAULT_RETRY.attempts,
+    attempts,
     delayMs: options?.delayMs ?? fallback?.delayMs ?? DEFAULT_RETRY.delayMs,
   }
 }

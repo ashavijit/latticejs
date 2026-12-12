@@ -126,7 +126,7 @@ export const HttpModule = {
    * other's quota.
    */
   forRoot(options: HttpModuleOptions = {}): ModuleDefinition {
-    buildStages(options)
+    validateStageOptions(options)
 
     return defineModule({
       name: "http",
@@ -153,7 +153,10 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
   const router = new Router()
   const instances = new Map<string, object>()
   const healthState: HealthState = { container: undefined, shuttingDown: false }
-  const documentBox: { document: OpenApiDocument | undefined } = { document: undefined }
+  const documentBox: { document: OpenApiDocument | undefined; serialized: string | undefined } = {
+    document: undefined,
+    serialized: undefined,
+  }
 
   router.use(...buildStages(options))
 
@@ -196,7 +199,10 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
         router.add({
           method: "GET",
           path: normalizePath(options.openapi.path ?? "/openapi.json"),
-          handler: () => documentBox.document,
+          handler: (context) => {
+            context.response.type("application/json")
+            return documentBox.serialized
+          },
           module: MODULE_ID,
           handlerName: "openapi",
           internal: true,
@@ -234,6 +240,7 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
             handlerName: route.handlerName,
             contracts: route.contract === undefined ? {} : contractNames(route.contract),
             contract: route.contract,
+            statusCode: route.statusCode,
           })
         }
       }
@@ -250,12 +257,14 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
             handlerName: spec.name,
             contracts: spec.contracts,
             contract: spec.contract,
+            statusCode: spec.statusCode,
           })
         }
       }
 
       const compiled = router.compile()
       documentBox.document = buildOpenApiDocument(compiled, options.openapi?.info)
+      documentBox.serialized = JSON.stringify(documentBox.document)
 
       addRoutes(compiled.map((route) => route.node))
 
@@ -301,6 +310,7 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
           requestIdOptions === false || requestIdOptions?.echo === false
             ? false
             : (requestIdOptions?.header ?? "x-request-id"),
+        ...(requestIdOptions === undefined ? {} : { requestId: requestIdOptions }),
         port: options.port ?? 3000,
         host: options.host ?? "0.0.0.0",
         adapter,
@@ -340,6 +350,16 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
       })
     },
   })
+}
+
+function validateStageOptions(options: HttpModuleOptions): void {
+  // Validate fail-fast options without constructing stateful stores/timers (e.g. MemoryRateLimitStore).
+  if (options.security !== undefined && options.security !== false) {
+    securityHeaders(options.security)
+  }
+  if (options.cors !== undefined && options.cors !== false) {
+    cors(options.cors)
+  }
 }
 
 function buildStages(options: HttpModuleOptions): NamedStage[] {

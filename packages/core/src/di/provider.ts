@@ -168,7 +168,8 @@ function fromDefinition(
 
 function selectCase<T>(provider: ConditionalProvider<T>): Constructor<T> | ServiceDefinition<T> {
   const key = provider.when()
-  const chosen = key === undefined ? undefined : provider.cases[key]
+  const chosen =
+    key !== undefined && Object.hasOwn(provider.cases, key) ? provider.cases[key] : undefined
   const selected = chosen ?? provider.fallback
 
   if (selected === undefined) {

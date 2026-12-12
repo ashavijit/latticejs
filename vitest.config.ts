@@ -37,12 +37,14 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["packages/*/src/**/*.ts"],
+      include: ["packages/*/src/**/*.ts", "adapters/*/src/**/*.ts"],
       exclude: [
         "packages/*/src/**/index.ts",
         "packages/*/src/**/*.d.ts",
         "packages/cli/src/bin.ts",
         "packages/latticejs/src/**",
+        "adapters/*/src/**/index.ts",
+        "adapters/*/src/**/*.d.ts",
       ],
       thresholds: {
         lines: 80,

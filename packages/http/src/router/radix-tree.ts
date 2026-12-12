@@ -137,8 +137,27 @@ export class RadixTree<T> {
   find(method: string, path: string): RouteMatch<T> | undefined {
     const normalizedMethod = method.toUpperCase()
     const normalizedPath = normalizePath(path)
-    const captured: string[] = []
 
+    // Fast path for static routes: iterative descent with zero allocations.
+    let staticNode: TreeNode<T> | undefined = this.#root
+    let index = 0
+    while (index < normalizedPath.length && staticNode !== undefined) {
+      const next: TreeNode<T> | undefined = staticNode.child(normalizedPath.charCodeAt(index))
+      if (next === undefined || !normalizedPath.startsWith(next.prefix, index)) {
+        staticNode = undefined
+        break
+      }
+      index += next.prefix.length
+      staticNode = next
+    }
+    if (staticNode !== undefined) {
+      const staticRecord = staticNode.records?.get(normalizedMethod)
+      if (staticRecord !== undefined) {
+        return { record: staticRecord, params: EMPTY_PARAMS }
+      }
+    }
+
+    const captured: string[] = []
     const node = this.#walk(this.#root, normalizedPath, 0, captured, normalizedMethod)
     if (node === undefined) return undefined
 
@@ -155,9 +174,9 @@ export class RadixTree<T> {
    * excludes the requested method is a 405 and supplies the `Allow` header.
    */
   allowedMethods(path: string): readonly string[] {
-    const captured: string[] = []
-    const node = this.#walk(this.#root, normalizePath(path), 0, captured, undefined)
-    return node?.records === undefined ? [] : [...node.records.keys()].sort()
+    const methods = new Set<string>()
+    this.#collectAllowed(this.#root, normalizePath(path), 0, methods)
+    return methods.size === 0 ? [] : [...methods].sort()
   }
 
   /** Every registered route, ordered by pattern then method. */
@@ -264,6 +283,35 @@ export class RadixTree<T> {
     }
 
     return undefined
+  }
+
+  #collectAllowed(node: TreeNode<T>, path: string, index: number, methods: Set<string>): void {
+    if (index === path.length) {
+      if (node.records !== undefined) {
+        for (const method of node.records.keys()) methods.add(method)
+      }
+      if (node.wildcardChild?.records !== undefined) {
+        for (const method of node.wildcardChild.records.keys()) methods.add(method)
+      }
+      return
+    }
+
+    const staticChild = node.child(path.charCodeAt(index))
+    if (staticChild !== undefined && path.startsWith(staticChild.prefix, index)) {
+      this.#collectAllowed(staticChild, path, index + staticChild.prefix.length, methods)
+    }
+
+    if (node.paramChild !== undefined) {
+      let end = index
+      while (end < path.length && path.charCodeAt(end) !== SLASH) end += 1
+      if (end > index) {
+        this.#collectAllowed(node.paramChild, path, end, methods)
+      }
+    }
+
+    if (node.wildcardChild?.records !== undefined) {
+      for (const method of node.wildcardChild.records.keys()) methods.add(method)
+    }
   }
 }
 

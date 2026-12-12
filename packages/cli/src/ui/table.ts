@@ -81,7 +81,30 @@ function pad(text: string, width: number, align: "left" | "right" = "left"): str
   return padVisible(text, width)
 }
 
+const ESC = "\u001B"
+
 function truncate(text: string, maxWidth: number | undefined): string {
   if (maxWidth === undefined || visibleLength(text) <= maxWidth) return text
-  return `${text.slice(0, Math.max(1, maxWidth - 1))}…`
+  const limit = Math.max(1, maxWidth - 1)
+  let out = ""
+  let visible = 0
+  let index = 0
+  let sawAnsi = false
+
+  while (index < text.length && visible < limit) {
+    if (text[index] === ESC && text[index + 1] === "[") {
+      const end = text.indexOf("m", index + 2)
+      if (end !== -1) {
+        out += text.slice(index, end + 1)
+        sawAnsi = true
+        index = end + 1
+        continue
+      }
+    }
+    out += text[index] as string
+    visible += 1
+    index += 1
+  }
+
+  return sawAnsi ? `${out}…${ESC}[0m` : `${out}…`
 }

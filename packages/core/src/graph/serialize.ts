@@ -1,3 +1,5 @@
+import { LatticeErrorCode } from "../errors/error-codes.js"
+import { LatticeError } from "../errors/lattice-error.js"
 import type { ApplicationGraph } from "./nodes.js"
 
 /**
@@ -23,7 +25,21 @@ export function normalizeGraph(graph: ApplicationGraph): ApplicationGraph {
       controllers: [...node.controllers].sort(),
       exports: [...node.exports].sort(),
     })),
-    providers: [...graph.providers].sort(byId),
+    providers: [...graph.providers].sort(byId).map((node) =>
+      node.variants === undefined
+        ? node
+        : {
+            ...node,
+            variants: {
+              byTenant: Object.fromEntries(
+                Object.entries(node.variants.byTenant).sort(([a], [b]) =>
+                  a < b ? -1 : a > b ? 1 : 0,
+                ),
+              ),
+              fallback: node.variants.fallback,
+            },
+          },
+    ),
     routes: [...graph.routes].sort(byId),
     events: [...graph.events].sort(byId).map((node) => ({
       ...node,
@@ -38,7 +54,38 @@ export function normalizeGraph(graph: ApplicationGraph): ApplicationGraph {
 
 /** Parses a graph previously written by {@link serializeGraph}. */
 export function parseGraph(json: string): ApplicationGraph {
-  return JSON.parse(json) as ApplicationGraph
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch (error) {
+    throw new LatticeError(
+      LatticeErrorCode.INVALID_ARGUMENT,
+      `Failed to parse ApplicationGraph JSON: ${error instanceof Error ? error.message : String(error)}`,
+      {
+        fix: "Ensure the file contains valid JSON produced by serializeGraph() or `lattice build`.",
+      },
+    )
+  }
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    typeof (parsed as Record<string, unknown>).version !== "number" ||
+    typeof (parsed as Record<string, unknown>).root !== "string" ||
+    !Array.isArray((parsed as Record<string, unknown>).modules) ||
+    !Array.isArray((parsed as Record<string, unknown>).providers) ||
+    !Array.isArray((parsed as Record<string, unknown>).routes) ||
+    !Array.isArray((parsed as Record<string, unknown>).events) ||
+    !Array.isArray((parsed as Record<string, unknown>).dependencies)
+  ) {
+    throw new LatticeError(
+      LatticeErrorCode.INVALID_ARGUMENT,
+      "Invalid ApplicationGraph JSON: missing required fields (version, root, modules, providers, routes, events, dependencies).",
+      { fix: "Regenerate the graph artifact with `lattice build` or serializeGraph()." },
+    )
+  }
+
+  return parsed as ApplicationGraph
 }
 
 function byId(a: { id: string }, b: { id: string }): number {

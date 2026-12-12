@@ -30,6 +30,8 @@ export interface SocketDefinitionOptions {
   onClose?(socket: WebSocketConnection, code: number, reason: string): unknown
   /** Per-message size ceiling; larger closes the connection with 1009. Default 1 MiB. */
   maxMessageBytes?: number
+  /** Allowed `Origin` values for CSWSH protection. Omit to allow any origin. */
+  allowedOrigins?: readonly string[] | ((origin: string) => boolean)
 }
 
 export interface SocketDefinition extends SocketDefinitionOptions {
@@ -88,8 +90,10 @@ export class SocketServer {
   }
 
   /** Wired to the HTTP server's `upgrade` event by the adapter. */
-  handleUpgrade = (request: IncomingMessage, stream: Duplex, _head: Buffer): void => {
-    void this.#upgrade(request, stream).catch((error: unknown) => {
+  handleUpgrade = (request: IncomingMessage, stream: Duplex, head: Buffer): void => {
+    // Attach an error listener immediately so socket errors during async auth cannot crash Node.
+    stream.on("error", () => stream.destroy())
+    void this.#upgrade(request, stream, head).catch((error: unknown) => {
       this.#logger.error("WebSocket upgrade failed", {
         error: error instanceof Error ? error.message : String(error),
       })
@@ -97,32 +101,67 @@ export class SocketServer {
     })
   }
 
-  async #upgrade(request: IncomingMessage, stream: Duplex): Promise<void> {
+  async #upgrade(request: IncomingMessage, stream: Duplex, head: Buffer): Promise<void> {
     const url = request.url ?? "/"
     const path = normalizePath(url)
     const definition = this.#definitions.get(path)
     const key = request.headers["sec-websocket-key"]
     const version = request.headers["sec-websocket-version"]
+    const upgradeHeader = request.headers["upgrade"]
+    const connectionHeader = request.headers["connection"]
 
     if (definition === undefined) {
       refuse(stream, 404, "Not Found")
       return
     }
-    if (typeof key !== "string" || version !== "13") {
+    if (
+      typeof upgradeHeader !== "string" ||
+      upgradeHeader.toLowerCase() !== "websocket" ||
+      typeof connectionHeader !== "string" ||
+      !connectionHeader
+        .toLowerCase()
+        .split(",")
+        .some((token) => token.trim() === "upgrade")
+    ) {
+      refuse(stream, 400, "Bad Request")
+      return
+    }
+    if (version !== "13") {
+      refuse(stream, 426, "Upgrade Required", "Sec-WebSocket-Version: 13\r\n")
+      return
+    }
+    if (typeof key !== "string" || !isValidWebSocketKey(key)) {
       refuse(stream, 400, "Bad Request")
       return
     }
 
     const headers = flattenHeaders(request.headers)
+
+    if (definition.allowedOrigins !== undefined) {
+      const origin = headers["origin"]
+      const allowedOrigin =
+        origin !== undefined &&
+        (Array.isArray(definition.allowedOrigins)
+          ? definition.allowedOrigins.includes(origin)
+          : (definition.allowedOrigins as (value: string) => boolean)(origin))
+      if (!allowedOrigin) {
+        refuse(stream, 403, "Forbidden")
+        return
+      }
+    }
+
     const query = flattenQuery(parseQuery(url))
 
     if (definition.authorize !== undefined) {
       const allowed = await definition.authorize({ path, query, headers })
+      if (stream.destroyed) return
       if (allowed !== true) {
         refuse(stream, 401, "Unauthorized")
         return
       }
     }
+
+    if (stream.destroyed) return
 
     stream.write(
       "HTTP/1.1 101 Switching Protocols\r\n" +
@@ -147,19 +186,24 @@ export class SocketServer {
     const context: SocketContext = { hub, logger: this.#logger }
     const parser = new FrameParser(definition.maxMessageBytes)
     let closed = false
+    let ready = false
+    const pending: Buffer[] = head.byteLength > 0 ? [head] : []
 
     const finish = (code: number, reason: string): void => {
       if (closed) return
       closed = true
       hub.unregister(connection)
       try {
-        definition.onClose?.(connection, code, reason)
+        void Promise.resolve(definition.onClose?.(connection, code, reason)).catch(
+          (error: unknown) => this.#logSocketError("onClose", error),
+        )
       } catch (error) {
         this.#logSocketError("onClose", error)
       }
     }
 
-    stream.on("data", (chunk: Buffer) => {
+    const processChunk = (chunk: Buffer): void => {
+      if (closed) return
       const result = parser.feed(chunk)
 
       if ("failure" in result) {
@@ -169,6 +213,7 @@ export class SocketServer {
       }
 
       for (const message of result.messages) {
+        if (closed) return
         if (message.kind === "ping") {
           connection.pong(message.payload)
           continue
@@ -191,16 +236,33 @@ export class SocketServer {
           this.#logSocketError("onMessage", error)
         }
       }
+    }
+
+    stream.on("data", (chunk: Buffer) => {
+      if (closed) return
+      if (!ready) {
+        pending.push(chunk)
+        return
+      }
+      processChunk(chunk)
     })
 
     stream.on("close", () => finish(1006, "Connection lost"))
-    stream.on("error", () => stream.destroy())
 
     try {
       await definition.onConnect?.(connection, context)
     } catch (error) {
       this.#logSocketError("onConnect", error)
       connection.close(1011, "Connection handler failed")
+      finish(1011, "Connection handler failed")
+      return
+    }
+
+    if (closed || !connection.open) return
+    ready = true
+    for (const chunk of pending.splice(0)) {
+      if (closed) break
+      processChunk(chunk)
     }
   }
 
@@ -224,9 +286,18 @@ export class SocketServer {
   }
 }
 
-function refuse(stream: Duplex, status: number, text: string): void {
+const WS_KEY_PATTERN = /^[A-Za-z0-9+/]{22}==$/
+
+function isValidWebSocketKey(key: string): boolean {
+  if (!WS_KEY_PATTERN.test(key)) return false
+  return Buffer.from(key, "base64").byteLength === 16
+}
+
+function refuse(stream: Duplex, status: number, text: string, extraHeaders = ""): void {
   try {
-    stream.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    stream.write(
+      `HTTP/1.1 ${status} ${text}\r\n${extraHeaders}Connection: close\r\nContent-Length: 0\r\n\r\n`,
+    )
   } finally {
     stream.destroy()
   }

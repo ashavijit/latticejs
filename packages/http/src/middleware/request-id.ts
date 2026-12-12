@@ -11,6 +11,9 @@ export interface RequestIdOptions {
 }
 
 const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/
+const ZERO_TRACE_ID = "00000000000000000000000000000000"
+const ZERO_SPAN_ID = "0000000000000000"
+const VALID_REQUEST_ID = /^[!-~]{1,128}$/
 
 /**
  * Extracts correlation identifiers from inbound headers.
@@ -36,12 +39,24 @@ export function readCorrelation(
 
   const parsed = traceparent === undefined ? null : TRACEPARENT.exec(traceparent)
   if (parsed !== null) {
-    correlation.traceId = parsed[1] as string
-    correlation.spanId = parsed[2] as string
+    const traceId = parsed[1] as string
+    const spanId = parsed[2] as string
+    if (traceId !== ZERO_TRACE_ID && spanId !== ZERO_SPAN_ID) {
+      correlation.traceId = traceId
+      correlation.spanId = spanId
+    }
   }
 
-  if (inbound !== undefined && inbound.length > 0 && inbound.length <= 200) {
+  if (inbound !== undefined && VALID_REQUEST_ID.test(inbound)) {
     correlation.requestId = inbound
+  }
+
+  if (
+    correlation.requestId === undefined &&
+    correlation.traceId === undefined &&
+    correlation.spanId === undefined
+  ) {
+    return undefined
   }
 
   return correlation

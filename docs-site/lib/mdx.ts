@@ -1,6 +1,5 @@
 import type { Root } from "mdast"
 import { compileMDX } from "next-mdx-remote/rsc"
-import rehypeAutolinkHeadings from "rehype-autolink-headings"
 import rehypePrettyCode from "rehype-pretty-code"
 import rehypeRaw from "rehype-raw"
 import rehypeSlug from "rehype-slug"

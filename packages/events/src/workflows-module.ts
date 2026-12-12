@@ -138,7 +138,7 @@ function createWorkflowsPlugin(options: WorkflowsModuleOptions): Plugin {
             // The engine retries steps itself; bus-level retry would multiply budgets.
             retry: { attempts: 1 },
             dispatch: async (instance: EventInstance) => {
-              const runId = `run_${instance.id}`
+              const runId = `run_${definition.workflowName}_${instance.id}`
               try {
                 await engine.start(definition, instance.payload as never, {
                   runId,

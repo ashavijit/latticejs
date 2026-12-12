@@ -42,6 +42,12 @@ export interface ObjectSchema<S extends ShapeOf> extends Schema<InferShape<S>> {
 
 const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"])
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
 function buildObject<S extends ShapeOf>(shape: S, options: ObjectOptions): ObjectSchema<S> {
   const unknownKeys = options.unknownKeys ?? "strip"
   const entries = Object.entries(shape)
@@ -49,14 +55,14 @@ function buildObject<S extends ShapeOf>(shape: S, options: ObjectOptions): Objec
   const base = createSchema<InferShape<S>>({
     kind: "object",
     check: (value, context) => {
-      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      if (!isPlainObject(value)) {
         return context.fail(IssueCode.INVALID_TYPE, "Expected an object.", {
           expected: "object",
           received: typeName(value),
         })
       }
 
-      const input = value as Record<string, unknown>
+      const input = value
       const result: Record<string, unknown> = {}
       let failed = false
 
@@ -72,11 +78,11 @@ function buildObject<S extends ShapeOf>(shape: S, options: ObjectOptions): Objec
 
       if (unknownKeys !== "strip") {
         for (const key of Object.keys(input)) {
-          if (Object.hasOwn(shape, key) || PROTO_KEYS.has(key)) continue
+          if (Object.hasOwn(shape, key)) continue
           if (unknownKeys === "strict") {
             context.child(key).fail(IssueCode.UNKNOWN_KEY, `Unexpected key "${key}".`)
             failed = true
-          } else {
+          } else if (!PROTO_KEYS.has(key)) {
             result[key] = input[key]
           }
         }
@@ -110,7 +116,7 @@ function buildObject<S extends ShapeOf>(shape: S, options: ObjectOptions): Objec
       }
       if (unknownKeys === "passthrough") {
         for (const key of Object.keys(input)) {
-          if (!Object.hasOwn(shape, key)) out[key] = input[key]
+          if (!Object.hasOwn(shape, key) && !PROTO_KEYS.has(key)) out[key] = input[key]
         }
       }
       return out
@@ -127,7 +133,9 @@ function buildObject<S extends ShapeOf>(shape: S, options: ObjectOptions): Objec
     omit: <K extends keyof S>(...keys: readonly K[]) => buildObject(omitKeys(shape, keys), options),
     partial: () =>
       buildObject(
-        Object.fromEntries(entries.map(([key, field]) => [key, field.optional()])) as {
+        Object.fromEntries(
+          entries.map(([key, field]) => [key, field.isOptional ? field : field.optional()]),
+        ) as {
           [K in keyof S]: Schema<Infer<S[K]> | undefined>
         },
         options,
@@ -187,7 +195,9 @@ function buildArray<T>(item: Schema<T>, options: ArrayOptions): ArraySchema<T> {
       if (failed) return INVALID
 
       if (options.unique === true) {
-        const seen = new Set(result.map((entry) => JSON.stringify(entry)))
+        const ids = new WeakMap<object, number>()
+        const nextId = { value: 0 }
+        const seen = new Set(result.map((entry) => uniqueKey(entry, ids, nextId)))
         if (seen.size !== result.length) {
           return context.fail(IssueCode.INVALID_VALUE, "Must not contain duplicates.")
         }
@@ -262,7 +272,7 @@ export function record<T>(value: Schema<T>): Schema<Readonly<Record<string, T>>>
   return createSchema<Readonly<Record<string, T>>>({
     kind: "record",
     check: (input, context) => {
-      if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      if (!isPlainObject(input)) {
         return context.fail(IssueCode.INVALID_TYPE, "Expected an object.", {
           expected: "object",
           received: typeName(input),
@@ -338,9 +348,61 @@ export function tuple<const M extends readonly [Schema<unknown>, ...Schema<unkno
   })
 }
 
+/** Defers schema construction, enabling recursive contracts such as trees or JSON values. */
+export function lazy<T>(factory: () => Schema<T>): Schema<T> {
+  let cached: Schema<T> | undefined
+  const resolve = (): Schema<T> => {
+    cached ??= factory()
+    return cached
+  }
+  let generatingJsonSchema = false
+
+  return createSchema<T>({
+    kind: "lazy",
+    check: (value, context) => resolve().check(value, context),
+    jsonSchema: () => {
+      if (generatingJsonSchema) return {}
+      generatingJsonSchema = true
+      try {
+        return resolve().jsonSchema()
+      } finally {
+        generatingJsonSchema = false
+      }
+    },
+    serialize: (value) => resolve().serialize(value),
+  })
+}
+
+function uniqueKey(
+  value: unknown,
+  ids: WeakMap<object, number>,
+  nextId: { value: number },
+): string {
+  if (typeof value === "bigint") return `bigint:${value}`
+  try {
+    const json = JSON.stringify(value, (_key, item: unknown) =>
+      typeof item === "bigint" ? `__bigint__:${item}` : item,
+    )
+    return json === undefined ? `other:${String(value)}` : `json:${json}`
+  } catch {
+    if (typeof value === "object" && value !== null) {
+      let id = ids.get(value)
+      if (id === undefined) {
+        nextId.value += 1
+        id = nextId.value
+        ids.set(value, id)
+      }
+      return `ref:${id}`
+    }
+    return `other:${String(value)}`
+  }
+}
+
 function pickKeys<S extends ShapeOf, K extends keyof S>(shape: S, keys: readonly K[]): Pick<S, K> {
   const picked: Partial<S> = {}
-  for (const key of keys) picked[key] = shape[key]
+  for (const key of keys) {
+    if (Object.hasOwn(shape, key)) picked[key] = shape[key]
+  }
   return picked as Pick<S, K>
 }
 

@@ -60,6 +60,9 @@ export class WebSocketConnection {
   }
 
   ping(payload: Uint8Array = Buffer.alloc(0)): void {
+    if (payload.byteLength > 125) {
+      throw new RangeError("WebSocket ping payload must be at most 125 bytes.")
+    }
     if (this.open) this.#write(encodeFrame(OPCODE.PING, payload))
   }
 
@@ -84,6 +87,7 @@ export class WebSocketConnection {
   }
 
   join(room: string): void {
+    if (!this.open) return
     this.#rooms.add(room)
     this.#hub.attach(room, this)
   }

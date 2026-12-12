@@ -38,13 +38,16 @@ interface WireEnvelope {
 export class RedisEventBridge {
   readonly #bus: EventBus
   readonly #client: RedisClient
+  readonly #ownsClient: boolean
   readonly #channel: string
   readonly #origin = `ins_${crypto.randomUUID()}`
   #originalEmit: ((instance: EventInstance) => Promise<void>) | undefined
+  #listener: ((message: string) => void) | undefined
 
   constructor(bus: EventBus, options: RedisEventBridgeOptions = {}, client?: RedisClient) {
     this.#bus = bus
     this.#client = client ?? new RedisClient(options)
+    this.#ownsClient = client === undefined
     this.#channel = options.channel ?? "lattice:events"
   }
 
@@ -55,28 +58,47 @@ export class RedisEventBridge {
 
   /** Starts publishing local emits and delivering remote ones. */
   async start(): Promise<void> {
+    if (this.#originalEmit !== undefined) return
+
     await this.#client.connect()
 
-    await this.#client.subscribe(this.#channel, (message) => {
-      void this.#deliverRemote(message)
-    })
-
     const bus = this.#bus as EventBus & { emit(instance: EventInstance): Promise<void> }
-    this.#originalEmit = bus.emit.bind(bus)
+    const originalEmit = bus.emit.bind(bus)
+    this.#originalEmit = originalEmit
+
+    const listener = (message: string) => {
+      void this.#deliverRemote(message).catch(() => undefined)
+    }
+    this.#listener = listener
+
+    try {
+      await this.#client.subscribe(this.#channel, listener)
+    } catch (error) {
+      this.#originalEmit = undefined
+      this.#listener = undefined
+      throw error
+    }
 
     bus.emit = async (instance: EventInstance): Promise<void> => {
       await this.#publish(instance)
-      await this.#originalEmit?.(instance)
+      await originalEmit(instance)
     }
   }
 
   /** Restores the bus and closes the connections. */
   async stop(): Promise<void> {
+    if (this.#listener !== undefined) {
+      const listener = this.#listener
+      this.#listener = undefined
+      await this.#client.unsubscribe(this.#channel, listener).catch(() => undefined)
+    }
     if (this.#originalEmit !== undefined) {
       ;(this.#bus as { emit: unknown }).emit = this.#originalEmit
       this.#originalEmit = undefined
     }
-    await this.#client.close()
+    if (this.#ownsClient) {
+      await this.#client.close()
+    }
   }
 
   /** Called by the framework during application shutdown. */
@@ -111,7 +133,16 @@ export class RedisEventBridge {
       return
     }
 
-    if (envelope.origin === this.#origin) return
+    if (
+      typeof envelope !== "object" ||
+      envelope === null ||
+      envelope.origin === this.#origin ||
+      typeof envelope.event !== "object" ||
+      envelope.event === null ||
+      typeof envelope.event.name !== "string"
+    ) {
+      return
+    }
 
     const definition = this.#bus.definition(envelope.event.name)
     const instance: EventInstance =

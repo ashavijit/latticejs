@@ -9,6 +9,7 @@ export {
 export {
   CACHE,
   CacheManager,
+  type CacheManagerOptions,
   type CacheStats,
   type GetOrSetOptions,
   TENANT_CACHE,

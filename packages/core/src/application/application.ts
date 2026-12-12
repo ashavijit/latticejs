@@ -12,7 +12,7 @@ import type {
   RouteNode,
   WorkflowNode,
 } from "../graph/nodes.js"
-import { assertGraphValid, type GraphIssue } from "../graph/validator.js"
+import { assertGraphValid, type GraphIssue, validateGraph } from "../graph/validator.js"
 import { LifecycleManager } from "../lifecycle/lifecycle-manager.js"
 import type { ModuleRef } from "../module/types.js"
 import {
@@ -52,6 +52,11 @@ export interface ApplicationOptions {
    * by the graph node it replaces.
    */
   overrides?: readonly Provider[]
+}
+
+export interface InspectOptions extends ApplicationOptions {
+  /** Return validation errors in `issues` instead of throwing on the first error. */
+  allowInvalid?: boolean
 }
 
 /**
@@ -169,9 +174,9 @@ export class Application {
       await plugin.finalize?.(graph)
     }
 
-    applyProviderOverrides(bindings, options.overrides ?? [])
+    const containerGraph = applyProviderOverrides(graph, bindings, options.overrides ?? [])
 
-    const container = new Container(graph, bindings)
+    const container = new Container(containerGraph, bindings)
     const lifecycle = new LifecycleManager(container)
     refs.container = container
     refs.graph = graph
@@ -227,7 +232,7 @@ export class Application {
    */
   static async inspect(
     root: ModuleRef,
-    options: ApplicationOptions = {},
+    options: InspectOptions = {},
   ): Promise<{ graph: ApplicationGraph; issues: readonly GraphIssue[] }> {
     const logger = resolveLogger({ ...options, silent: options.silent ?? true })
     const refs: RuntimeRefs = { container: undefined, logger, graph: undefined }
@@ -243,7 +248,10 @@ export class Application {
     } = buildGraph(root, {
       globals: [createRuntimeModule(refs)],
     })
-    const issues = assertGraphValid(base, unresolved)
+    const issues =
+      options.allowInvalid === true
+        ? validateGraph(base, unresolved)
+        : assertGraphValid(base, unresolved)
 
     const routes: RouteNode[] = []
     const events: EventNode[] = []
@@ -328,6 +336,16 @@ export class Application {
         "The application is already listening.",
         {
           fix: "Call `listen()` once. Use `app.addresses` to read where it bound.",
+        },
+      )
+    }
+
+    if (this.#state === "closing" || this.#state === "closed") {
+      throw new LatticeError(
+        LatticeErrorCode.ALREADY_STARTED,
+        `Cannot call listen() on an application that is ${this.#state}.`,
+        {
+          fix: "Create a new Application instance with Application.create() instead of reusing a closed one.",
         },
       )
     }
@@ -421,19 +439,31 @@ export class Application {
 
     await this.#lifecycle.runSafely("onModuleDestroy", report)
     await this.#lifecycle.runSafely("onApplicationShutdown", report, signal)
-    await this.#container.dispose()
-
-    this.#removeSignalHandlers()
-    this.#addresses.length = 0
-    this.#state = "closed"
+    try {
+      await this.#container.dispose()
+    } catch (error) {
+      report("container", error)
+    } finally {
+      this.#removeSignalHandlers()
+      this.#addresses.length = 0
+      this.#state = "closed"
+    }
   }
 
   #installSignalHandlers(): void {
     for (const signal of ["SIGINT", "SIGTERM"] as const) {
       const handler = (): void => {
-        void this.close(signal).then(() => {
-          process.exit(0)
-        })
+        void this.close(signal)
+          .then(() => {
+            process.exit(0)
+          })
+          .catch((error: unknown) => {
+            this.#logger.error("Shutdown failed", {
+              signal,
+              error: error instanceof Error ? error.message : String(error),
+            })
+            process.exit(1)
+          })
       }
       this.#signalHandlers.push(() => process.off(signal, handler))
       process.once(signal, handler)
@@ -457,9 +487,14 @@ function applyOverrides(transport: Transport, port?: number, host?: string): voi
   if (host !== undefined) target.host = host
 }
 
-function applyProviderOverrides(bindings: GraphBindings, overrides: readonly Provider[]): void {
-  if (overrides.length === 0) return
+function applyProviderOverrides(
+  graph: ApplicationGraph,
+  bindings: GraphBindings,
+  overrides: readonly Provider[],
+): ApplicationGraph {
+  if (overrides.length === 0) return graph
   const instances = bindings.instances as Map<string, NormalizedProvider>
+  const patched = new Map<string, { clearVariants: boolean; clearDependencies: boolean }>()
 
   for (const override of overrides) {
     const normalized = normalizeProvider(override)
@@ -493,8 +528,27 @@ function applyProviderOverrides(bindings: GraphBindings, overrides: readonly Pro
     for (const id of ids) {
       const original = instances.get(id) as NormalizedProvider
       instances.set(id, { ...normalized, token: original.token, scope: original.scope })
+      patched.set(id, {
+        clearVariants: true,
+        clearDependencies: normalized.kind === "value",
+      })
     }
   }
+
+  return Object.freeze({
+    ...graph,
+    providers: Object.freeze(
+      graph.providers.map((node) => {
+        const patch = patched.get(node.id)
+        if (patch === undefined) return node
+        return {
+          ...node,
+          ...(patch.clearVariants ? { variants: undefined } : {}),
+          ...(patch.clearDependencies ? { dependencies: [] } : {}),
+        }
+      }),
+    ),
+  })
 }
 
 function resolveLogger(options: ApplicationOptions): Logger {

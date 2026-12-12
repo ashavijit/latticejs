@@ -43,9 +43,9 @@ export function cors(options: CorsOptions = {}): NamedStage {
   const origin = options.origin ?? true
   const credentials = options.credentials ?? false
 
-  if (credentials && origin === true) {
+  if (credentials && (origin === true || origin === "*")) {
     throw new TypeError(
-      "cors({ origin: true, credentials: true }) reflects any origin with credentials attached. Name the origins you trust, or turn credentials off.",
+      `cors({ origin: ${origin === "*" ? '"*"' : "true"}, credentials: true }) reflects any origin with credentials attached. Name the origins you trust, or turn credentials off.`,
     )
   }
 
@@ -54,28 +54,27 @@ export function cors(options: CorsOptions = {}): NamedStage {
   const allowed = options.allowedHeaders?.join(", ")
   const maxAge = options.maxAge === undefined ? undefined : String(options.maxAge)
   const preflightStatus = options.optionsSuccessStatus ?? 204
-  const varies = typeof origin !== "boolean" || origin === true
+  const varies = origin !== false && origin !== "*"
 
-  return named("cors", async (context, next) => {
+  const apply = (
+    permitted: boolean,
+    requested: string,
+    context: Parameters<Parameters<typeof named>[1]>[0],
+    next: Parameters<Parameters<typeof named>[1]>[1],
+  ): unknown => {
     const { request, response } = context
-    const requested = request.header("origin")
+    const isPreflight =
+      request.method === "OPTIONS" && request.header("access-control-request-method") !== undefined
 
-    if (requested === undefined) return next()
-    if (varies) response.appendHeader("vary", "Origin")
-
-    const permitted = await isAllowed(origin, requested)
     if (!permitted) {
-      return request.method === "OPTIONS" ? response.status(preflightStatus).send(null) : next()
+      return isPreflight ? response.status(preflightStatus).send(null) : next()
     }
 
     response.header("access-control-allow-origin", typeof origin === "string" ? origin : requested)
     if (credentials) response.header("access-control-allow-credentials", "true")
     if (exposed !== undefined) response.header("access-control-expose-headers", exposed)
 
-    if (
-      request.method !== "OPTIONS" ||
-      request.header("access-control-request-method") === undefined
-    ) {
+    if (!isPreflight) {
       return next()
     }
 
@@ -95,19 +94,37 @@ export function cors(options: CorsOptions = {}): NamedStage {
       response.header("access-control-allow-private-network", "true")
     }
 
-    response.header("content-length", "0")
+    if (preflightStatus !== 204) response.header("content-length", "0")
     return response.status(preflightStatus).send(null)
+  }
+
+  return named("cors", (context, next) => {
+    const { request, response } = context
+    const requested = request.header("origin")
+
+    if (requested === undefined) return next()
+    if (varies) response.appendHeader("vary", "Origin")
+
+    const permitted = isAllowed(origin, requested)
+    if (typeof permitted === "boolean") {
+      return apply(permitted, requested, context, next)
+    }
+
+    return permitted.then((allowedResult) => apply(allowedResult, requested, context, next))
   })
 }
 
-async function isAllowed(
+function isAllowed(
   origin: NonNullable<CorsOptions["origin"]>,
   requested: string,
-): Promise<boolean> {
-  if (origin === true) return true
+): boolean | Promise<boolean> {
+  if (origin === true || origin === "*") return true
   if (origin === false) return false
   if (typeof origin === "string") return origin === requested
   if (Array.isArray(origin)) return origin.includes(requested)
-  if (origin instanceof RegExp) return origin.test(requested)
+  if (origin instanceof RegExp) {
+    origin.lastIndex = 0
+    return origin.test(requested)
+  }
   return (origin as OriginPredicate)(requested)
 }

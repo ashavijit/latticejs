@@ -80,8 +80,8 @@ export function parseArgs(argv: readonly string[], specs: FlagSpecs): ParsedArgs
     const negated = isLong && rawName.startsWith("no-")
     const lookup = negated ? rawName.slice(3) : rawName
     const resolved = isLong ? lookup : (byShort.get(lookup) ?? lookup)
-    const name = specs[resolved] === undefined ? toCamelCase(resolved) : resolved
-    const spec = specs[name]
+    const name = Object.hasOwn(specs, resolved) ? resolved : toCamelCase(resolved)
+    const spec = Object.hasOwn(specs, name) ? specs[name] : undefined
 
     if (spec === undefined) {
       throw new ArgError(
@@ -96,6 +96,12 @@ export function parseArgs(argv: readonly string[], specs: FlagSpecs): ParsedArgs
       continue
     }
 
+    if (negated) {
+      throw new ArgError(
+        `Flag "--${toKebabCase(name)}" is not a boolean flag and cannot be negated with "--no-".`,
+      )
+    }
+
     const value = inlineValue ?? argv[index + 1]
     if (value === undefined || (inlineValue === undefined && value.startsWith("-"))) {
       throw new ArgError(
@@ -106,7 +112,7 @@ export function parseArgs(argv: readonly string[], specs: FlagSpecs): ParsedArgs
 
     if (spec.type === "number") {
       const parsed = Number(value)
-      if (!Number.isFinite(parsed)) {
+      if (value.trim() === "" || !Number.isFinite(parsed)) {
         throw new ArgError(`Flag "--${toKebabCase(name)}" expects a number, got "${value}".`)
       }
       flags[name] = parsed

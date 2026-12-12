@@ -10,6 +10,8 @@ import { type InjectionToken, type Resolved, tokenName } from "./token.js"
 export interface ResolveOptions {
   /** Resolve using a specific module's visibility instead of the root module's. */
   module?: string
+  /** Resolve inside an active request or tenant scope instead of the root scope. */
+  scope?: ScopeState
 }
 
 interface ScopeState {
@@ -66,7 +68,7 @@ export class Container {
     options: ResolveOptions = {},
   ): Promise<Resolved<T>> {
     const id = this.#lookup(token, options.module)
-    return (await this.#instantiate(id, this.#root, ROOT_STACK)) as Resolved<T>
+    return (await this.#instantiate(id, options.scope ?? this.#root, ROOT_STACK)) as Resolved<T>
   }
 
   /** Resolves a provider by its graph id. Used by transports that bound at build time. */
@@ -103,13 +105,25 @@ export class Container {
 
   /** Disposes every instance created in a scope, in reverse creation order. */
   async closeScope(scope: ScopeState): Promise<void> {
+    const errors: unknown[] = []
     if (scope.disposables.length > 0) {
-      for (const instance of [...scope.disposables].reverse()) {
-        if (implementsHook(instance, "dispose")) await instance.dispose()
-      }
+      const toDispose = [...scope.disposables].reverse()
       scope.disposables.length = 0
+      for (const instance of toDispose) {
+        if (implementsHook(instance, "dispose")) {
+          try {
+            await instance.dispose()
+          } catch (error) {
+            errors.push(error)
+          }
+        }
+      }
     }
     if (scope.cache.size > 0) scope.cache.clear()
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) {
+      throw new AggregateError(errors, `${errors.length} resources failed during scope disposal.`)
+    }
   }
 
   /** Eagerly constructs every singleton and module-scoped provider, in dependency order. */
@@ -122,10 +136,25 @@ export class Container {
     }
   }
 
-  /** Every instance the container has created so far, ordered by graph position. */
+  /** Every instance the container has created so far, in topological dependency order. */
   async instances(): Promise<readonly { node: ProviderNode; instance: unknown }[]> {
+    const ordered: ProviderNode[] = []
+    const visited = new Set<string>()
+
+    const visit = (node: ProviderNode): void => {
+      if (visited.has(node.id)) return
+      visited.add(node.id)
+      for (const depId of node.dependencies) {
+        const dep = this.#nodes.get(depId)
+        if (dep !== undefined) visit(dep)
+      }
+      ordered.push(node)
+    }
+
+    for (const node of this.#graph.providers) visit(node)
+
     const result: { node: ProviderNode; instance: unknown }[] = []
-    for (const node of this.#graph.providers) {
+    for (const node of ordered) {
       const cached = this.#cacheFor(node, this.#root)?.get(node.id)
       if (cached !== undefined) result.push({ node, instance: await cached })
     }
@@ -136,8 +165,29 @@ export class Container {
   async dispose(): Promise<void> {
     if (this.#disposed) return
     this.#disposed = true
-    for (const scope of this.#moduleScopes.values()) await this.closeScope(scope)
-    await this.closeScope(this.#root)
+    const errors: unknown[] = []
+    for (const scope of this.#moduleScopes.values()) {
+      try {
+        await this.closeScope(scope)
+      } catch (error) {
+        if (error instanceof AggregateError) errors.push(...error.errors)
+        else errors.push(error)
+      }
+    }
+    this.#moduleScopes.clear()
+    try {
+      await this.closeScope(this.#root)
+    } catch (error) {
+      if (error instanceof AggregateError) errors.push(...error.errors)
+      else errors.push(error)
+    }
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) {
+      throw new AggregateError(
+        errors,
+        `${errors.length} resources failed during container disposal.`,
+      )
+    }
   }
 
   #lookup(token: InjectionToken, moduleName?: string): string {
@@ -231,8 +281,9 @@ export class Container {
     if (node.variants !== undefined) {
       const tenantId = this.#findScope(scope, Scope.Tenant)?.tenantId
       const target =
-        (tenantId === undefined ? undefined : node.variants.byTenant[tenantId]) ??
-        node.variants.fallback
+        (tenantId !== undefined && Object.hasOwn(node.variants.byTenant, tenantId)
+          ? node.variants.byTenant[tenantId]
+          : undefined) ?? node.variants.fallback
 
       if (target === undefined) {
         throw new LatticeError(
@@ -286,7 +337,12 @@ export class Container {
     if (cached !== undefined) return cached
 
     const pending = this.#construct(node, provider, scope, [...stack, id])
-    cache?.set(id, pending)
+    if (cache !== undefined) {
+      cache.set(id, pending)
+      pending.catch(() => {
+        if (cache.get(id) === pending) cache.delete(id)
+      })
+    }
     return pending
   }
 
@@ -302,14 +358,15 @@ export class Container {
     }
 
     const instance = await provider.create(deps)
-    const owner =
-      node.scope === Scope.Module
-        ? this.#moduleScope(node.module)
-        : node.scope === Scope.Singleton
-          ? this.#root
-          : (this.#findScope(scope, node.scope) ?? scope)
-
-    if (implementsHook(instance, "dispose")) owner.disposables.push(instance)
+    if (node.scope !== Scope.Transient && implementsHook(instance, "dispose")) {
+      const owner =
+        node.scope === Scope.Module
+          ? this.#moduleScope(node.module)
+          : node.scope === Scope.Singleton
+            ? this.#root
+            : (this.#findScope(scope, node.scope) ?? scope)
+      owner.disposables.push(instance)
+    }
     return instance
   }
 }

@@ -19,9 +19,13 @@ import type { HttpRequest } from "../http/request.js"
 import type { HttpResponse } from "../http/response.js"
 import { defaultSuccessStatus, isBodyless } from "../http/status.js"
 import { ABORT_CONTROLLER, COMPRESSION_POLICY, ETAG_POLICY } from "../internal/keys.js"
-import { type CompressionPolicy, compress, negotiateEncoding } from "../middleware/compression.js"
+import {
+  type CompressionPolicy,
+  compressAsync,
+  negotiateEncoding,
+} from "../middleware/compression.js"
 import { computeEtag, type EtagPolicy, matchesEtag } from "../middleware/etag.js"
-import { readCorrelation } from "../middleware/request-id.js"
+import { type RequestIdOptions, readCorrelation } from "../middleware/request-id.js"
 import type { Router } from "../router/router.js"
 
 export interface TenancyBinding {
@@ -45,6 +49,8 @@ export interface HttpTransportOptions {
   shutdownGraceMs?: number
   /** Response header to echo the request id on, or `false` to disable. */
   echoRequestId?: string | false
+  /** Inbound request id options (`trustInbound`, `header`), or `false` to ignore inbound ids. */
+  requestId?: RequestIdOptions | false
   /**
    * Publish the abort controller into `ctx.state` for the timeout stage.
    *
@@ -108,8 +114,11 @@ export class HttpTransport implements Transport {
     const graceMs = this.#options.shutdownGraceMs ?? 10_000
     const deadline = Date.now() + graceMs
 
+    // Stop accepting new connections first, then wait for in-flight requests to finish.
+    const closing = this.#adapter.close(graceMs)
+
     while (this.#inFlight > 0 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
 
     if (this.#inFlight > 0) {
@@ -119,7 +128,7 @@ export class HttpTransport implements Transport {
       })
     }
 
-    await this.#adapter.close(Math.max(0, deadline - Date.now()))
+    await closing
   }
 
   async #handle(request: HttpRequest, response: HttpResponse): Promise<void> {
@@ -158,7 +167,11 @@ export class HttpTransport implements Transport {
         }
       }
 
-      const correlation = readCorrelation(request.headers)
+      const correlationOptions: RequestIdOptions =
+        this.#options.requestId === false
+          ? { trustInbound: false }
+          : (this.#options.requestId ?? {})
+      const correlation = readCorrelation(request.headers, correlationOptions)
       const base = createContext({
         container,
         scope: scopeSource,
@@ -168,11 +181,14 @@ export class HttpTransport implements Transport {
         ...(tenant === undefined ? {} : { tenant }),
       })
 
-      const context: HttpContext = Object.assign(base, {
-        request,
-        response,
-        route: undefined as RouteInfo | undefined,
-      })
+      const context = base as HttpContext & {
+        request: HttpRequest
+        response: HttpResponse
+        route: RouteInfo | undefined
+      }
+      context.request = request
+      context.response = response
+      context.route = undefined
 
       if (this.#options.exposeAbortController === true) {
         signalSource()
@@ -188,12 +204,15 @@ export class HttpTransport implements Transport {
     } catch (error) {
       await this.#fail(request, response, error, undefined)
     } finally {
-      releaseTenant?.()
-      if (scope !== undefined) await this.#options.container.closeScope(scope)
-      // Deliberately no abort() here: the signal fires for timeouts and client disconnects,
-      // not for ordinary completion. Aborting on every request constructs a DOMException and
-      // dispatches an event each time — measured at ~8% of the entire request budget.
-      this.#inFlight -= 1
+      try {
+        releaseTenant?.()
+        if (scope !== undefined) await this.#options.container.closeScope(scope)
+      } finally {
+        // Deliberately no abort() here: the signal fires for timeouts and client disconnects,
+        // not for ordinary completion. Aborting on every request constructs a DOMException and
+        // dispatches an event each time — measured at ~8% of the entire request budget.
+        this.#inFlight -= 1
+      }
     }
   }
 
@@ -221,18 +240,21 @@ export class HttpTransport implements Transport {
 
   #write(context: HttpContext, result: unknown): Promise<void> {
     const { request, response } = context
+    const explicit = (response as { statusExplicit?: boolean }).statusExplicit === true
 
     if (result === undefined || result === null) {
-      if (response.statusCode === 200) response.status(defaultSuccessStatus(request.method, result))
+      if (!explicit && response.statusCode === 200) {
+        response.status(defaultSuccessStatus(request.method, result))
+      }
       return response.send(null)
     }
 
-    if (response.statusCode === 200) {
+    if (!explicit && response.statusCode === 200) {
       const inferred = defaultSuccessStatus(request.method, result)
       if (inferred !== 200) response.status(inferred)
     }
 
-    if (isBodyless(response.statusCode) || request.method === "HEAD") {
+    if (isBodyless(response.statusCode)) {
       return response.send(null)
     }
 
@@ -251,6 +273,11 @@ export class HttpTransport implements Transport {
       return response.send(body)
     }
 
+    return this.#writeWithPolicies(context, body)
+  }
+
+  async #writeWithPolicies(context: HttpContext, body: string | Uint8Array): Promise<void> {
+    const { response } = context
     const bytes = typeof body === "string" ? Buffer.from(body, "utf8") : body
 
     const tagged = this.#applyEtag(context, bytes)
@@ -259,15 +286,26 @@ export class HttpTransport implements Transport {
       return response.send(null)
     }
 
-    return response.send(this.#applyCompression(context, bytes))
+    const finalBody = await this.#applyCompression(context, bytes)
+    return response.send(finalBody)
   }
 
   #applyEtag(context: HttpContext, body: Uint8Array): "sent" | "not-modified" {
-    const policy = context.state.get(ETAG_POLICY) as EtagPolicy | undefined
-    if (policy === undefined || body.byteLength > policy.maxBytes) return "sent"
+    const status = context.response.statusCode
+    if (status < 200 || status >= 300) return "sent"
 
-    const tag = computeEtag(body, policy.weak)
-    context.response.header("etag", tag)
+    const policy = context.state.get(ETAG_POLICY) as EtagPolicy | undefined
+    const existing = context.response.getHeader("etag")
+    let tag: string | undefined
+
+    if (typeof existing === "string") {
+      tag = existing
+    } else if (policy !== undefined && body.byteLength <= policy.maxBytes) {
+      tag = computeEtag(body, policy.weak)
+      context.response.header("etag", tag)
+    }
+
+    if (tag === undefined) return "sent"
 
     const method = context.request.method
     if (method !== "GET" && method !== "HEAD") return "sent"
@@ -275,9 +313,15 @@ export class HttpTransport implements Transport {
     return matchesEtag(context.request.header("if-none-match"), tag) ? "not-modified" : "sent"
   }
 
-  #applyCompression(context: HttpContext, body: Uint8Array): Uint8Array {
+  async #applyCompression(context: HttpContext, body: Uint8Array): Promise<Uint8Array> {
     const policy = context.state.get(COMPRESSION_POLICY) as CompressionPolicy | undefined
     if (policy === undefined || body.byteLength < policy.threshold) return body
+
+    if (context.response.statusCode === 206) return body
+    if (context.response.getHeader("content-encoding") !== undefined) return body
+
+    const cacheControl = String(context.response.getHeader("cache-control") ?? "").toLowerCase()
+    if (cacheControl.includes("no-transform")) return body
 
     const contentType = String(context.response.getHeader("content-type") ?? "")
     if (!policy.matches(contentType)) return body
@@ -288,10 +332,16 @@ export class HttpTransport implements Transport {
     if (encoding === undefined) return body
 
     try {
-      const compressed = compress(body, encoding, policy.level)
+      const compressed = await compressAsync(body, encoding, policy.level)
       if (compressed.byteLength >= body.byteLength) return body
 
       context.response.header("content-encoding", encoding).removeHeader("content-length")
+
+      const currentEtag = context.response.getHeader("etag")
+      if (typeof currentEtag === "string" && !currentEtag.startsWith("W/")) {
+        context.response.header("etag", `W/${currentEtag}`)
+      }
+
       return compressed
     } catch (error) {
       this.#logger.warn("Compression failed; sending the body uncompressed", {
@@ -360,6 +410,7 @@ export class HttpTransport implements Transport {
 
     try {
       response.status(mapped.status)
+      response.type("application/json; charset=utf-8")
       for (const [name, value] of Object.entries(mapped.headers)) response.header(name, value)
       await response.json(mapped.body)
     } catch (writeError) {

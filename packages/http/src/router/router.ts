@@ -22,6 +22,8 @@ export interface RouteDefinition {
   readonly contracts?: RouteNode["contracts"]
   /** The live contract objects, for OpenAPI generation. Not serialized into the graph. */
   readonly contract?: RouteContract | undefined
+  /** Fixed success status declared via `@HttpCode` or functional options. */
+  readonly statusCode?: number | undefined
   /** Framework plumbing (health probes, the spec itself) — excluded from OpenAPI. */
   readonly internal?: boolean
 }
@@ -33,6 +35,7 @@ export interface CompiledRoute {
   readonly run: Handler
   readonly stageNames: readonly string[]
   readonly contract: RouteContract | undefined
+  readonly statusCode: number | undefined
   readonly internal: boolean
 }
 
@@ -116,6 +119,7 @@ export class Router {
         run: compose(definition.stages ?? [], definition.handler),
         stageNames: [...this.#global, ...(definition.stages ?? [])].map((entry) => entry.name),
         contract: definition.contract,
+        statusCode: definition.statusCode,
         internal: definition.internal === true,
       }
 
@@ -141,9 +145,13 @@ export class Router {
     return run(context)
   }
 
-  /** Matches a request. Returns `undefined` when no route accepts it. */
+  /** Matches a request. Falls back from HEAD to GET when no explicit HEAD route exists. */
   find(method: string, path: string): RouteMatch<CompiledRoute> | undefined {
-    return this.#tree.find(method, path)
+    const normalizedMethod = method.toUpperCase()
+    const exact = this.#tree.find(normalizedMethod, path)
+    if (exact !== undefined) return exact
+    if (normalizedMethod === "HEAD") return this.#tree.find("GET", path)
+    return undefined
   }
 
   /** Methods registered for a path, for telling a 404 from a 405. */

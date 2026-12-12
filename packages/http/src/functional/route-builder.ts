@@ -192,5 +192,6 @@ export function routes(prefix = "/"): RouteBuilder {
 function joinPrefix(prefix: string, path: string): string {
   if (prefix === "/") return normalizePath(path)
   if (path === "/" || path === "") return normalizePath(prefix)
-  return normalizePath(`${prefix}${path}`)
+  const sep = path.startsWith("/") ? "" : "/"
+  return normalizePath(`${prefix}${sep}${path}`)
 }

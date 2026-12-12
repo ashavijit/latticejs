@@ -30,6 +30,7 @@ interface Entry {
   refCount: number
   lastUsedAt: number
   readonly createdAt: number
+  evicted: boolean
 }
 
 export interface TenantScopeStats {
@@ -85,6 +86,7 @@ export class TenantScopeManager {
 
     const entry = this.#touch(tenant)
     entry.refCount += 1
+    if (this.#entries.size > this.#maxTenants) void this.#trim()
 
     let released = false
     return {
@@ -94,6 +96,13 @@ export class TenantScopeManager {
         if (released) return
         released = true
         entry.refCount = Math.max(0, entry.refCount - 1)
+        if (entry.refCount === 0 && entry.evicted) {
+          if (this.#entries.get(entry.tenant.id) === entry) {
+            this.#entries.delete(entry.tenant.id)
+          }
+          void this.#dispose(entry, "explicit")
+          return
+        }
         entry.lastUsedAt = Date.now()
       },
     }
@@ -123,6 +132,7 @@ export class TenantScopeManager {
         tenant: tenantId,
         refCount: entry.refCount,
       })
+      entry.evicted = true
       entry.lastUsedAt = 0
       return false
     }
@@ -142,6 +152,7 @@ export class TenantScopeManager {
     )
 
     for (const entry of expired) {
+      if (entry.refCount > 0 || this.#entries.get(entry.tenant.id) !== entry) continue
       this.#entries.delete(entry.tenant.id)
       await this.#dispose(entry, "idle")
     }
@@ -195,11 +206,11 @@ export class TenantScopeManager {
       refCount: 0,
       lastUsedAt: now,
       createdAt: now,
+      evicted: false,
     }
     this.#entries.set(tenant.id, entry)
     this.#logger.debug("Tenant scope created", { tenant: tenant.id, warm: this.#entries.size })
 
-    if (this.#entries.size > this.#maxTenants) void this.#trim()
     return entry
   }
 
@@ -208,7 +219,7 @@ export class TenantScopeManager {
 
     for (const [id, entry] of this.#entries) {
       if (this.#entries.size <= this.#maxTenants) break
-      if (entry.refCount > 0) continue
+      if (entry.refCount > 0 || this.#entries.get(id) !== entry) continue
       this.#entries.delete(id)
       await this.#dispose(entry, "capacity")
     }

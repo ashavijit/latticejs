@@ -171,6 +171,12 @@ export function buildGraph(root: ModuleRef, options: BuildOptions = {}): BuildRe
 
   const unresolved: UnresolvedDependency[] = []
   const edges: DependencyEdge[] = []
+  const seenEdges = new Set<string>()
+  const pushEdge = (edge: DependencyEdge): void => {
+    if (seenEdges.has(edge.id)) return
+    seenEdges.add(edge.id)
+    edges.push(edge)
+  }
 
   for (const definition of definitions) {
     const build = builds.get(definition.name) as ModuleBuild
@@ -192,17 +198,17 @@ export function buildGraph(root: ModuleRef, options: BuildOptions = {}): BuildRe
           return
         }
         node.dependencies.push(target)
-        edges.push({ id: `${id}->${target}`, from: id, to: target, kind: "provides" })
+        pushEdge({ id: `${id}->${target}`, from: id, to: target, kind: "provides" })
       })
 
       for (const variantId of variantIds(node)) {
-        edges.push({ id: `${id}->${variantId}`, from: id, to: variantId, kind: "provides" })
+        pushEdge({ id: `${id}->${variantId}`, from: id, to: variantId, kind: "provides" })
       }
     }
 
     for (const ref of definition.imports) {
       const imported = resolveModule(ref, `module:${definition.name}`)
-      edges.push({
+      pushEdge({
         id: `${moduleId(definition.name)}->${moduleId(imported.name)}`,
         from: moduleId(definition.name),
         to: moduleId(imported.name),

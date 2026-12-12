@@ -70,19 +70,21 @@ export function bodyParser(options: BodyParserOptions = {}): NamedStage {
       (request.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? ""
     const suffix = mediaType.endsWith("+json")
 
-    if (
-      unknown === "reject" &&
-      !json.has(mediaType) &&
-      !suffix &&
-      !urlencoded.has(mediaType) &&
-      !text.has(mediaType)
-    ) {
-      throw new UnsupportedMediaType(
-        `Content-Type "${mediaType || "(none)"}" is not accepted here.`,
-        {
-          details: { received: mediaType || null },
-        },
-      )
+    const isClaimed =
+      json.has(mediaType) || suffix || urlencoded.has(mediaType) || text.has(mediaType)
+
+    if (!isClaimed) {
+      if (unknown === "reject") {
+        throw new UnsupportedMediaType(
+          `Content-Type "${mediaType || "(none)"}" is not accepted here.`,
+          {
+            details: { received: mediaType || null },
+          },
+        )
+      }
+      if (unknown === "ignore") {
+        return next()
+      }
     }
 
     const raw = await readBody(request.stream(), limit)
@@ -149,7 +151,10 @@ function parseJson(body: string): unknown {
 }
 
 function parseUrlencoded(body: string): Record<string, string | string[]> {
-  const result: Record<string, string | string[]> = {}
+  const result: Record<string, string | string[]> = Object.create(null) as Record<
+    string,
+    string | string[]
+  >
 
   for (const pair of body.split("&")) {
     if (pair.length === 0) continue
@@ -158,7 +163,9 @@ function parseUrlencoded(body: string): Record<string, string | string[]> {
     const key = decodeFormComponent(equals === -1 ? pair : pair.slice(0, equals))
     const value = equals === -1 ? "" : decodeFormComponent(pair.slice(equals + 1))
 
-    if (key.length === 0 || key === "__proto__" || key === "constructor") continue
+    if (key.length === 0 || key === "__proto__" || key === "constructor" || key === "prototype") {
+      continue
+    }
 
     const existing = result[key]
     if (existing === undefined) {

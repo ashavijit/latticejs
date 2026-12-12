@@ -45,13 +45,17 @@ export function fromStandardSchema<Output>(
     check: (value, context) => {
       const result = spec.validate(value)
 
-      if (result instanceof Promise) {
+      if (isPromiseLike(result)) {
         throw new TypeError(
           `The ${spec.vendor} schema passed to fromStandardSchema() validates asynchronously, which the request pipeline cannot await. Use a synchronous schema, or validate inside the handler.`,
         )
       }
 
-      if (result.issues !== undefined && result.issues.length > 0) {
+      if (result.issues !== undefined) {
+        if (result.issues.length === 0) {
+          context.fail(IssueCode.CUSTOM, "Validation failed.")
+          return INVALID
+        }
         for (const issue of result.issues) {
           const path = (issue.path ?? [])
             .map((segment) =>
@@ -60,8 +64,10 @@ export function fromStandardSchema<Output>(
                 : String(segment),
             )
             .join(".")
+          const fullPath =
+            context.path === "" ? path : path === "" ? context.path : `${context.path}.${path}`
           context.issues.push({
-            path: context.path === "" ? path : `${context.path}.${path}`,
+            path: fullPath,
             code: IssueCode.CUSTOM,
             message: issue.message,
           })
@@ -75,10 +81,18 @@ export function fromStandardSchema<Output>(
   })
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  )
+}
+
 /** Reports whether a value implements Standard Schema v1. */
 export function isStandardSchema(value: unknown): value is StandardSchemaV1 {
   return (
-    typeof value === "object" &&
+    (typeof value === "object" || typeof value === "function") &&
     value !== null &&
     "~standard" in value &&
     (value as StandardSchemaV1)["~standard"]?.version === 1

@@ -39,7 +39,10 @@ export interface AppErrorOptions {
  * throw new UserNotFound("User not found", { details: { userId } })
  * ```
  */
+const APP_ERROR_BRAND = Symbol.for("lattice.app-error")
+
 export class AppError extends Error {
+  readonly [APP_ERROR_BRAND] = true
   code = "APP_ERROR"
   status = 500
   readonly details: ErrorDetails | undefined
@@ -60,11 +63,12 @@ export class AppError extends Error {
    * @param requestId - Correlation id to embed, when one is available.
    */
   toJSON(requestId?: string): SerializedError {
+    const id = typeof requestId === "string" && requestId !== "" ? requestId : undefined
     return {
       error: {
         code: this.code,
         message: this.message,
-        ...(requestId === undefined ? {} : { requestId }),
+        ...(id === undefined ? {} : { requestId: id }),
         ...(this.details === undefined ? {} : { details: this.details }),
       },
     }
@@ -72,6 +76,11 @@ export class AppError extends Error {
 
   /** Type guard usable across package and realm boundaries. */
   static is(value: unknown): value is AppError {
-    return value instanceof AppError
+    return (
+      value instanceof AppError ||
+      (typeof value === "object" &&
+        value !== null &&
+        (value as Record<symbol, unknown>)[APP_ERROR_BRAND] === true)
+    )
   }
 }

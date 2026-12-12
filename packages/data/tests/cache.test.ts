@@ -225,3 +225,107 @@ describe("CacheModule", () => {
     expect(close).toHaveBeenCalled()
   })
 })
+
+describe("cache regressions & improvements", () => {
+  it("shares in-flight coalescing and stats across namespace() views", async () => {
+    const root = createTestCache()
+    let calls = 0
+    const factory = async () => {
+      calls += 1
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      return "value"
+    }
+
+    const results = await Promise.all([
+      root.namespace("acme").getOrSet("k", factory),
+      root.namespace("acme").getOrSet("k", factory),
+      root.namespace("acme").getOrSet("k", factory),
+    ])
+
+    expect(calls).toBe(1)
+    expect(results).toEqual(["value", "value", "value"])
+    expect(root.stats().coalesced).toBe(2)
+    expect(root.namespace("acme").stats().coalesced).toBe(2)
+  })
+
+  it("isolates invalidateTag() per namespace", async () => {
+    const root = createTestCache()
+    const acme = root.namespace("acme")
+    const globex = root.namespace("globex")
+
+    await acme.set("user:1", "a", { tags: ["users"] })
+    await globex.set("user:1", "g", { tags: ["users"] })
+
+    expect(await acme.invalidateTag("users")).toBe(1)
+    expect(await acme.get("user:1")).toBeUndefined()
+    expect(await globex.get("user:1")).toBe("g")
+  })
+
+  it("invokes onRefreshError without poisoning concurrent miss callers", async () => {
+    vi.useFakeTimers()
+    const errors: string[] = []
+    const cache = new CacheManager(new MemoryCacheAdapter(), {
+      onRefreshError: (key, error) =>
+        errors.push(`${key}:${error instanceof Error ? error.message : String(error)}`),
+    })
+
+    const options = { ttlMs: 1_000, staleWhileRevalidateMs: 5_000 }
+    await cache.getOrSet("k", async () => "v1", options)
+    vi.advanceTimersByTime(1_500)
+
+    const staleVal = await cache.getOrSet(
+      "k",
+      async () => {
+        throw new Error("refresh boom")
+      },
+      options,
+    )
+    expect(staleVal).toBe("v1")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(errors).toEqual(["k:refresh boom"])
+    vi.useRealTimers()
+  })
+
+  it("prevents cache resurrection when invalidated mid-flight", async () => {
+    const cache = createTestCache()
+    let release!: () => void
+    const pending = cache.getOrSet("k", async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return "stale-computed"
+    })
+
+    await cache.delete("k")
+    release()
+    expect(await pending).toBe("stale-computed")
+    expect(await cache.get("k")).toBeUndefined()
+  })
+
+  it("runs concurrent health checks without interfering", async () => {
+    const cache = createTestCache()
+    const checks = await Promise.all(Array.from({ length: 10 }, () => cache.onHealthCheck()))
+    expect(checks.every(Boolean)).toBe(true)
+  })
+
+  it("defensively copies tags, ignores ttlMs <= 0 without evicting, and prunes expired before LRU", async () => {
+    vi.useFakeTimers()
+    const adapter = new MemoryCacheAdapter({ maxEntries: 2 })
+    const tags = ["t1"]
+    await adapter.set("a", 1, { ttlMs: 100, tags })
+    tags.push("mutated")
+
+    await adapter.set("b", 2, { ttlMs: 10_000 })
+    await adapter.set("dead", 3, { ttlMs: 0 })
+    expect(await adapter.get("dead")).toBeUndefined()
+    expect(await adapter.get("a")).toBeDefined()
+    expect(await adapter.get("b")).toBeDefined()
+
+    vi.advanceTimersByTime(150)
+    // "a" is expired; adding "c" should prune "a" instead of evicting live "b"
+    await adapter.set("c", 4, { ttlMs: 10_000 })
+    expect(await adapter.get("b")).toBeDefined()
+    expect(await adapter.get("c")).toBeDefined()
+    vi.useRealTimers()
+  })
+})

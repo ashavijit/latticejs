@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { suggest } from "../args/parser.js"
 import { defineCommand, ExitCode } from "../command.js"
-import { findConfig } from "../project/project.js"
+import { findConfig, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"
 import { renderSchematic, SCHEMATICS, type SchematicKind } from "./templates.js"
 
@@ -45,9 +45,24 @@ export const generateCommand = defineCommand({
 
     const configPath = findConfig(cwd)
     const root = configPath === undefined ? cwd : dirname(configPath)
-    const sourceDir = (args.flags["dir"] as string | undefined) ?? "src"
+    let sourceDir = args.flags["dir"] as string | undefined
+    if (sourceDir === undefined && configPath !== undefined) {
+      try {
+        const project = await loadProject(cwd)
+        sourceDir = project.config.sourceDir
+      } catch {
+        // Config may not be importable without a TS runner; fall back to default.
+      }
+    }
+    sourceDir ??= "src"
 
-    const files = renderSchematic(kind as SchematicKind, name, sourceDir)
+    let files: ReturnType<typeof renderSchematic>
+    try {
+      files = renderSchematic(kind as SchematicKind, name, sourceDir)
+    } catch (error) {
+      err(color.red(`  ${error instanceof Error ? error.message : String(error)}`))
+      return ExitCode.Usage
+    }
     const dryRun = args.flags["dryRun"] === true
     const force = args.flags["force"] === true
 

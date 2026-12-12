@@ -215,9 +215,11 @@ describe("tenant scope manager", () => {
 
     expect(manager.stats().warm).toBeGreaterThanOrEqual(1)
     expect(await manager.evict("busy")).toBe(false)
+    expect(manager.stats().warm).toBeGreaterThanOrEqual(1)
 
     busy.release()
-    expect(await manager.evict("busy")).toBe(true)
+    expect(manager.stats().warm).toBe(0)
+    expect(await manager.evict("busy")).toBe(false)
 
     await manager.close()
     await close()

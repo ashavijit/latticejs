@@ -30,13 +30,16 @@ interface WireEnvelope {
 export class NatsEventBridge {
   readonly #bus: EventBus
   readonly #client: NatsClient
+  readonly #ownsClient: boolean
   readonly #subject: string
   readonly #origin = `ins_${crypto.randomUUID()}`
   #originalEmit: ((instance: EventInstance) => Promise<void>) | undefined
+  #sid: number | undefined
 
   constructor(bus: EventBus, options: NatsEventBridgeOptions = {}, client?: NatsClient) {
     this.#bus = bus
     this.#client = client ?? new NatsClient(options)
+    this.#ownsClient = client === undefined
     this.#subject = options.subject ?? "lattice.events"
   }
 
@@ -45,27 +48,42 @@ export class NatsEventBridge {
   }
 
   async start(): Promise<void> {
+    if (this.#originalEmit !== undefined) return
+
     await this.#client.connect()
 
-    await this.#client.subscribe(this.#subject, (payload) => {
-      void this.#deliverRemote(payload.toString("utf8"))
-    })
-
     const bus = this.#bus as EventBus & { emit(instance: EventInstance): Promise<void> }
-    this.#originalEmit = bus.emit.bind(bus)
+    const originalEmit = bus.emit.bind(bus)
+    this.#originalEmit = originalEmit
+
+    try {
+      this.#sid = await this.#client.subscribe(this.#subject, (payload) => {
+        void this.#deliverRemote(payload.toString("utf8")).catch(() => undefined)
+      })
+    } catch (error) {
+      this.#originalEmit = undefined
+      throw error
+    }
 
     bus.emit = async (instance: EventInstance): Promise<void> => {
       await this.#publish(instance)
-      await this.#originalEmit?.(instance)
+      await originalEmit(instance)
     }
   }
 
   async stop(): Promise<void> {
+    if (this.#sid !== undefined) {
+      const sid = this.#sid
+      this.#sid = undefined
+      await this.#client.unsubscribe(sid).catch(() => undefined)
+    }
     if (this.#originalEmit !== undefined) {
       ;(this.#bus as { emit: unknown }).emit = this.#originalEmit
       this.#originalEmit = undefined
     }
-    await this.#client.close()
+    if (this.#ownsClient) {
+      await this.#client.close()
+    }
   }
 
   /** Called by the framework during application shutdown. */
@@ -100,7 +118,16 @@ export class NatsEventBridge {
       return
     }
 
-    if (envelope.origin === this.#origin) return
+    if (
+      typeof envelope !== "object" ||
+      envelope === null ||
+      envelope.origin === this.#origin ||
+      typeof envelope.event !== "object" ||
+      envelope.event === null ||
+      typeof envelope.event.name !== "string"
+    ) {
+      return
+    }
 
     const definition = this.#bus.definition(envelope.event.name)
     const instance: EventInstance =

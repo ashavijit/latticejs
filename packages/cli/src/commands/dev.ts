@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, type FSWatcher, watch } from "node:fs"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 import { defineCommand, ExitCode } from "../command.js"
 import { loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"
@@ -42,18 +42,22 @@ export const devCommand = defineCommand({
       return ExitCode.Usage
     }
 
-    const entryPath = join(project.root, entry)
+    const entryPath = isAbsolute(entry) ? entry : join(project.root, entry)
     if (!existsSync(entryPath)) {
       err(color.red(`  Entry file not found: ${entryPath}`))
       return ExitCode.Usage
     }
 
     const watched = [
-      ...(args.flags["watch"] === undefined ? [] : [args.flags["watch"] as string]),
-      ...(project.config.watch ?? ["src"]),
+      ...new Set(
+        [
+          ...(args.flags["watch"] === undefined ? [] : [args.flags["watch"] as string]),
+          ...(project.config.watch ?? ["src"]),
+        ]
+          .map((directory) => (isAbsolute(directory) ? directory : join(project.root, directory)))
+          .filter((directory) => existsSync(directory)),
+      ),
     ]
-      .map((directory) => join(project.root, directory))
-      .filter((directory) => existsSync(directory))
 
     const runner = args.flags["runner"] as string
     const debounce = args.flags["debounce"] as number
@@ -68,6 +72,7 @@ export const devCommand = defineCommand({
 
     let child: ChildProcess | undefined
     let restarting = false
+    let waitingForExit = false
     let timer: NodeJS.Timeout | undefined
     const watchers: FSWatcher[] = []
 
@@ -98,14 +103,18 @@ export const devCommand = defineCommand({
         out(`  ${symbol.arrow()} ${color.gray(`restarting — ${reason}`)}`)
         restarting = true
 
+        if (waitingForExit) return
+
         const previous = child
-        if (previous === undefined || previous.exitCode !== null) {
+        if (previous === undefined || previous.exitCode !== null || previous.signalCode !== null) {
           restarting = false
           start()
           return
         }
 
+        waitingForExit = true
         previous.once("exit", () => {
+          waitingForExit = false
           restarting = false
           start()
         })

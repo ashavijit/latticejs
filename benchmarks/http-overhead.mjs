@@ -22,13 +22,37 @@ function boot(script) {
       stdio: ["ignore", "pipe", "inherit"],
     })
     let buffer = ""
+    let settled = false
+
+    const stop = () =>
+      new Promise((resolveExit) => {
+        if (child.exitCode !== null || child.signalCode !== null) {
+          resolveExit()
+          return
+        }
+        child.once("exit", () => resolveExit())
+        child.kill("SIGTERM")
+      })
 
     child.stdout.on("data", (chunk) => {
+      if (settled) return
       buffer += String(chunk)
-      const match = buffer.match(/READY (?:[\d.]+ [\d.]+ )?(\S+)/)
-      if (match) resolve({ url: match[1], stop: () => child.kill("SIGTERM") })
+      const match = buffer.match(/READY (?:[\d.]+ [\d.]+ )?(\S+)\r?\n/)
+      if (match) {
+        settled = true
+        resolve({ url: match[1], stop })
+      }
     })
-    child.once("error", reject)
+    child.once("error", (error) => {
+      if (settled) return
+      settled = true
+      reject(error)
+    })
+    child.once("exit", (code, signal) => {
+      if (settled) return
+      settled = true
+      reject(new Error(`${script} exited (code=${code}, signal=${signal}) before READY`))
+    })
   })
 }
 
@@ -39,8 +63,12 @@ async function measure(url, path) {
     duration: DURATION,
     pipelining: 1,
   })
-  if (result.non2xx > 0) throw new Error(`${result.non2xx} non-2xx responses from ${url}${path}`)
-  return result.requests.average
+  if (result.non2xx > 0 || result.errors > 0 || result.timeouts > 0) {
+    throw new Error(
+      `Benchmark errors from ${url}${path}: non2xx=${result.non2xx}, errors=${result.errors}, timeouts=${result.timeouts}`,
+    )
+  }
+  return { rps: result.requests.average, p99: result.latency.p99 }
 }
 
 // Best of two samples per server: a single 5-second window on a busy machine (or a shared
@@ -48,27 +76,33 @@ async function measure(url, path) {
 // applied identically to all three, so the ratio stays fair.
 async function server(script, path) {
   const handle = await boot(script)
-  const first = await measure(handle.url, path)
-  const second = await measure(handle.url, path)
-  handle.stop()
-  return Math.max(first, second)
+  try {
+    const first = await measure(handle.url, path)
+    const second = await measure(handle.url, path)
+    return first.rps >= second.rps ? first : second
+  } finally {
+    await handle.stop()
+  }
 }
 
 async function scenario(name, path) {
-  const rawRps = await server("./servers/raw-node.mjs", path)
-  const latticeRps = await server("./servers/lattice-app.mjs", path)
-  const fastifyRps = await server("./servers/fastify-app.mjs", path)
+  const raw = await server("./servers/raw-node.mjs", path)
+  const lattice = await server("./servers/lattice-app.mjs", path)
+  const fastify = await server("./servers/fastify-app.mjs", path)
 
-  const overhead = 1 - latticeRps / rawRps
-  const fastifyOverhead = 1 - fastifyRps / rawRps
+  const overhead = 1 - lattice.rps / raw.rps
+  const fastifyOverhead = 1 - fastify.rps / raw.rps
   console.log(
-    "  %s  raw %s · lattice %s (%s%%) · fastify %s (%s%%)  req/s (overhead vs raw)",
+    "  %s  raw %s (p99 %sms) · lattice %s (%s%%, p99 %sms) · fastify %s (%s%%, p99 %sms)  req/s",
     name.padEnd(8),
-    Math.round(rawRps).toLocaleString(),
-    Math.round(latticeRps).toLocaleString(),
+    Math.round(raw.rps).toLocaleString(),
+    raw.p99.toFixed(1),
+    Math.round(lattice.rps).toLocaleString(),
     (overhead * 100).toFixed(1),
-    Math.round(fastifyRps).toLocaleString(),
+    lattice.p99.toFixed(1),
+    Math.round(fastify.rps).toLocaleString(),
     (fastifyOverhead * 100).toFixed(1),
+    fastify.p99.toFixed(1),
   )
   return overhead
 }

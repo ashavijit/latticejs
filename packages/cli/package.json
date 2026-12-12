@@ -24,13 +24,18 @@
     },
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
   "scripts": {
     "build": "tsup && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "dev": "tsup --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@latticejs/core": "workspace:*"
+    "@latticejs/core": "workspace:*",
+    "@latticejs/devtools": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

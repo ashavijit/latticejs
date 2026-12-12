@@ -53,14 +53,19 @@ export function dto<const S extends ShapeOf>(shape: S, options: DtoOptions = {})
   const base = object(shape, options.strict === true ? { unknownKeys: "strict" } : {})
   const described = options.description === undefined ? base : base.describe(options.description)
 
-  const contract = Object.assign(Object.create(Object.getPrototypeOf(base) as object), base, {
-    name,
-    jsonSchema: () => described.jsonSchema(),
-    openapi: () => toOpenApi(described.jsonSchema(), name),
-    deserialize: (value: unknown) => described.parse(value) as InferShape<S>,
-    safeDeserialize: (value: unknown) =>
-      described.safeParse(value) as SafeParseResult<InferShape<S>>,
-  }) as Dto<S>
+  const contract = Object.assign(
+    Object.create(Object.getPrototypeOf(base) as object),
+    base,
+    described,
+    {
+      name,
+      jsonSchema: () => described.jsonSchema(),
+      openapi: () => toOpenApi(described.jsonSchema(), name),
+      deserialize: (value: unknown) => described.parse(value) as InferShape<S>,
+      safeDeserialize: (value: unknown) =>
+        described.safeParse(value) as SafeParseResult<InferShape<S>>,
+    },
+  ) as Dto<S>
 
   return contract
 }

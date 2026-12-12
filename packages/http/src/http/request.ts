@@ -65,7 +65,7 @@ export function parseQuery(url: string): Readonly<Record<string, QueryValue>> {
 
   const end = url.indexOf("#", start)
   const raw = end === -1 ? url.slice(start + 1) : url.slice(start + 1, end)
-  const query: Record<string, QueryValue> = {}
+  const query: Record<string, QueryValue> = Object.create(null) as Record<string, QueryValue>
 
   for (const pair of raw.split("&")) {
     if (pair.length === 0) continue
@@ -91,7 +91,9 @@ export function parseQuery(url: string): Readonly<Record<string, QueryValue>> {
   return query
 }
 
-const EMPTY_QUERY: Readonly<Record<string, QueryValue>> = Object.freeze({})
+const EMPTY_QUERY: Readonly<Record<string, QueryValue>> = Object.freeze(
+  Object.create(null) as Record<string, QueryValue>,
+)
 
 /** Decodes one `application/x-www-form-urlencoded` component. */
 export function decodeFormComponent(value: string): string {
@@ -133,6 +135,14 @@ export function clientAddress(
     .filter((entry) => entry !== "")
   if (hops.length === 0) return socketAddress
 
-  const depth = Math.max(1, options.proxyDepth ?? 1)
-  return hops[Math.max(0, hops.length - depth)] ?? socketAddress
+  if (
+    options.proxyDepth !== undefined &&
+    (!Number.isFinite(options.proxyDepth) || options.proxyDepth <= 0)
+  ) {
+    return socketAddress
+  }
+
+  const depth = Math.floor(options.proxyDepth ?? 1)
+  if (hops.length < depth) return socketAddress
+  return hops[hops.length - depth] ?? socketAddress
 }

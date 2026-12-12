@@ -1,4 +1,4 @@
-import { requireContext } from "../context/storage.js"
+import { currentContext, requireContext } from "../context/storage.js"
 import type { Container } from "../di/container.js"
 import { Scope } from "../di/scope.js"
 import { token } from "../di/token.js"
@@ -125,7 +125,7 @@ export function requireTenant(): Tenant {
 
 /** Returns the current tenant, or `undefined` outside tenant-aware work. */
 export function currentTenant(): Tenant | undefined {
-  return requireContext().tenant as Tenant | undefined
+  return currentContext()?.tenant as Tenant | undefined
 }
 
 /**

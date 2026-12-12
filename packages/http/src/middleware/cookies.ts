@@ -42,7 +42,7 @@ export function signValue(value: string, secret: string): string {
  */
 export function verifyValue(signed: string, secrets: readonly string[]): string | undefined {
   const separator = signed.lastIndexOf(".")
-  if (separator <= 0) return undefined
+  if (separator < 0) return undefined
 
   const value = signed.slice(0, separator)
   const provided = Buffer.from(signed.slice(separator + 1))

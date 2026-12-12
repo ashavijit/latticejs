@@ -40,6 +40,15 @@ export function runDoctor(graph: ApplicationGraph, options: DoctorOptions = {}):
     importChainDepth: options.thresholds?.importChainDepth ?? 6,
   }
 
+  if (options.rules !== undefined) {
+    const unknown = options.rules.filter((name) => !RULES.has(name))
+    if (unknown.length > 0) {
+      throw new Error(
+        `Unknown doctor rule${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}. Available rules: ${[...RULES.keys()].join(", ")}.`,
+      )
+    }
+  }
+
   const selected =
     options.rules === undefined
       ? [...RULES.entries()]
@@ -76,27 +85,41 @@ const RULES = new Map<string, Rule>([
       const imports = new Map(graph.modules.map((node) => [node.id, node.imports]))
       const depths = new Map<string, number>()
 
-      const depthOf = (id: string, seen: Set<string>): number => {
+      const depthOf = (id: string, seen: Set<string>): { depth: number; cyclic: boolean } => {
         const cached = depths.get(id)
-        if (cached !== undefined) return cached
-        if (seen.has(id)) return 0
+        if (cached !== undefined) return { depth: cached, cyclic: false }
+        if (seen.has(id)) return { depth: 0, cyclic: true }
+
         seen.add(id)
         const children = imports.get(id) ?? []
-        const depth =
-          children.length === 0 ? 1 : 1 + Math.max(...children.map((child) => depthOf(child, seen)))
-        depths.set(id, depth)
-        return depth
+        let maxChild = 0
+        let cyclic = false
+        for (const child of children) {
+          const res = depthOf(child, seen)
+          if (res.depth > maxChild) maxChild = res.depth
+          if (res.cyclic) cyclic = true
+        }
+        seen.delete(id)
+
+        const depth = children.length === 0 ? 1 : 1 + maxChild
+        if (!cyclic) depths.set(id, depth)
+        return { depth, cyclic }
       }
 
-      return graph.modules
-        .filter((node) => depthOf(node.id, new Set()) > thresholds.importChainDepth)
-        .map((node) => ({
-          rule: "deep-import-chain",
-          severity: "info" as const,
-          message: `Module "${node.name}" sits atop an import chain ${depths.get(node.id)} deep.`,
-          fix: "Deep chains make bootstrap order and blast radius hard to reason about; flatten where imports exist only to re-export.",
-          location: node.id,
-        }))
+      const findings: DoctorFinding[] = []
+      for (const node of graph.modules) {
+        const { depth } = depthOf(node.id, new Set())
+        if (depth > thresholds.importChainDepth) {
+          findings.push({
+            rule: "deep-import-chain",
+            severity: "info" as const,
+            message: `Module "${node.name}" sits atop an import chain ${depth} deep.`,
+            fix: "Deep chains make bootstrap order and blast radius hard to reason about; flatten where imports exist only to re-export.",
+            location: node.id,
+          })
+        }
+      }
+      return findings
     },
   ],
   [
@@ -127,10 +150,13 @@ const RULES = new Map<string, Rule>([
   ],
   [
     "uncontracted-route",
-    (graph) =>
-      graph.routes
+    (graph) => {
+      const internalModules = new Set(
+        graph.modules.filter((node) => node.internal).map((node) => node.id),
+      )
+      return graph.routes
         .filter((node) => node.method !== "WS")
-        .filter((node) => node.module !== "module:http")
+        .filter((node) => !internalModules.has(node.module))
         .filter((node) => Object.values(node.contracts).every((value) => value === undefined))
         .map((node) => ({
           rule: "uncontracted-route",
@@ -138,7 +164,8 @@ const RULES = new Map<string, Rule>([
           message: `Route "${node.method} ${node.path}" declares no contracts.`,
           fix: "Attach @Contract / .contract() — uncontracted routes skip validation and vanish from OpenAPI.",
           location: node.id,
-        })),
+        }))
+    },
   ],
   [
     "variant-without-fallback",
@@ -156,14 +183,37 @@ const RULES = new Map<string, Rule>([
   [
     "unused-export",
     (graph) => {
-      const consumed = new Set(graph.providers.flatMap((node) => node.dependencies))
+      const consumerModules = new Map<string, Set<string>>()
+      for (const provider of graph.providers) {
+        const targets =
+          provider.variants === undefined
+            ? provider.dependencies
+            : [
+                ...provider.dependencies,
+                ...Object.values(provider.variants.byTenant),
+                ...(provider.variants.fallback === undefined ? [] : [provider.variants.fallback]),
+              ]
+        for (const depId of targets) {
+          const modules = consumerModules.get(depId) ?? new Set<string>()
+          modules.add(provider.module)
+          consumerModules.set(depId, modules)
+        }
+      }
       const providerById = new Map(graph.providers.map((node) => [node.id, node]))
 
       return graph.modules
         .filter((node) => !node.internal)
         .flatMap((node) =>
           node.exports
-            .filter((id) => providerById.has(id) && !consumed.has(id))
+            .filter((id) => {
+              if (!providerById.has(id)) return false
+              const consumers = consumerModules.get(id)
+              if (consumers === undefined) return true
+              for (const consumerModule of consumers) {
+                if (consumerModule !== node.id) return false
+              }
+              return true
+            })
             .map((id) => ({
               rule: "unused-export",
               severity: "info" as const,

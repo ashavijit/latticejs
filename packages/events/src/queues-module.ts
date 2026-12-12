@@ -31,6 +31,10 @@ export interface QueuesModuleOptions {
   pollMs?: number
   /** Fallback retry policy for workers that do not declare their own. */
   retry?: RetryOptions
+  /** Visibility lease duration for claimed jobs, in milliseconds. */
+  leaseMs?: number
+  /** Maximum time shutdown waits for in-flight jobs, in milliseconds. */
+  shutdownTimeoutMs?: number
 }
 
 /**
@@ -69,6 +73,10 @@ export const QueuesModule = {
               logger: logger.child({ component: "queues" }),
               ...(options.pollMs === undefined ? {} : { pollMs: options.pollMs }),
               ...(options.retry === undefined ? {} : { retry: options.retry }),
+              ...(options.leaseMs === undefined ? {} : { leaseMs: options.leaseMs }),
+              ...(options.shutdownTimeoutMs === undefined
+                ? {}
+                : { shutdownTimeoutMs: options.shutdownTimeoutMs }),
             }
             const jobs = new JobQueue(
               options.store ?? new InMemoryRepository<JobRecord>(),

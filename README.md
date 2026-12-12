@@ -58,8 +58,11 @@ The same application can be written without a single decorator, and produces a b
 
 ## Status
 
-**Pre-implementation.** This repository currently holds the design, the plan and the contributor
-guides. Source lands in `packages/` starting with the Phase 1 work packages.
+**0.1.0-alpha — implemented and tested.** All six canonical packages (`core`, `http`, `data`,
+`events`, `devtools`, `cli`), the `latticejs` meta-package, and four adapters (`redis`, `postgres`,
+`fastify`, `nats`) are implemented with CI, benchmarks, WebSockets, workflows, queues, and a
+Next.js + MDX docs site under `docs-site/`. See [`docs/plan/STATUS.md`](docs/plan/STATUS.md) for
+the live implementation status.
 
 ---
 

@@ -18,6 +18,8 @@ export class RespError extends Error {
 }
 
 const CRLF = "\r\n"
+const MAX_NESTING_DEPTH = 64
+const INTEGER_PATTERN = /^-?\d+$/
 
 /**
  * Encodes one command as a RESP array of bulk strings.
@@ -50,12 +52,22 @@ export class RespDecoder {
     this.#buffer = this.#buffer.byteLength === 0 ? chunk : Buffer.concat([this.#buffer, chunk])
 
     const replies: RespValue[] = []
+    let offset = 0
     for (;;) {
-      const parsed = this.#parse(0)
-      if (parsed === undefined) return replies
+      const parsed = this.#parse(offset, 0)
+      if (parsed === undefined) break
       replies.push(parsed.value)
-      this.#buffer = this.#buffer.subarray(parsed.end)
+      offset = parsed.end
     }
+
+    if (offset >= this.#buffer.byteLength) {
+      this.#buffer = Buffer.alloc(0)
+    } else if (offset > 0) {
+      // Copy trailing partial frame so a small remainder never pins a large backing slab.
+      this.#buffer = Buffer.from(this.#buffer.subarray(offset))
+    }
+
+    return replies
   }
 
   /** Bytes currently held for an incomplete frame. */
@@ -63,7 +75,10 @@ export class RespDecoder {
     return this.#buffer.byteLength
   }
 
-  #parse(offset: number): { value: RespValue; end: number } | undefined {
+  #parse(offset: number, depth: number): { value: RespValue; end: number } | undefined {
+    if (depth > MAX_NESTING_DEPTH) {
+      throw new RespError(`RESP nesting depth exceeded maximum of ${MAX_NESTING_DEPTH}.`)
+    }
     if (offset >= this.#buffer.byteLength) return undefined
 
     const type = this.#buffer[offset]
@@ -85,22 +100,37 @@ export class RespDecoder {
 
       case 0x24: {
         // $ bulk string
-        const length = Number(line)
+        const length = INTEGER_PATTERN.test(line) ? Number(line) : Number.NaN
+        if (!Number.isInteger(length) || length < -1) {
+          throw new RespError(`Invalid RESP bulk string length: ${line}`)
+        }
         if (length === -1) return { value: null, end: afterLine }
         const end = afterLine + length + 2
         if (end > this.#buffer.byteLength) return undefined
-        return { value: this.#buffer.subarray(afterLine, afterLine + length), end }
+        if (
+          this.#buffer[afterLine + length] !== 0x0d ||
+          this.#buffer[afterLine + length + 1] !== 0x0a
+        ) {
+          throw new RespError("Missing CRLF terminator after RESP bulk string.")
+        }
+        return {
+          value: Buffer.from(this.#buffer.subarray(afterLine, afterLine + length)),
+          end,
+        }
       }
 
       case 0x2a: {
         // * array
-        const count = Number(line)
+        const count = INTEGER_PATTERN.test(line) ? Number(line) : Number.NaN
+        if (!Number.isInteger(count) || count < -1) {
+          throw new RespError(`Invalid RESP array count: ${line}`)
+        }
         if (count === -1) return { value: null, end: afterLine }
 
         const items: RespValue[] = []
         let cursor = afterLine
         for (let index = 0; index < count; index += 1) {
-          const item = this.#parse(cursor)
+          const item = this.#parse(cursor, depth + 1)
           if (item === undefined) return undefined
           items.push(item.value)
           cursor = item.end

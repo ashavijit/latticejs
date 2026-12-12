@@ -82,7 +82,7 @@ export function mapResolver(
     name: `map(${inner.name})`,
     resolve: async (hints) => {
       const raw = await inner.resolve(hints)
-      return raw === undefined ? undefined : mapping[raw]
+      return raw !== undefined && Object.hasOwn(mapping, raw) ? mapping[raw] : undefined
     },
   }
 }
@@ -126,7 +126,8 @@ export function pathResolver(options: { prefix?: string } = {}): TenantResolver 
   return {
     name: `path:${prefix ?? "<first-segment>"}`,
     resolve: (hints) => {
-      const segments = hints.path?.split("/").filter((segment) => segment !== "") ?? []
+      const cleanPath = hints.path?.split(/[?#]/)[0]
+      const segments = cleanPath?.split("/").filter((segment) => segment !== "") ?? []
       if (prefix === undefined) return segments[0]
       return segments[0] === prefix ? segments[1] : undefined
     },

@@ -97,6 +97,7 @@ export function createSchema<T>(definition: SchemaDefinition<T>): Schema<T> {
           value === undefined ? undefined : definition.check(value, context),
         jsonSchema: () => schema.jsonSchema(),
         serialize: (value) => (value === undefined ? undefined : serialize(value as T)),
+        description: definition.description,
         isOptional: true,
       })
     },
@@ -107,17 +108,30 @@ export function createSchema<T>(definition: SchemaDefinition<T>): Schema<T> {
         check: (value, context) => (value === null ? null : definition.check(value, context)),
         jsonSchema: () => withNull(schema.jsonSchema()),
         serialize: (value) => (value === null ? null : serialize(value as T)),
+        description: definition.description,
+        isOptional: definition.isOptional ?? false,
       })
     },
 
     default(fallback: T | (() => T)): Schema<T> {
-      const produce = (): T => (typeof fallback === "function" ? (fallback as () => T)() : fallback)
+      const produce = (): T => {
+        if (typeof fallback === "function") return (fallback as () => T)()
+        if (typeof fallback === "object" && fallback !== null) {
+          try {
+            return structuredClone(fallback)
+          } catch {
+            return fallback
+          }
+        }
+        return fallback
+      }
       return createSchema<T>({
         kind: definition.kind,
         check: (value, context) =>
           value === undefined ? produce() : definition.check(value, context),
         jsonSchema: () => ({ ...schema.jsonSchema(), default: produce() as unknown }),
         serialize,
+        description: definition.description,
         isOptional: true,
       })
     },
@@ -132,6 +146,7 @@ export function createSchema<T>(definition: SchemaDefinition<T>): Schema<T> {
         },
         jsonSchema: () => schema.jsonSchema(),
         serialize,
+        description: definition.description,
         isOptional: definition.isOptional ?? false,
       })
     },
@@ -144,6 +159,7 @@ export function createSchema<T>(definition: SchemaDefinition<T>): Schema<T> {
           return checked === INVALID ? INVALID : map(checked)
         },
         jsonSchema: () => schema.jsonSchema(),
+        description: definition.description,
         isOptional: definition.isOptional ?? false,
       })
     },
@@ -158,14 +174,49 @@ export function createSchema<T>(definition: SchemaDefinition<T>): Schema<T> {
         isOptional: definition.isOptional ?? false,
       })
     },
+
+    "~standard": {
+      version: 1,
+      vendor: "latticejs",
+      validate(value: unknown) {
+        const result = schema.safeParse(value)
+        if (result.success) return { value: result.data }
+        return {
+          issues: result.issues.map((issue) => ({
+            message: issue.message,
+            ...(issue.path === "" ? {} : { path: parseIssuePath(issue.path) }),
+          })),
+        }
+      },
+    },
   }
 
   return schema
 }
 
+function parseIssuePath(path: string): readonly (string | number)[] {
+  const segments: (string | number)[] = []
+  for (const part of path.split(".")) {
+    const match = part.match(/^([^[]*)(\[.*\])?$/)
+    if (match === null) {
+      segments.push(part)
+      continue
+    }
+    const [, head, brackets] = match
+    if (head !== undefined && head !== "") segments.push(head)
+    if (brackets !== undefined) {
+      for (const indexMatch of brackets.matchAll(/\[(\d+)\]/g)) {
+        segments.push(Number(indexMatch[1]))
+      }
+    }
+  }
+  return segments
+}
+
 /** Reports the runtime type of a value in the words used by issue messages. */
 export function typeName(value: unknown): string {
   if (value === null) return "null"
+  if (typeof value === "number" && Number.isNaN(value)) return "NaN"
   if (Array.isArray(value)) return "array"
   if (value instanceof Date) return "date"
   return typeof value

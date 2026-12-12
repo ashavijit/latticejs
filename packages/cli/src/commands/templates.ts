@@ -60,10 +60,30 @@ export function renderSchematic(
   name: string,
   sourceDir: string,
 ): readonly GeneratedFile[] {
-  const pascal = toPascalCase(name)
-  const kebab = toKebabCase(name)
-  const camel = toCamelCase(name)
-  const dir = `${sourceDir}/${kebab}`
+  const segments = name
+    .split(/[/\\]+/)
+    .map((segment) => segment.trim())
+    .filter((segment) => segment !== "")
+  const leaf = segments[segments.length - 1]
+  if (leaf === undefined) {
+    throw new Error(`Invalid schematic name "${name}": name cannot be empty.`)
+  }
+
+  const pascal = toPascalCase(leaf)
+  const kebab = toKebabCase(leaf)
+  const camel = toCamelCase(leaf)
+
+  if (kebab === "" || pascal === "" || /^[0-9]/.test(pascal)) {
+    throw new Error(
+      `Invalid schematic name "${name}": must contain letters and cannot start with a digit.`,
+    )
+  }
+
+  const parentSegments = segments
+    .slice(0, -1)
+    .map(toKebabCase)
+    .filter((segment) => segment !== "")
+  const dir = [sourceDir, ...parentSegments, kebab].join("/")
 
   switch (kind) {
     case "service":
@@ -135,7 +155,7 @@ export class ${pascal}Controller {
   @Post()
   @Contract({ body: Create${pascal}, response: ${pascal}Response })
   create(ctx: ContractContext<{ body: typeof Create${pascal} }>): unknown {
-    return { id: "1", ...ctx.request.body }
+    return { id: crypto.randomUUID(), ...ctx.request.body }
   }
 }
 `

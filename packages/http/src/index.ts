@@ -3,6 +3,7 @@ export type {
   Dispatch,
   HttpAdapter,
   ListenOptions,
+  UpgradeHandler,
 } from "./adapter/adapter.js"
 export { NodeHttpAdapter } from "./adapter/node-adapter.js"
 

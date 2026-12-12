@@ -1,6 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
+import type { Socket } from "node:net"
 import type { TransportAddress } from "@latticejs/core"
-import type { AdapterOptions, Dispatch, HttpAdapter, ListenOptions } from "@latticejs/http"
+import type {
+  AdapterOptions,
+  Dispatch,
+  HttpAdapter,
+  ListenOptions,
+  UpgradeHandler,
+} from "@latticejs/http"
 import {
   type CookieAttributes,
   clientAddress,
@@ -38,7 +45,11 @@ export class FastifyHttpAdapter implements HttpAdapter {
   readonly name = "fastify"
   readonly #options: FastifyAdapterOptions
   readonly #instance: FastifyInstance
+  readonly #sockets = new Set<Socket>()
   #dispatch: Dispatch | undefined
+  #upgradeHandler: UpgradeHandler | undefined
+  #hookRegistered = false
+  #connectionListenerRegistered = false
 
   constructor(options: FastifyAdapterOptions = {}) {
     this.#options = options
@@ -50,50 +61,105 @@ export class FastifyHttpAdapter implements HttpAdapter {
     return this.#instance
   }
 
+  onUpgrade(handler: UpgradeHandler): void {
+    if (this.#upgradeHandler !== undefined) {
+      this.#instance.server.off("upgrade", this.#upgradeHandler)
+    }
+    this.#upgradeHandler = handler
+    this.#instance.server.on("upgrade", handler)
+  }
+
   bind(dispatch: Dispatch): void {
     this.#dispatch = dispatch
   }
 
   async listen(options: ListenOptions): Promise<TransportAddress> {
-    const dispatch = this.#dispatch
-    if (dispatch === undefined) {
+    if (this.#dispatch === undefined) {
       throw new Error("FastifyHttpAdapter.listen() was called before bind().")
     }
 
-    this.#instance.addHook("onRequest", (request, reply) => {
-      reply.hijack()
+    if (this.#options.keepAliveTimeout !== undefined) {
+      this.#instance.server.keepAliveTimeout = this.#options.keepAliveTimeout
+    }
+    if (this.#options.requestTimeout !== undefined) {
+      this.#instance.server.requestTimeout = this.#options.requestTimeout
+    }
 
-      const abort = new AbortController()
-      reply.raw.once("close", () => {
-        if (!reply.raw.writableEnded) {
-          abort.abort(new Error("Client disconnected before the response completed."))
-        }
+    if (!this.#connectionListenerRegistered) {
+      this.#connectionListenerRegistered = true
+      this.#instance.server.on("connection", (socket: Socket) => {
+        this.#sockets.add(socket)
+        socket.once("close", () => this.#sockets.delete(socket))
       })
+    }
 
-      const handled = dispatch(
-        new AdapterRequest(request.raw, this.#options, abort.signal),
-        new AdapterResponse(reply.raw, request.raw.method ?? "GET"),
-      )
+    if (!this.#hookRegistered) {
+      this.#hookRegistered = true
+      this.#instance.addHook("onRequest", (request, reply) => {
+        const dispatch = this.#dispatch
+        if (dispatch === undefined) return
 
-      void handled.finally(() => {
-        if (!request.raw.readableEnded) request.raw.resume()
+        reply.hijack()
+
+        const abort = new AbortController()
+        reply.raw.once("close", () => {
+          if (!reply.raw.writableEnded) {
+            abort.abort(new Error("Client disconnected before the response completed."))
+          }
+        })
+
+        const handled = dispatch(
+          new AdapterRequest(request.raw, this.#options, abort.signal),
+          new AdapterResponse(reply.raw, request.raw.method ?? "GET"),
+        )
+
+        void handled
+          .catch(() => undefined)
+          .finally(() => {
+            if (!request.raw.readableEnded) request.raw.resume()
+          })
       })
-    })
+    }
 
-    const url = await this.#instance.listen({ port: options.port, host: options.host })
-    const parsed = new URL(url)
-    const host = options.host === "0.0.0.0" || options.host === "::" ? "localhost" : parsed.hostname
+    const listenedUrl = await this.#instance.listen({ port: options.port, host: options.host })
+    const parsed = new URL(listenedUrl)
+    const protocol = parsed.protocol === "https:" ? "https" : "http"
+    const port = parsed.port !== "" ? Number(parsed.port) : protocol === "https" ? 443 : 80
+    const rawHost =
+      parsed.hostname.startsWith("[") && parsed.hostname.endsWith("]")
+        ? parsed.hostname.slice(1, -1)
+        : parsed.hostname
+    const host = options.host === "0.0.0.0" || options.host === "::" ? "localhost" : rawHost
+    const formattedHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host
+    const isDefaultPort =
+      (protocol === "http" && port === 80) || (protocol === "https" && port === 443)
+    const url = isDefaultPort
+      ? `${protocol}://${formattedHost}`
+      : `${protocol}://${formattedHost}:${port}`
 
     return {
-      protocol: "http",
+      protocol,
       host,
-      port: Number(parsed.port),
-      url: `http://${host}:${parsed.port}`,
+      port,
+      url,
     }
   }
 
-  async close(): Promise<void> {
-    await this.#instance.close()
+  async close(gracePeriodMs = 10_000): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    if (gracePeriodMs >= 0) {
+      timer = setTimeout(() => {
+        for (const socket of this.#sockets) socket.destroy()
+        this.#instance.server.closeAllConnections?.()
+      }, gracePeriodMs)
+      timer.unref?.()
+    }
+
+    try {
+      await this.#instance.close()
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
 }
 
@@ -124,7 +190,8 @@ class AdapterRequest implements HttpRequest {
     this.headers = flatten(message.headers)
 
     const forwarded = options.trustProxy === true ? this.headers["x-forwarded-proto"] : undefined
-    this.protocol = forwarded?.split(",")[0]?.trim() ?? "http"
+    const encrypted = (message.socket as { encrypted?: boolean }).encrypted === true
+    this.protocol = forwarded?.split(",")[0]?.trim() ?? (encrypted ? "https" : "http")
     this.host = this.headers["host"] ?? "localhost"
     this.ip = clientAddress(this.headers, message.socket.remoteAddress ?? "", {
       ...(options.trustProxy === undefined ? {} : { trustProxy: options.trustProxy }),
@@ -156,20 +223,23 @@ class AdapterResponse implements HttpResponse {
   }
 
   get sent(): boolean {
-    return this.#sent
+    return this.#sent || this.raw.headersSent
   }
 
   status(code: number): this {
+    this.#assertOpen("status")
     this.raw.statusCode = code
     return this
   }
 
   header(name: string, value: string | readonly string[]): this {
+    this.#assertOpen("header")
     this.raw.setHeader(name, value as string | string[])
     return this
   }
 
   appendHeader(name: string, value: string): this {
+    this.#assertOpen("appendHeader")
     const existing = this.raw.getHeader(name)
     if (existing === undefined) this.raw.setHeader(name, value)
     else
@@ -187,6 +257,7 @@ class AdapterResponse implements HttpResponse {
   }
 
   removeHeader(name: string): this {
+    this.#assertOpen("removeHeader")
     this.raw.removeHeader(name)
     return this
   }
@@ -214,24 +285,46 @@ class AdapterResponse implements HttpResponse {
   }
 
   async send(body?: ResponseBody): Promise<void> {
+    this.#assertOpen("send")
     this.#sent = true
 
-    if (
-      isBodyless(this.raw.statusCode) ||
-      this.#method === "HEAD" ||
-      body === undefined ||
-      body === null
-    ) {
-      if (!isBodyless(this.raw.statusCode) && this.#method !== "HEAD") {
-        this.raw.setHeader("content-length", 0)
+    if (isBodyless(this.raw.statusCode)) {
+      this.raw.removeHeader("content-length")
+      await end(this.raw)
+      return
+    }
+
+    if (this.#method === "HEAD") {
+      if (this.getHeader("content-length") === undefined && body !== undefined && body !== null) {
+        if (typeof body === "string") {
+          if (this.getHeader("content-type") === undefined)
+            this.raw.setHeader("content-type", "text/plain; charset=utf-8")
+          this.raw.setHeader("content-length", Buffer.byteLength(body))
+        } else if (body instanceof Uint8Array) {
+          if (this.getHeader("content-type") === undefined)
+            this.raw.setHeader("content-type", "application/octet-stream")
+          this.raw.setHeader("content-length", body.byteLength)
+        } else if (!(typeof body === "object" && Symbol.asyncIterator in body)) {
+          const serialized = JSON.stringify(body)
+          if (this.getHeader("content-type") === undefined)
+            this.raw.setHeader("content-type", "application/json")
+          this.raw.setHeader("content-length", Buffer.byteLength(serialized))
+        }
       }
+      await end(this.raw)
+      return
+    }
+
+    if (body === undefined || body === null) {
+      this.raw.setHeader("content-length", 0)
       await end(this.raw)
       return
     }
 
     if (typeof body === "string" || body instanceof Uint8Array) {
       if (this.getHeader("content-type") === undefined) {
-        this.type(
+        this.raw.setHeader(
+          "content-type",
           typeof body === "string" ? "text/plain; charset=utf-8" : "application/octet-stream",
         )
       }
@@ -241,36 +334,60 @@ class AdapterResponse implements HttpResponse {
     }
 
     if (typeof body === "object" && Symbol.asyncIterator in body) {
-      if (this.getHeader("content-type") === undefined) this.type("application/octet-stream")
-      for await (const chunk of body as AsyncIterable<Uint8Array>) {
-        if (this.raw.destroyed) return
-        if (!this.raw.write(chunk)) {
-          await new Promise<void>((resolve) => {
-            const settle = (): void => {
-              this.raw.off("drain", settle)
-              this.raw.off("close", settle)
-              resolve()
-            }
-            this.raw.once("drain", settle)
-            this.raw.once("close", settle)
-          })
-        }
+      if (this.getHeader("content-type") === undefined) {
+        this.raw.setHeader("content-type", "application/octet-stream")
       }
-      await end(this.raw)
+      try {
+        for await (const chunk of body as AsyncIterable<Uint8Array>) {
+          if (this.raw.destroyed) return
+          if (!this.raw.write(chunk)) {
+            await new Promise<void>((resolve) => {
+              const settle = (): void => {
+                this.raw.off("drain", settle)
+                this.raw.off("close", settle)
+                resolve()
+              }
+              this.raw.once("drain", settle)
+              this.raw.once("close", settle)
+            })
+          }
+        }
+        await end(this.raw)
+      } catch (error) {
+        if (!this.raw.destroyed) this.raw.destroy()
+        throw error
+      }
       return
     }
 
     const serialized = JSON.stringify(body)
-    if (this.getHeader("content-type") === undefined) this.type("application/json")
+    if (this.getHeader("content-type") === undefined) {
+      this.raw.setHeader("content-type", "application/json")
+    }
     this.raw.setHeader("content-length", Buffer.byteLength(serialized))
     await end(this.raw, serialized)
+  }
+
+  #assertOpen(operation: string): void {
+    if (!this.#sent && !this.raw.headersSent) return
+    throw new Error(
+      `Cannot call ${operation}() after the response was sent (${this.raw.statusCode}).`,
+    )
   }
 }
 
 function end(response: ServerResponse, body?: Uint8Array | string): Promise<void> {
+  if (response.destroyed || response.writableEnded) return Promise.resolve()
   return new Promise((resolve) => {
-    if (body === undefined) response.end(resolve)
-    else response.end(body, resolve)
+    const done = (): void => {
+      response.off("close", done)
+      response.off("error", done)
+      resolve()
+    }
+    response.once("close", done)
+    response.once("error", done)
+    if (body === undefined) response.end(done)
+    else response.end(body, done)
   })
 }
 

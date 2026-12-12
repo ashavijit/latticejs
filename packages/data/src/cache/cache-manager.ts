@@ -1,7 +1,15 @@
+import { randomUUID } from "node:crypto"
 import { token } from "@latticejs/core"
 import { type CacheAdapter, type CacheSetOptions, isStale } from "./adapter.js"
 
 export interface GetOrSetOptions extends CacheSetOptions {}
+
+export interface CacheManagerOptions {
+  prefix?: string
+  defaultTtlMs?: number
+  /** Invoked when a background stale-while-revalidate refresh rejects. */
+  onRefreshError?: (key: string, error: unknown) => void
+}
 
 /** What a cache did with a request, for metrics. */
 export interface CacheStats {
@@ -10,6 +18,28 @@ export interface CacheStats {
   readonly stale: number
   /** Calls that waited on another caller's in-flight factory rather than running their own. */
   readonly coalesced: number
+}
+
+interface SharedCacheState {
+  readonly inFlight: Map<string, Promise<unknown>>
+  readonly refreshing: Set<string>
+  hits: number
+  misses: number
+  stale: number
+  coalesced: number
+  generation: number
+}
+
+function createSharedState(): SharedCacheState {
+  return {
+    inFlight: new Map<string, Promise<unknown>>(),
+    refreshing: new Set<string>(),
+    hits: 0,
+    misses: 0,
+    stale: 0,
+    coalesced: 0,
+    generation: 0,
+  }
 }
 
 /**
@@ -23,16 +53,19 @@ export class CacheManager {
   readonly #adapter: CacheAdapter
   readonly #prefix: string
   readonly #defaultTtlMs: number | undefined
-  readonly #inFlight = new Map<string, Promise<unknown>>()
-  #hits = 0
-  #misses = 0
-  #stale = 0
-  #coalesced = 0
+  readonly #onRefreshError: ((key: string, error: unknown) => void) | undefined
+  readonly #state: SharedCacheState
 
-  constructor(adapter: CacheAdapter, options: { prefix?: string; defaultTtlMs?: number } = {}) {
+  constructor(
+    adapter: CacheAdapter,
+    options: CacheManagerOptions = {},
+    sharedState?: SharedCacheState,
+  ) {
     this.#adapter = adapter
     this.#prefix = options.prefix ?? ""
     this.#defaultTtlMs = options.defaultTtlMs
+    this.#onRefreshError = options.onRefreshError
+    this.#state = sharedState ?? createSharedState()
   }
 
   /** The adapter underneath, for health checks and diagnostics. */
@@ -47,20 +80,25 @@ export class CacheManager {
    * customer's cached value can never be served to another even if a key collides.
    */
   namespace(segment: string): CacheManager {
-    return new CacheManager(this.#adapter, {
-      prefix: `${this.#prefix}${segment}:`,
-      ...(this.#defaultTtlMs === undefined ? {} : { defaultTtlMs: this.#defaultTtlMs }),
-    })
+    return new CacheManager(
+      this.#adapter,
+      {
+        prefix: `${this.#prefix}${segment}:`,
+        ...(this.#defaultTtlMs === undefined ? {} : { defaultTtlMs: this.#defaultTtlMs }),
+        ...(this.#onRefreshError === undefined ? {} : { onRefreshError: this.#onRefreshError }),
+      },
+      this.#state,
+    )
   }
 
   /** Reads a value, or `undefined` when absent or expired. */
   async get<T>(key: string): Promise<T | undefined> {
     const entry = await this.#adapter.get(this.#key(key))
     if (entry === undefined) {
-      this.#misses += 1
+      this.#state.misses += 1
       return undefined
     }
-    this.#hits += 1
+    this.#state.hits += 1
     return entry.value as T
   }
 
@@ -76,17 +114,20 @@ export class CacheManager {
 
   /** Removes one entry. */
   async delete(key: string): Promise<boolean> {
+    this.#state.generation += 1
     return this.#adapter.delete(this.#key(key))
   }
 
   /** Removes every entry in this namespace. */
   async clear(): Promise<number> {
+    this.#state.generation += 1
     return this.#adapter.clear(this.#prefix === "" ? undefined : this.#prefix)
   }
 
-  /** Removes every entry carrying a tag, across namespaces. */
+  /** Removes every entry carrying a tag within this namespace. */
   async invalidateTag(tag: string): Promise<number> {
-    return this.#adapter.invalidateTag(tag)
+    this.#state.generation += 1
+    return this.#adapter.invalidateTag(`${this.#prefix}${tag}`)
   }
 
   /**
@@ -109,49 +150,50 @@ export class CacheManager {
     options: GetOrSetOptions = {},
   ): Promise<T> {
     const full = this.#key(key)
+    const generation = this.#state.generation
     const entry = await this.#adapter.get(full)
 
     if (entry !== undefined) {
       if (!isStale(entry, Date.now())) {
-        this.#hits += 1
+        this.#state.hits += 1
         return entry.value as T
       }
 
-      this.#stale += 1
-      void this.#refresh(full, factory, options)
+      this.#state.stale += 1
+      void this.#refresh(full, factory, options, generation)
       return entry.value as T
     }
 
-    const pending = this.#inFlight.get(full)
+    const pending = this.#state.inFlight.get(full)
     if (pending !== undefined) {
-      this.#coalesced += 1
+      this.#state.coalesced += 1
       return pending as Promise<T>
     }
 
-    this.#misses += 1
-    const running = this.#produce(full, factory, options)
-    this.#inFlight.set(full, running)
+    this.#state.misses += 1
+    const running = this.#produce(full, factory, options, generation)
+    this.#state.inFlight.set(full, running)
 
     try {
       return await running
     } finally {
-      this.#inFlight.delete(full)
+      this.#state.inFlight.delete(full)
     }
   }
 
   /** Hit and miss counters since construction. */
   stats(): CacheStats {
     return {
-      hits: this.#hits,
-      misses: this.#misses,
-      stale: this.#stale,
-      coalesced: this.#coalesced,
+      hits: this.#state.hits,
+      misses: this.#state.misses,
+      stale: this.#state.stale,
+      coalesced: this.#state.coalesced,
     }
   }
 
   /** Reports whether the cache is reachable. Contributes to the readiness probe. */
   async onHealthCheck(): Promise<boolean> {
-    const probe = `${this.#prefix}__health__`
+    const probe = `${this.#prefix}__health__:${randomUUID()}`
     await this.#adapter.set(probe, 1, { ttlMs: 1_000 })
     const read = await this.#adapter.get(probe)
     await this.#adapter.delete(probe)
@@ -162,9 +204,12 @@ export class CacheManager {
     full: string,
     factory: () => Promise<T> | T,
     options: GetOrSetOptions,
+    generation: number,
   ): Promise<T> {
     const value = await factory()
-    await this.#adapter.set(full, value, this.#withDefaults(options))
+    if (this.#state.generation === generation) {
+      await this.#adapter.set(full, value, this.#withDefaults(options))
+    }
     return value
   }
 
@@ -172,23 +217,34 @@ export class CacheManager {
     full: string,
     factory: () => Promise<T> | T,
     options: GetOrSetOptions,
+    generation: number,
   ): Promise<void> {
-    if (this.#inFlight.has(full)) return
+    if (this.#state.refreshing.has(full) || this.#state.inFlight.has(full)) return
 
-    const running = this.#produce(full, factory, options).catch(() => undefined)
-    this.#inFlight.set(full, running)
-    await running
-    this.#inFlight.delete(full)
+    this.#state.refreshing.add(full)
+    try {
+      await this.#produce(full, factory, options, generation)
+    } catch (error) {
+      this.#onRefreshError?.(full, error)
+    } finally {
+      this.#state.refreshing.delete(full)
+    }
   }
 
   #withDefaults(options: CacheSetOptions): CacheSetOptions {
     const ttlMs = options.ttlMs ?? this.#defaultTtlMs
+    const tags =
+      options.tags === undefined
+        ? undefined
+        : this.#prefix === ""
+          ? [...options.tags]
+          : options.tags.map((tag) => `${this.#prefix}${tag}`)
     return {
       ...(ttlMs === undefined ? {} : { ttlMs }),
       ...(options.staleWhileRevalidateMs === undefined
         ? {}
         : { staleWhileRevalidateMs: options.staleWhileRevalidateMs }),
-      ...(options.tags === undefined ? {} : { tags: options.tags }),
+      ...(tags === undefined ? {} : { tags }),
     }
   }
 

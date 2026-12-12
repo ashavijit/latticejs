@@ -2,9 +2,11 @@ import { ArgError, type FlagSpecs, parseArgs, suggest } from "./args/parser.js"
 import { type Command, type CommandContext, ExitCode, GLOBAL_FLAGS } from "./command.js"
 import { buildCommand, CLI_VERSION } from "./commands/build.js"
 import { devCommand } from "./commands/dev.js"
+import { diffCommand } from "./commands/diff.js"
 import { doctorCommand } from "./commands/doctor.js"
 import { generateCommand } from "./commands/generate.js"
 import { graphCommand } from "./commands/graph.js"
+import { impactCommand } from "./commands/impact.js"
 import { infoCommand } from "./commands/info.js"
 import { modulesCommand } from "./commands/modules.js"
 import { newCommand } from "./commands/new.js"
@@ -26,6 +28,8 @@ export const COMMANDS: readonly Command[] = [
   openapiCommand,
   modulesCommand,
   doctorCommand,
+  diffCommand,
+  impactCommand,
   infoCommand,
 ]
 

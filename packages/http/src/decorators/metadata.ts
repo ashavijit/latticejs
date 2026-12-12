@@ -47,9 +47,17 @@ export function routeRecord(carrier: MetadataCarrier, handlerName: string): Rout
 
   const owned = Object.hasOwn(bag, ROUTES.symbol)
   const inherited = getMetadata(carrier, ROUTES) ?? {}
-  const routes = owned ? (inherited as Record<string, RouteMetadata>) : { ...inherited }
+  let routes: Record<string, RouteMetadata>
 
-  if (!owned) setMetadata(carrier, ROUTES, routes)
+  if (owned) {
+    routes = inherited as Record<string, RouteMetadata>
+  } else {
+    routes = {}
+    for (const [key, entry] of Object.entries(inherited)) {
+      routes[key] = { ...entry, stages: [...entry.stages] }
+    }
+    setMetadata(carrier, ROUTES, routes)
+  }
 
   const existing = routes[handlerName]
   if (existing !== undefined) return existing

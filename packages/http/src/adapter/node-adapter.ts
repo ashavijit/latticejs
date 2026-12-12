@@ -91,11 +91,21 @@ class NodeRequest implements HttpRequest {
     return this.#query
   }
 
+  set query(value: Readonly<Record<string, QueryValue>>) {
+    this.#query = value
+  }
+
   get protocol(): string {
     if (this.#protocol === undefined) {
       const forwarded =
         this.#options.trustProxy === true ? this.headers["x-forwarded-proto"] : undefined
-      this.#protocol = forwarded?.split(",")[0]?.trim() ?? "http"
+      const proto = forwarded?.split(",")[0]?.trim().toLowerCase()
+      if (proto !== undefined && proto.length > 0) {
+        this.#protocol = proto
+      } else {
+        const encrypted = (this.raw.socket as { encrypted?: boolean }).encrypted === true
+        this.#protocol = encrypted ? "https" : "http"
+      }
     }
     return this.#protocol
   }
@@ -129,6 +139,7 @@ class NodeResponse implements HttpResponse {
   readonly #method: string
   #sent = false
   #status = 200
+  #statusExplicit = false
   // Headers accumulate in a plain object and reach Node in ONE writeHead call at send
   // time: per-setHeader storage and validation was measured at 3x the header cost of the
   // batched form. Names are lowercased on the way in so reads are exact-match.
@@ -146,6 +157,11 @@ class NodeResponse implements HttpResponse {
     return this.#status
   }
 
+  /** Whether status() was explicitly called on this response. */
+  get statusExplicit(): boolean {
+    return this.#statusExplicit
+  }
+
   get sent(): boolean {
     return this.#sent
   }
@@ -153,12 +169,13 @@ class NodeResponse implements HttpResponse {
   status(code: number): this {
     this.#assertOpen("status")
     this.#status = code
+    this.#statusExplicit = true
     return this
   }
 
   header(name: string, value: string | readonly string[]): this {
     this.#assertOpen("header")
-    this.#headers[name.toLowerCase()] = value as string | string[]
+    this.#headers[name.toLowerCase()] = Array.isArray(value) ? [...value] : (value as string)
     return this
   }
 
@@ -169,7 +186,7 @@ class NodeResponse implements HttpResponse {
     if (existing === undefined) {
       this.#headers[key] = value
     } else if (Array.isArray(existing)) {
-      existing.push(value)
+      this.#headers[key] = [...existing, value]
     } else {
       this.#headers[key] = [String(existing), value]
     }
@@ -189,7 +206,16 @@ class NodeResponse implements HttpResponse {
   }
 
   #flush(): void {
-    this.raw.writeHead(this.#status, this.#headers)
+    try {
+      this.raw.writeHead(this.#status, this.#headers)
+      this.#sent = true
+    } catch (error) {
+      if (this.raw.headersSent) {
+        this.#sent = true
+        this.raw.destroy()
+      }
+      throw error
+    }
   }
 
   type(contentType: string): this {
@@ -218,12 +244,30 @@ class NodeResponse implements HttpResponse {
 
   send(body?: ResponseBody): Promise<void> {
     this.#assertOpen("send")
-    this.#sent = true
     const headers = this.#headers
 
-    if (isBodyless(this.#status) || this.#method === "HEAD") {
+    if (isBodyless(this.#status)) {
       // biome-ignore lint/performance/noDelete: removal must be real — writeHead would serialize an undefined value.
       delete headers["content-length"]
+      this.#flush()
+      return finish(this.raw)
+    }
+
+    if (this.#method === "HEAD") {
+      // RFC 9110 §9.3.2: HEAD responses preserve or compute Content-Length without sending a body.
+      if (headers["content-length"] === undefined) {
+        if (typeof body === "string") {
+          headers["content-type"] ??= "text/plain; charset=utf-8"
+          headers["content-length"] = Buffer.byteLength(body)
+        } else if (body instanceof Uint8Array) {
+          headers["content-type"] ??= "application/octet-stream"
+          headers["content-length"] = body.byteLength
+        } else if (body !== undefined && body !== null && !isAsyncIterable(body)) {
+          const serialized = JSON.stringify(body)
+          headers["content-type"] ??= "application/json"
+          headers["content-length"] = Buffer.byteLength(serialized)
+        }
+      }
       this.#flush()
       return finish(this.raw)
     }
@@ -264,11 +308,18 @@ class NodeResponse implements HttpResponse {
   }
 
   async #stream(body: AsyncIterable<Uint8Array>): Promise<void> {
-    for await (const chunk of body) {
-      if (this.raw.destroyed) return
-      if (!this.raw.write(chunk)) await drain(this.raw)
+    try {
+      for await (const chunk of body) {
+        if (this.raw.destroyed) return
+        if (!this.raw.write(chunk)) await drain(this.raw)
+      }
+      if (!this.raw.destroyed && !this.raw.writableEnded) {
+        await finish(this.raw)
+      }
+    } catch (error) {
+      if (!this.raw.destroyed) this.raw.destroy()
+      throw error
     }
-    await finish(this.raw)
   }
 
   #assertOpen(operation: string): void {
@@ -330,9 +381,12 @@ export class NodeHttpAdapter implements HttpAdapter {
 
         // A handler that never reads the body leaves it queued on the socket, and Node will
         // not serve the next keep-alive request on that connection until it drains.
-        void handled.finally(() => {
-          if (!message.readableEnded) message.resume()
-        })
+        void handled
+          .catch(() => undefined)
+          .finally(() => {
+            if (!message.readableEnded) message.resume()
+            if (this.#closing) server.closeIdleConnections?.()
+          })
       },
     )
 
@@ -366,8 +420,9 @@ export class NodeHttpAdapter implements HttpAdapter {
     const address = server.address()
     const port = typeof address === "object" && address !== null ? address.port : options.port
     const host = options.host === "0.0.0.0" || options.host === "::" ? "localhost" : options.host
+    const formattedHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host
 
-    return { protocol: "http", host, port, url: `http://${host}:${port}` }
+    return { protocol: "http", host, port, url: `http://${formattedHost}:${port}` }
   }
 
   async close(gracePeriodMs = 10_000): Promise<void> {
@@ -428,6 +483,7 @@ function finish(response: ServerResponse, body?: Uint8Array | string): Promise<v
  * waiting only for it would park the handler forever.
  */
 function drain(response: ServerResponse): Promise<void> {
+  if (response.destroyed || response.writableEnded) return FLUSHED
   return new Promise((resolve) => {
     const settle = (): void => {
       response.off("drain", settle)
@@ -459,7 +515,10 @@ function normalizeHeaders(raw: IncomingHttpHeaders): Readonly<Record<string, str
   // takes this branch and the original object is reused without an allocation.
   if (!needsCopy) return raw as Readonly<Record<string, string | undefined>>
 
-  const headers: Record<string, string | undefined> = {}
+  const headers: Record<string, string | undefined> = Object.create(null) as Record<
+    string,
+    string | undefined
+  >
   for (const key of Object.keys(raw)) {
     const value = raw[key]
     headers[key] = Array.isArray(value) ? value.join(", ") : value

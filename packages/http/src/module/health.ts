@@ -38,12 +38,16 @@ export async function runHealthChecks(
     instances
       .filter((entry) => implementsHook(entry.instance, "onHealthCheck"))
       .map(async (entry) => {
-        checks[entry.node.name] = await withTimeout(
-          Promise.resolve(
+        let checkPromise: Promise<boolean>
+        try {
+          checkPromise = Promise.resolve(
             (entry.instance as { onHealthCheck(): boolean | Promise<boolean> }).onHealthCheck(),
-          ),
-          timeoutMs,
-        )
+          )
+        } catch {
+          checks[entry.node.name] = "unhealthy"
+          return
+        }
+        checks[entry.node.name] = await withTimeout(checkPromise, timeoutMs)
       }),
   )
 

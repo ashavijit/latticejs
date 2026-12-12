@@ -1,4 +1,5 @@
 import type { ApplicationGraph, GraphIssue } from "@latticejs/core"
+import { type DoctorFinding, runDoctor } from "@latticejs/devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"
@@ -6,7 +7,7 @@ import { color, symbol } from "../ui/color.js"
 /** One thing doctor checked. */
 interface Check {
   readonly label: string
-  readonly status: "pass" | "warn" | "fail"
+  readonly status: "pass" | "info" | "warn" | "fail"
   readonly detail?: string
   readonly fix?: string
 }
@@ -28,11 +29,12 @@ export const doctorCommand = defineCommand({
 
     let graph: ApplicationGraph | undefined
     let issues: readonly GraphIssue[] = []
+    let advisories: readonly DoctorFinding[] = []
 
     checks.push({ label: "Configuration found", status: "pass", detail: project.configPath })
 
     try {
-      const inspected = await inspectProject(project)
+      const inspected = await inspectProject(project, { allowInvalid: true })
       graph = inspected.graph
       issues = inspected.issues
       checks.push({ label: "Application graph builds", status: "pass" })
@@ -63,15 +65,29 @@ export const doctorCommand = defineCommand({
         status: errors.some((issue) => issue.rule === "unresolved-dependency") ? "fail" : "pass",
       })
 
+      for (const issue of errors) {
+        checks.push({ label: issue.message, status: "fail", fix: issue.fix })
+      }
+
       for (const issue of warnings) {
         checks.push({ label: issue.message, status: "warn", fix: issue.fix })
+      }
+
+      advisories = runDoctor(graph)
+      for (const finding of advisories) {
+        checks.push({
+          label: finding.message,
+          status: finding.severity === "warning" ? "warn" : "info",
+          detail: finding.rule,
+          fix: finding.fix,
+        })
       }
 
       checks.push(...routeChecks(graph))
     }
 
     if (args.flags["json"] === true) {
-      json({ checks, issues })
+      json({ checks, issues, advisories })
       return verdict(checks, args.flags["strict"] === true)
     }
 
@@ -80,9 +96,11 @@ export const doctorCommand = defineCommand({
       const glyph =
         check.status === "pass"
           ? symbol.success()
-          : check.status === "warn"
-            ? symbol.warning()
-            : symbol.failure()
+          : check.status === "info"
+            ? symbol.info()
+            : check.status === "warn"
+              ? symbol.warning()
+              : symbol.failure()
       out(
         `  ${glyph} ${check.label}${check.detail === undefined ? "" : color.dim(` ${check.detail}`)}`,
       )

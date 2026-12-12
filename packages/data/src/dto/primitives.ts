@@ -8,6 +8,7 @@ interface StringRules {
   format?: string
   trim?: boolean
   lowercase?: boolean
+  url?: boolean
 }
 
 /** A string contract with chainable constraints. */
@@ -54,14 +55,26 @@ function buildString(rules: StringRules): StringSchema {
           `Must be at most ${rules.max} character${rules.max === 1 ? "" : "s"}.`,
         )
       }
-      if (rules.pattern !== undefined && !rules.pattern.test(text)) {
-        return context.fail(
-          IssueCode.INVALID_FORMAT,
-          rules.format === undefined
-            ? "Does not match the required pattern."
-            : `Must be a valid ${rules.format}.`,
-          rules.format === undefined ? {} : { expected: rules.format },
-        )
+      if (rules.pattern !== undefined) {
+        if (rules.pattern.global || rules.pattern.sticky) rules.pattern.lastIndex = 0
+        if (!rules.pattern.test(text)) {
+          return context.fail(
+            IssueCode.INVALID_FORMAT,
+            rules.format === undefined
+              ? "Does not match the required pattern."
+              : `Must be a valid ${rules.format}.`,
+            rules.format === undefined ? {} : { expected: rules.format },
+          )
+        }
+      }
+      if (rules.url === true) {
+        try {
+          new URL(text)
+        } catch {
+          return context.fail(IssueCode.INVALID_FORMAT, "Must be a valid URL.", {
+            expected: "uri",
+          })
+        }
       }
 
       return text
@@ -103,14 +116,7 @@ export function email(): StringSchema {
 
 /** An absolute URL. */
 export function url(): StringSchema {
-  return buildString({ format: "uri" }).refine((value) => {
-    try {
-      new URL(value)
-      return true
-    } catch {
-      return false
-    }
-  }, "Must be a valid URL.") as StringSchema
+  return buildString({ format: "uri", url: true })
 }
 
 interface NumberRules {
@@ -119,6 +125,7 @@ interface NumberRules {
   exclusiveMin?: number
   int?: boolean
   multipleOf?: number
+  coerce?: boolean
 }
 
 /** A number contract with chainable constraints. */
@@ -134,7 +141,16 @@ export interface NumberSchema extends Schema<number> {
 function buildNumber(rules: NumberRules): NumberSchema {
   const base = createSchema<number>({
     kind: "number",
-    check: (value, context) => {
+    check: (raw, context) => {
+      let value: unknown = raw
+      if (rules.coerce === true && typeof raw === "string") {
+        const trimmed = raw.trim()
+        if (trimmed !== "") {
+          const parsed = Number(trimmed)
+          if (!Number.isNaN(parsed)) value = parsed
+        }
+      }
+
       if (typeof value !== "number" || Number.isNaN(value)) {
         return context.fail(IssueCode.INVALID_TYPE, "Expected a number.", {
           expected: "number",
@@ -144,7 +160,7 @@ function buildNumber(rules: NumberRules): NumberSchema {
       if (!Number.isFinite(value)) {
         return context.fail(IssueCode.INVALID_VALUE, "Must be finite.")
       }
-      if (rules.int === true && !Number.isInteger(value)) {
+      if (rules.int === true && !Number.isSafeInteger(value)) {
         return context.fail(IssueCode.INVALID_TYPE, "Must be an integer.", { expected: "integer" })
       }
       if (rules.min !== undefined && value < rules.min) {
@@ -176,7 +192,12 @@ function buildNumber(rules: NumberRules): NumberSchema {
     int: () => buildNumber({ ...rules, int: true }),
     positive: () => buildNumber({ ...rules, exclusiveMin: 0 }),
     nonnegative: () => buildNumber({ ...rules, min: 0 }),
-    multipleOf: (step: number) => buildNumber({ ...rules, multipleOf: step }),
+    multipleOf: (step: number) => {
+      if (!(step > 0 && Number.isFinite(step))) {
+        throw new RangeError("multipleOf step must be a positive finite number.")
+      }
+      return buildNumber({ ...rules, multipleOf: step })
+    },
   }) as NumberSchema
 }
 
@@ -222,6 +243,9 @@ export function date(): Schema<Date> {
       }
 
       if (typeof value === "string" && ISO_DATE.test(value)) {
+        if (!isValidCalendarDate(value)) {
+          return context.fail(IssueCode.INVALID_VALUE, "Is not a valid date.")
+        }
         const parsed = new Date(value)
         return Number.isNaN(parsed.getTime())
           ? context.fail(IssueCode.INVALID_VALUE, "Is not a valid date.")
@@ -240,14 +264,15 @@ export function date(): Schema<Date> {
 
 /** Exactly one value. */
 export function literal<const T extends string | number | boolean | null>(value: T): Schema<T> {
+  const expected = safeFormat(value)
   return createSchema<T>({
     kind: "literal",
     check: (input, context) =>
       input === value
         ? (input as T)
-        : context.fail(IssueCode.INVALID_VALUE, `Must be ${JSON.stringify(value)}.`, {
-            expected: JSON.stringify(value),
-            received: JSON.stringify(input),
+        : context.fail(IssueCode.INVALID_VALUE, `Must be ${expected}.`, {
+            expected,
+            received: safeFormat(input),
           }),
     jsonSchema: () => ({ const: value }),
   })
@@ -292,7 +317,116 @@ export function never(): Schema<never> {
   })
 }
 
+/** Coercing validators for query strings, environment variables and form payloads. */
+export const coerce = {
+  /** Coerces a numeric string (e.g. `"42"`) or number into a finite number. */
+  number(): NumberSchema {
+    return buildNumber({ coerce: true })
+  },
+
+  /** Coerces booleans, `"true"`/`"false"`, `"1"`/`"0"`, `"yes"`/`"no"`, `"on"`/`"off"`, `1`/`0`. */
+  boolean(): Schema<boolean> {
+    return createSchema<boolean>({
+      kind: "boolean",
+      check: (value, context) => {
+        if (typeof value === "boolean") return value
+        if (value === 1) return true
+        if (value === 0) return false
+        if (typeof value === "string") {
+          const normalized = value.trim().toLowerCase()
+          if (
+            normalized === "true" ||
+            normalized === "1" ||
+            normalized === "yes" ||
+            normalized === "on"
+          ) {
+            return true
+          }
+          if (
+            normalized === "false" ||
+            normalized === "0" ||
+            normalized === "no" ||
+            normalized === "off"
+          ) {
+            return false
+          }
+        }
+        return context.fail(IssueCode.INVALID_TYPE, "Expected a boolean.", {
+          expected: "boolean",
+          received: typeName(value),
+        })
+      },
+      jsonSchema: () => ({ type: "boolean" }),
+    })
+  },
+
+  /** Coerces a `Date`, ISO-8601 string, or finite epoch millisecond timestamp into a `Date`. */
+  date(): Schema<Date> {
+    return createSchema<Date>({
+      kind: "date",
+      check: (value, context) => {
+        if (value instanceof Date) {
+          return Number.isNaN(value.getTime())
+            ? context.fail(IssueCode.INVALID_VALUE, "Is not a valid date.")
+            : value
+        }
+        if (typeof value === "number" && Number.isFinite(value)) {
+          const parsed = new Date(value)
+          return Number.isNaN(parsed.getTime())
+            ? context.fail(IssueCode.INVALID_VALUE, "Is not a valid date.")
+            : parsed
+        }
+        if (typeof value === "string") {
+          const trimmed = value.trim()
+          if (trimmed === "") {
+            return context.fail(IssueCode.INVALID_TYPE, "Expected a date.", {
+              expected: "date",
+              received: typeName(value),
+            })
+          }
+          if (ISO_DATE.test(trimmed) && !isValidCalendarDate(trimmed)) {
+            return context.fail(IssueCode.INVALID_VALUE, "Is not a valid date.")
+          }
+          const parsed = new Date(trimmed)
+          return Number.isNaN(parsed.getTime())
+            ? context.fail(IssueCode.INVALID_VALUE, "Is not a valid date.")
+            : parsed
+        }
+        return context.fail(IssueCode.INVALID_TYPE, "Expected a date.", {
+          expected: "date",
+          received: typeName(value),
+        })
+      },
+      jsonSchema: () => ({ type: "string", format: "date-time" }),
+      serialize: (value) => value.toISOString(),
+    })
+  },
+} as const
+
+function isValidCalendarDate(iso: string): boolean {
+  const year = Number(iso.slice(0, 4))
+  const month = Number(iso.slice(5, 7))
+  const day = Number(iso.slice(8, 10))
+  const check = new Date(Date.UTC(year, month - 1, day))
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() + 1 === month &&
+    check.getUTCDate() === day
+  )
+}
+
+function safeFormat(value: unknown): string {
+  if (typeof value === "bigint") return `${value}n`
+  try {
+    const serialized = JSON.stringify(value)
+    return serialized === undefined ? String(value) : serialized
+  } catch {
+    return typeName(value)
+  }
+}
+
 function isMultiple(value: number, step: number): boolean {
+  if (!(step > 0 && Number.isFinite(step))) return false
   const ratio = value / step
-  return Math.abs(ratio - Math.round(ratio)) < Number.EPSILON * 8
+  return Math.abs(ratio - Math.round(ratio)) <= Number.EPSILON * Math.max(1, Math.abs(ratio)) * 8
 }

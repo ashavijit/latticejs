@@ -306,11 +306,144 @@ describe("secrets", () => {
     }
 
     expect(redact(config)).toEqual({
-      database: { url: "postgres://user:pw@host/db", password: "[redacted]" },
+      database: { url: "postgres://[redacted]@host/db", password: "[redacted]" },
       apiKey: "[redacted]",
       token: "[redacted]",
       port: 3000,
       nested: [{ authorization: "[redacted]" }],
     })
+  })
+
+  it("redacts objects past max depth, circular references, and Error objects", () => {
+    const deep = { a: { b: { c: { secret: "leak" } } } }
+    expect(redact(deep, 2)).toEqual({ a: { b: "[REDACTED]" } })
+
+    const circular: Record<string, unknown> = { ok: "yes" }
+    circular.self = circular
+    expect(redact(circular)).toEqual({ ok: "yes", self: "[Circular]" })
+
+    const err = new Error("Failed connecting to postgres://admin:s3cr3t@db.local:5432/app")
+    const redactedErr = redact(err) as unknown as { name: string; message: string }
+    expect(redactedErr.name).toBe("Error")
+    expect(redactedErr.message).toBe("Failed connecting to postgres://[redacted]@db.local:5432/app")
+  })
+})
+
+describe("database & config regressions", () => {
+  it("releases connection when driver.begin() throws", async () => {
+    const { runTransaction } = await import("@latticejs/data")
+    const release = vi.fn()
+    const rollback = vi.fn()
+
+    await expect(
+      runTransaction(
+        {
+          begin: async () => {
+            throw new Error("begin failed")
+          },
+          commit: async () => undefined,
+          rollback,
+          savepoint: async () => undefined,
+          releaseSavepoint: async () => undefined,
+          rollbackTo: async () => undefined,
+          execute: async () => ({ rows: [], rowCount: 0 }),
+          release,
+        },
+        async () => "never",
+      ),
+    ).rejects.toThrowError("begin failed")
+
+    expect(release).toHaveBeenCalledOnce()
+    expect(rollback).not.toHaveBeenCalled()
+  })
+
+  it("scopes nested savepoint onCommit/onRollback hooks and settles child tx on failure", async () => {
+    const db = createTestDatabase()
+    const log: string[] = []
+    let leakedChild: { settled: boolean } | undefined
+
+    await db.transaction(async (outer) => {
+      outer.onCommit(() => {
+        log.push("outer:commit")
+      })
+
+      await outer
+        .nested(async (inner) => {
+          leakedChild = inner
+          inner.onCommit(() => {
+            log.push("inner:commit")
+          })
+          inner.onRollback(() => {
+            log.push("inner:rollback")
+          })
+          throw new Error("savepoint failed")
+        })
+        .catch(() => undefined)
+
+      expect(leakedChild?.settled).toBe(true)
+    })
+
+    expect(log).toEqual(["inner:rollback", "outer:commit"])
+  })
+
+  it("aborts a transaction that exceeds timeoutMs", async () => {
+    const db = createTestDatabase()
+
+    await expect(
+      db.transaction(
+        async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return "too late"
+        },
+        { timeoutMs: 20 },
+      ),
+    ).rejects.toThrowError(/timed out/)
+  })
+
+  it("deep-clones nested row objects and enforces readOnly/settled on MemoryRepository", async () => {
+    const db = createTestDatabase()
+    const items = db.repository<{ id: string; meta: { count: number } } & Row>("items")
+    await items.create({ id: "i1", meta: { count: 1 } } as never)
+
+    await db
+      .transaction(async (tx) => {
+        const row = await items.findById("i1", tx)
+        if (row !== undefined) row.meta.count = 999
+        await items.update("i1", { meta: { count: 999 } }, tx)
+        throw new Error("rollback")
+      })
+      .catch(() => undefined)
+
+    expect((await items.findById("i1"))?.meta.count).toBe(1)
+
+    await expect(
+      db.transaction(
+        async (tx) => {
+          await items.create({ id: "i2", meta: { count: 2 } } as never, tx)
+        },
+        { readOnly: true },
+      ),
+    ).rejects.toThrowError(/read-only/)
+
+    let expiredTx: import("@latticejs/data").Transaction | undefined
+    await db.transaction(async (tx) => {
+      expiredTx = tx
+    })
+    await expect(items.delete("i1", expiredTx)).rejects.toThrowError(/already settled/)
+  })
+
+  it("handles inline comments after quoted dotenv values, escape ordering, and proto keys", () => {
+    const parsed = parseDotenv(`
+      QUOTED="hello world" # inline comment
+      ESCAPED="literal\\\\nnewline\\nend"
+      __proto__=polluted
+      constructor=bad
+    `)
+
+    expect(parsed.QUOTED).toBe("hello world")
+    expect(parsed.ESCAPED).toBe("literal\\nnewline\nend")
+    expect(Object.getPrototypeOf(parsed)).toBeNull()
+    expect(Object.hasOwn(parsed, "__proto__")).toBe(false)
+    expect(Object.hasOwn(parsed, "constructor")).toBe(false)
   })
 })

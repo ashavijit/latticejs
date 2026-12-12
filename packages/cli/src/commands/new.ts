@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
-import { dirname, isAbsolute, join, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { defineCommand, ExitCode } from "../command.js"
 import { color, symbol } from "../ui/color.js"
 import { type GeneratedFile, toKebabCase } from "./templates.js"
@@ -33,8 +33,8 @@ export const newCommand = defineCommand({
       return ExitCode.Usage
     }
 
-    const packageName = toKebabCase(name)
     const target = isAbsolute(name) ? name : resolve(cwd, name)
+    const packageName = toKebabCase(basename(target)) || "app"
 
     if (existsSync(target) && readdirSync(target).length > 0 && args.flags["force"] !== true) {
       err(color.red(`  ${target} already exists and is not empty.`))
@@ -167,31 +167,60 @@ await app.listen(Number(process.env.PORT ?? 3000))
 }
 
 function appModule(template: Template): string {
-  const imports =
-    template === "minimal"
-      ? `HttpModule.forRoot({ port: 3000 })`
-      : `HttpModule.forRoot({
+  if (template === "minimal") {
+    return `import { Module } from "@latticejs/core"
+import { HttpModule } from "@latticejs/http"
+
+@Module({
+  name: "app",
+  imports: [
+    HttpModule.forRoot({ port: 3000 }),
+  ],
+})
+export class AppModule {}
+`
+  }
+
+  if (template === "saas") {
+    return `import { createTenant, headerResolver, Module, TenancyModule } from "@latticejs/core"
+import { HttpModule } from "@latticejs/http"
+import { UsersModule } from "./users/users.module.js"
+
+@Module({
+  name: "app",
+  imports: [
+    TenancyModule.forRoot({
+      resolver: headerResolver("x-tenant-id"),
+      registry: [createTenant("acme"), createTenant("globex")],
+      scopes: { maxTenants: 100, idleTimeoutMs: 300_000 },
+    }),
+    HttpModule.forRoot({
       port: 3000,
       security: {},
       compression: {},
       requestLogger: {},
     }),
-    UsersModule`
+    UsersModule,
+  ],
+})
+export class AppModule {}
+`
+  }
 
-  const head =
-    template === "minimal"
-      ? `import { Module } from "@latticejs/core"
-import { HttpModule } from "@latticejs/http"`
-      : `import { Module } from "@latticejs/core"
+  return `import { Module } from "@latticejs/core"
 import { HttpModule } from "@latticejs/http"
-import { UsersModule } from "./users/users.module.js"`
-
-  return `${head}
+import { UsersModule } from "./users/users.module.js"
 
 @Module({
   name: "app",
   imports: [
-    ${imports},
+    HttpModule.forRoot({
+      port: 3000,
+      security: {},
+      compression: {},
+      requestLogger: {},
+    }),
+    UsersModule,
   ],
 })
 export class AppModule {}
@@ -247,8 +276,7 @@ export class UsersService {
 }
 
 function usersController(): string {
-  return `import { NotFound } from "@latticejs/http"
-import { Contract, Controller, Get, Post, type ContractContext } from "@latticejs/http"
+  return `import { Contract, type ContractContext, Controller, Get, NotFound, Post } from "@latticejs/http"
 import { CreateUser, User, UserParams } from "./users.dto.js"
 import { UsersService } from "./users.service.js"
 

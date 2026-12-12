@@ -1,6 +1,7 @@
 import {
   array,
   boolean,
+  coerce,
   date,
   dto,
   email,
@@ -8,16 +9,21 @@ import {
   fromStandardSchema,
   type Infer,
   integer,
+  isStandardSchema,
+  lazy,
   literal,
   number,
   object,
   record,
+  type Schema,
   string,
   tuple,
   union,
+  unknown,
   url,
   uuid,
   ValidationError,
+  withNull,
 } from "@latticejs/data"
 import { describe, expect, expectTypeOf, it } from "vitest"
 
@@ -386,5 +392,206 @@ describe("static types", () => {
     expectTypeOf<Order["total"]>().toEqualTypeOf<number>()
     expectTypeOf<Order["status"]>().toEqualTypeOf<"open" | "closed">()
     expectTypeOf<Order["placedAt"]>().toEqualTypeOf<Date>()
+  })
+})
+
+describe("dto regressions & improvements", () => {
+  it("rejects prototype keys in strict object mode with UNKNOWN_KEY", () => {
+    const Strict = object({ name: string() }).strict()
+    const payload = JSON.parse('{"name":"ok","__proto__":{"polluted":true}}')
+    const result = Strict.safeParse(payload)
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({ path: "__proto__", code: "unknown_key" }),
+      )
+    }
+  })
+
+  it("filters prototype keys in passthrough serialize()", () => {
+    const Pass = object({ name: string() }).passthrough()
+    const input = Object.assign(
+      { name: "ok", extra: 1 },
+      JSON.parse('{"__proto__":{"polluted":true}}'),
+    )
+    const serialized = Pass.serialize(input) as Record<string, unknown>
+
+    expect(serialized.name).toBe("ok")
+    expect(serialized.extra).toBe(1)
+    expect(Object.hasOwn(serialized, "__proto__")).toBe(false)
+  })
+
+  it("checks Object.hasOwn in pick() and rejects non-plain objects in object()/record()", () => {
+    const Base = object({ a: string() })
+    const picked = Base.pick("toString" as never)
+    expect(Object.keys(picked.shape)).toEqual([])
+
+    for (const nonPlain of [new Date(), /abc/, new Map(), new Set(), new Error("boom")]) {
+      expect(Base.safeParse(nonPlain).success).toBe(false)
+      expect(record(unknown()).safeParse(nonPlain).success).toBe(false)
+    }
+  })
+
+  it("handles BigInt and circular references safely in array().unique() and literal()", () => {
+    expect(array(unknown()).unique().safeParse([1n, 2n]).success).toBe(true)
+    expect(array(unknown()).unique().safeParse([1n, 1n]).success).toBe(false)
+
+    const a: Record<string, unknown> = {}
+    a.self = a
+    const b: Record<string, unknown> = {}
+    b.self = b
+    expect(array(unknown()).unique().safeParse([a, b]).success).toBe(true)
+    expect(array(unknown()).unique().safeParse([a, a]).success).toBe(false)
+
+    expect(literal("ok").safeParse(1n).success).toBe(false)
+    expect(literal("ok").safeParse(a).success).toBe(false)
+  })
+
+  it("preserves inner .default() behavior in object().partial()", () => {
+    const Config = object({
+      host: string(),
+      port: integer().default(3000),
+    }).partial()
+
+    expect(Config.parse({})).toEqual({ port: 3000 })
+  })
+
+  it("supports recursive schemas with lazy()", () => {
+    interface Node {
+      value: string
+      children: readonly Node[]
+    }
+    const Tree: Schema<Node> = lazy(() =>
+      object({
+        value: string(),
+        children: array(Tree),
+      }),
+    )
+
+    const valid = { value: "root", children: [{ value: "leaf", children: [] }] }
+    expect(Tree.parse(valid)).toEqual(valid)
+    expect(
+      Tree.safeParse({ value: "root", children: [{ value: 123, children: [] }] }).success,
+    ).toBe(false)
+    expect(Tree.jsonSchema().type).toBe("object")
+  })
+
+  it("handles Object.prototype keys in ValidationError.byPath()", () => {
+    const err = new ValidationError([
+      { path: "toString", code: "invalid_type", message: "bad toString" },
+      { path: "constructor", code: "invalid_type", message: "bad constructor" },
+    ])
+    const grouped = err.byPath()
+    expect(grouped.toString).toEqual(["bad toString"])
+    expect(grouped.constructor).toEqual(["bad constructor"])
+  })
+
+  it("preserves StringSchema methods on url(), resets /g regex lastIndex, and validates numbers/dates", () => {
+    const SecureUrl = url()
+      .min(10)
+      .pattern(/^https:\/\//)
+    expect(SecureUrl.safeParse("https://example.com").success).toBe(true)
+    expect(SecureUrl.safeParse("http://example.com").success).toBe(false)
+    expect(SecureUrl.safeParse("https://a").success).toBe(false)
+
+    const GlobalPat = string().pattern(/abc/g)
+    expect(GlobalPat.safeParse("abc").success).toBe(true)
+    expect(GlobalPat.safeParse("abc").success).toBe(true)
+
+    expect(number().multipleOf(0.1).parse(1.2)).toBe(1.2)
+    expect(() => number().multipleOf(0)).toThrowError(RangeError)
+    expect(() => number().multipleOf(-1)).toThrowError(RangeError)
+    expect(integer().safeParse(Number.MAX_SAFE_INTEGER + 1).success).toBe(false)
+
+    const nanResult = number().safeParse(Number.NaN)
+    expect(nanResult.success).toBe(false)
+    if (!nanResult.success) expect(nanResult.issues[0]?.received).toBe("NaN")
+
+    expect(date().safeParse("2026-02-31").success).toBe(false)
+    expect(date().safeParse("2026-02-29").success).toBe(false)
+    expect(date().safeParse("2024-02-29").success).toBe(true)
+    expect(date().safeParse("2026-02-28T23:30:00-05:00").success).toBe(true)
+  })
+
+  it("provides coerce helpers for number, boolean and date", () => {
+    expect(coerce.number().int().min(1).parse("42")).toBe(42)
+    expect(coerce.number().safeParse("").success).toBe(false)
+    expect(coerce.boolean().parse("true")).toBe(true)
+    expect(coerce.boolean().parse("0")).toBe(false)
+    expect(coerce.boolean().safeParse("maybe").success).toBe(false)
+    expect(coerce.date().parse(1_700_000_000_000)).toBeInstanceOf(Date)
+    expect(coerce.date().safeParse("2026-02-31").success).toBe(false)
+  })
+
+  it("preserves isOptional on nullable(), clones mutable defaults, and implements Standard Schema v1", () => {
+    const OptNull = string().optional().nullable()
+    expect(OptNull.isOptional).toBe(true)
+    expect(object({ note: OptNull }).jsonSchema().required).toBeUndefined()
+
+    const WithDefault = array(string()).default(["a"])
+    const first = WithDefault.parse(undefined) as string[]
+    first.push("mutated")
+    expect(WithDefault.parse(undefined)).toEqual(["a"])
+
+    const Contract = dto({ name: string().min(2) }, { name: "Contract", description: "Doc" })
+    expect(Contract.description).toBe("Doc")
+    expect(Contract.optional().description).toBe("Doc")
+    expect(Contract.nullable().description).toBe("Doc")
+
+    expect(isStandardSchema(Contract)).toBe(true)
+    const ok = Contract["~standard"].validate({ name: "Ada" })
+    expect("value" in ok && ok.value).toEqual({ name: "Ada" })
+    const bad = Contract["~standard"].validate({ name: "a" })
+    expect("issues" in bad && bad.issues[0]?.path).toEqual(["name"])
+  })
+
+  it("fixes withNull() for enum/repeated calls and Standard Schema function/nested edge cases", () => {
+    const enumNull = withNull(enums(["a", "b"]).jsonSchema())
+    expect(enumNull.enum).toEqual(["a", "b", null])
+    expect(enumNull.type).toEqual(["string", "null"])
+    expect(withNull(enumNull)).toEqual(enumNull)
+
+    const unionNull = withNull(union([string(), number()]).jsonSchema())
+    expect(withNull(unionNull).anyOf).toHaveLength(3)
+
+    const arkLike = Object.assign(() => undefined, {
+      "~standard": {
+        version: 1 as const,
+        vendor: "arktype",
+        validate: (value: unknown) =>
+          value === "ok" ? { value } : { issues: [{ message: "bad", path: [] }] },
+      },
+    })
+    expect(isStandardSchema(arkLike)).toBe(true)
+    const nested = object({ field: fromStandardSchema<string>(arkLike) }).safeParse({ field: "no" })
+    expect(nested.success).toBe(false)
+    if (!nested.success) expect(nested.issues[0]?.path).toBe("field")
+
+    const emptyIssues = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "custom",
+        validate: () => ({ issues: [] }),
+      },
+    }
+    expect(fromStandardSchema(emptyIssues).safeParse("x").success).toBe(false)
+
+    // biome-ignore lint/suspicious/noThenProperty: intentionally testing custom thenable rejection.
+    const thenableResult = Object.defineProperty({}, "then", {
+      value(resolve: (value: unknown) => void) {
+        resolve({ value: "ok" })
+      },
+    })
+    const thenableSchema = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "thenable",
+        validate: () => thenableResult,
+      },
+    }
+    expect(() => fromStandardSchema(thenableSchema as never).safeParse("x")).toThrowError(
+      /validates asynchronously/,
+    )
   })
 })

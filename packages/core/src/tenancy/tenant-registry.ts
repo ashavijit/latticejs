@@ -64,25 +64,49 @@ export class CachingTenantRegistry implements TenantRegistry {
   readonly #loader: (id: string) => Promise<Tenant | undefined>
   readonly #listAll: () => Promise<readonly Tenant[]>
   readonly #ttlMs: number
+  readonly #maxEntries: number
   readonly #cache = new Map<string, { tenant: Tenant | undefined; expiresAt: number }>()
+  readonly #inflight = new Map<string, Promise<Tenant | undefined>>()
 
   constructor(options: {
     load: (id: string) => Promise<Tenant | undefined>
     list?: () => Promise<readonly Tenant[]>
     ttlMs?: number
+    maxEntries?: number
   }) {
     this.#loader = options.load
     this.#listAll = options.list ?? (async () => [])
     this.#ttlMs = options.ttlMs ?? 60_000
+    this.#maxEntries = Math.max(1, options.maxEntries ?? 10_000)
   }
 
   async find(id: string): Promise<Tenant | undefined> {
     const cached = this.#cache.get(id)
-    if (cached !== undefined && cached.expiresAt > Date.now()) return cached.tenant
+    if (cached !== undefined) {
+      if (cached.expiresAt > Date.now()) {
+        this.#cache.delete(id)
+        this.#cache.set(id, cached)
+        return cached.tenant
+      }
+      this.#cache.delete(id)
+    }
 
-    const tenant = await this.#loader(id)
-    this.#cache.set(id, { tenant, expiresAt: Date.now() + this.#ttlMs })
-    return tenant
+    const existing = this.#inflight.get(id)
+    if (existing !== undefined) return existing
+
+    const pending = this.#loader(id).then(
+      (tenant) => {
+        this.#inflight.delete(id)
+        this.#setCache(id, tenant)
+        return tenant
+      },
+      (error) => {
+        this.#inflight.delete(id)
+        throw error
+      },
+    )
+    this.#inflight.set(id, pending)
+    return pending
   }
 
   async list(): Promise<readonly Tenant[]> {
@@ -92,5 +116,15 @@ export class CachingTenantRegistry implements TenantRegistry {
   /** Drops a cached entry so the next lookup reloads it. */
   invalidate(id: string): void {
     this.#cache.delete(id)
+  }
+
+  #setCache(id: string, tenant: Tenant | undefined): void {
+    this.#cache.delete(id)
+    this.#cache.set(id, { tenant, expiresAt: Date.now() + this.#ttlMs })
+    while (this.#cache.size > this.#maxEntries) {
+      const oldest = this.#cache.keys().next().value
+      if (oldest === undefined) break
+      this.#cache.delete(oldest)
+    }
   }
 }

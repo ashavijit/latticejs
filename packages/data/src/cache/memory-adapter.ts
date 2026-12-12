@@ -47,19 +47,23 @@ export class MemoryCacheAdapter implements CacheAdapter {
 
   async set(key: string, value: unknown, options: CacheSetOptions): Promise<void> {
     const existing = this.#entries.get(key)
-    if (existing !== undefined) this.#untag(key, existing)
+    if (existing !== undefined) this.#forget(key, existing)
 
     const now = Date.now()
-    const stale = options.staleWhileRevalidateMs ?? 0
+    const stale = Math.max(0, options.staleWhileRevalidateMs ?? 0)
+    if (options.ttlMs !== undefined && options.ttlMs + stale <= 0) {
+      return
+    }
+
+    const tags = options.tags === undefined ? [] : [...options.tags]
     const entry: CacheEntry = {
       value,
       expiresAt: options.ttlMs === undefined ? undefined : now + options.ttlMs + stale,
       freshUntil: options.ttlMs === undefined ? undefined : now + options.ttlMs,
-      tags: options.tags ?? [],
+      tags,
       storedAt: now,
     }
 
-    this.#entries.delete(key)
     this.#entries.set(key, entry)
 
     for (const tag of entry.tags) {
@@ -87,7 +91,7 @@ export class MemoryCacheAdapter implements CacheAdapter {
     }
 
     let removed = 0
-    for (const [key, entry] of [...this.#entries]) {
+    for (const [key, entry] of this.#entries) {
       if (!key.startsWith(prefix)) continue
       this.#forget(key, entry)
       removed += 1
@@ -141,6 +145,10 @@ export class MemoryCacheAdapter implements CacheAdapter {
   }
 
   #evict(): void {
+    if (this.#entries.size <= this.#maxEntries) return
+
+    this.#sweep()
+
     while (this.#entries.size > this.#maxEntries) {
       const oldest = this.#entries.keys().next()
       if (oldest.done === true) return
@@ -152,7 +160,7 @@ export class MemoryCacheAdapter implements CacheAdapter {
 
   #sweep(): void {
     const now = Date.now()
-    for (const [key, entry] of [...this.#entries]) {
+    for (const [key, entry] of this.#entries) {
       if (isExpired(entry, now)) this.#forget(key, entry)
     }
   }

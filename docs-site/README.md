@@ -2,7 +2,7 @@
 
 Next.js App Router site that renders the repository's `docs/` tree through an MDX
 pipeline, with a landing page built from the Factory design system in
-[`DEISGN.md`](DEISGN.md).
+[`DESIGN.md`](DESIGN.md).
 
 Deliberately **not** a pnpm workspace member: the Next.js toolchain is irrelevant to
 framework development, so it keeps its own `node_modules` and never weighs down

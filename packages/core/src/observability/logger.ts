@@ -1,3 +1,5 @@
+import { currentContext } from "../context/storage.js"
+
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal"
 
 /** Structured fields merged into a log record. Values must be JSON-serializable. */
@@ -41,7 +43,8 @@ export interface LoggerOptions {
 }
 
 const REDACTED = "[redacted]"
-const SENSITIVE = /^(password|secret|token|authorization|cookie|api[-_]?key)$/i
+const SENSITIVE =
+  /(password|passwd|pwd|secret|token|authorization|cookie|api[-_]?key|private[-_]?key|jwt|bearer)/i
 
 /**
  * Creates the built-in structured logger.
@@ -57,7 +60,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     options.sink ?? ((line: string) => process.stdout.write(`${line}\n`)),
     LEVELS[options.level ?? "info"],
     options.pretty ?? false,
-    options.base ?? {},
+    redact(options.base),
   )
 }
 
@@ -113,6 +116,7 @@ class StructuredLogger implements Logger {
   #write(level: LogLevel, message: string, fields?: LogFields): void {
     if (LEVELS[level] < this.#threshold) return
     const record = {
+      ...ambientFields(),
       ...this.#base,
       ...redact(fields),
       level,
@@ -138,23 +142,62 @@ export function createNoopLogger(): Logger {
   return logger
 }
 
+function ambientFields(): LogFields {
+  const ctx = currentContext()
+  if (ctx === undefined) return {}
+  const out: LogFields = {
+    requestId: ctx.requestId,
+    traceId: ctx.traceId,
+    spanId: ctx.spanId,
+  }
+  if (ctx.tenant !== undefined) out.tenantId = ctx.tenant.id
+  return out
+}
+
 function redact(fields: LogFields | undefined): LogFields {
   if (fields === undefined) return {}
+  const seen = new WeakSet<object>()
   const result: LogFields = {}
   for (const [key, value] of Object.entries(fields)) {
-    result[key] = SENSITIVE.test(key) ? REDACTED : redactValue(value, 4)
+    result[key] = SENSITIVE.test(key) ? REDACTED : redactValue(value, 6, seen)
   }
   return result
 }
 
-function redactValue(value: unknown, depth: number): unknown {
-  if (depth <= 0 || value === null || typeof value !== "object") return value
-  if (Array.isArray(value)) return value.map((entry) => redactValue(entry, depth - 1))
+function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unknown {
+  if (typeof value === "bigint") return value.toString()
+  if (value === null || typeof value !== "object") return value
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString()
+  }
+  if (seen.has(value)) return "[Circular]"
+  if (value instanceof Error) {
+    seen.add(value)
+    const out: Record<string, unknown> = {
+      name: value.name,
+      message: value.message,
+    }
+    if (value.stack !== undefined) out.stack = value.stack
+    if (value.cause !== undefined && depth > 0) {
+      out.cause = redactValue(value.cause, depth - 1, seen)
+    }
+    seen.delete(value)
+    return out
+  }
+  if (depth <= 0) return "[MaxDepth]"
+
+  seen.add(value)
+  if (Array.isArray(value)) {
+    const out = value.map((entry) => redactValue(entry, depth - 1, seen))
+    seen.delete(value)
+    return out
+  }
 
   const out: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(value)) {
-    out[key] = SENSITIVE.test(key) ? REDACTED : redactValue(entry, depth - 1)
+    out[key] = SENSITIVE.test(key) ? REDACTED : redactValue(entry, depth - 1, seen)
   }
+  seen.delete(value)
   return out
 }
 

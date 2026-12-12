@@ -1,4 +1,8 @@
-export { Application, type ApplicationOptions } from "./application/application.js"
+export {
+  Application,
+  type ApplicationOptions,
+  type InspectOptions,
+} from "./application/application.js"
 export { renderBanner } from "./application/banner.js"
 export {
   definePlugin,

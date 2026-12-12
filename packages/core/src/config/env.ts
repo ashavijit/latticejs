@@ -7,7 +7,7 @@ export type EnvFieldKind = "string" | "number" | "boolean" | "enum" | "url" | "p
 interface FieldState<T> {
   readonly kind: EnvFieldKind
   readonly name: string
-  readonly coerce: (raw: string) => T | ParseFailure
+  readonly coerce: (raw: string, display: string) => T | ParseFailure
   readonly fallback: { present: boolean; value: T | undefined }
   readonly optional: boolean
   readonly secret: boolean
@@ -70,7 +70,7 @@ function createField<T>(state: FieldState<T>): EnvField<T> {
         return { ok: false, reason: "is required but not set" }
       }
 
-      const coerced = state.coerce(raw)
+      const coerced = state.coerce(raw, state.secret ? "[REDACTED]" : raw)
       if (isFailure(coerced)) return { ok: false, reason: coerced.invalid }
       return { ok: true, value: coerced }
     },
@@ -133,9 +133,10 @@ export const env: EnvBuilder = Object.assign(base, {
     return createField<number>({
       kind: "number",
       name,
-      coerce: (raw) => {
+      coerce: (raw, display) => {
+        if (raw.trim() === "") return { invalid: `must be a number, got "${display}"` }
         const parsed = Number(raw)
-        return Number.isFinite(parsed) ? parsed : { invalid: `must be a number, got "${raw}"` }
+        return Number.isFinite(parsed) ? parsed : { invalid: `must be a number, got "${display}"` }
       },
       fallback: { present: false, value: undefined },
       optional: false,
@@ -149,11 +150,11 @@ export const env: EnvBuilder = Object.assign(base, {
     return createField<boolean>({
       kind: "boolean",
       name,
-      coerce: (raw) => {
+      coerce: (raw, display) => {
         const normalized = raw.toLowerCase()
         if (TRUE.has(normalized)) return true
         if (FALSE.has(normalized)) return false
-        return { invalid: `must be one of true/false/1/0/yes/no/on/off, got "${raw}"` }
+        return { invalid: `must be one of true/false/1/0/yes/no/on/off, got "${display}"` }
       },
       fallback: { present: false, value: undefined },
       optional: false,
@@ -167,11 +168,14 @@ export const env: EnvBuilder = Object.assign(base, {
     return createField<number>({
       kind: "port",
       name,
-      coerce: (raw) => {
+      coerce: (raw, display) => {
+        if (raw.trim() === "") {
+          return { invalid: `must be a port between 0 and 65535, got "${display}"` }
+        }
         const parsed = Number(raw)
         return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535
           ? parsed
-          : { invalid: `must be a port between 0 and 65535, got "${raw}"` }
+          : { invalid: `must be a port between 0 and 65535, got "${display}"` }
       },
       fallback: { present: false, value: undefined },
       optional: false,
@@ -185,12 +189,12 @@ export const env: EnvBuilder = Object.assign(base, {
     return createField<string>({
       kind: "url",
       name,
-      coerce: (raw) => {
+      coerce: (raw, display) => {
         try {
           new URL(raw)
           return raw
         } catch {
-          return { invalid: `must be a valid URL, got "${raw}"` }
+          return { invalid: `must be a valid URL, got "${display}"` }
         }
       },
       fallback: { present: false, value: undefined },
@@ -205,10 +209,10 @@ export const env: EnvBuilder = Object.assign(base, {
     return createField<V[number]>({
       kind: "enum",
       name,
-      coerce: (raw) =>
+      coerce: (raw, display) =>
         values.includes(raw)
           ? (raw as V[number])
-          : { invalid: `must be one of ${values.join(", ")}, got "${raw}"` },
+          : { invalid: `must be one of ${values.join(", ")}, got "${display}"` },
       fallback: { present: false, value: undefined },
       optional: false,
       secret: false,

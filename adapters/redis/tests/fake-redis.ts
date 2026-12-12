@@ -14,6 +14,7 @@ import { asNumber, asString, RespDecoder, type RespValue } from "@latticejs/adap
 export class FakeRedis {
   readonly #strings = new Map<string, { value: string; expiresAt: number | undefined }>()
   readonly #sets = new Map<string, Set<string>>()
+  readonly #setExpiry = new Map<string, number>()
   readonly #hashes = new Map<string, Map<string, string>>()
   readonly #subscribers = new Map<string, Set<Socket>>()
   readonly #scripts = new Map<string, string>()
@@ -84,7 +85,10 @@ export class FakeRedis {
         let removed = 0
         for (const key of args) {
           if (this.#strings.delete(key)) removed += 1
-          if (this.#sets.delete(key)) removed += 1
+          if (this.#sets.delete(key)) {
+            this.#setExpiry.delete(key)
+            removed += 1
+          }
           if (this.#hashes.delete(key)) removed += 1
         }
         return integer(removed)
@@ -107,15 +111,38 @@ export class FakeRedis {
       case "SMEMBERS":
         return array([...(this.#sets.get(args[0] ?? "") ?? [])].map((member) => bulk(member)))
 
-      case "PEXPIRE":
-        return integer(1)
+      case "PTTL": {
+        const key = args[0] ?? ""
+        const setExp = this.#setExpiry.get(key)
+        if (setExp !== undefined) return integer(Math.max(0, setExp - now))
+        if (this.#sets.has(key)) return integer(-1)
+        const entry = this.#strings.get(key)
+        if (entry === undefined) return integer(-2)
+        if (entry.expiresAt === undefined) return integer(-1)
+        return integer(Math.max(0, entry.expiresAt - now))
+      }
+
+      case "PEXPIRE": {
+        const [key = "", ms = "0"] = args
+        const expiresAt = now + Number(ms)
+        if (this.#sets.has(key)) {
+          this.#setExpiry.set(key, expiresAt)
+          return integer(1)
+        }
+        const entry = this.#strings.get(key)
+        if (entry !== undefined) {
+          entry.expiresAt = expiresAt
+          return integer(1)
+        }
+        return integer(0)
+      }
 
       case "SCAN": {
         const pattern = args[args.indexOf("MATCH") + 1] ?? "*"
-        const regex = new RegExp(
-          `^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`,
+        const regex = globToRegExp(pattern)
+        const keys = [...this.#strings.keys(), ...this.#sets.keys()].filter((key) =>
+          regex.test(key),
         )
-        const keys = [...this.#strings.keys()].filter((key) => regex.test(key))
         return array([bulk("0"), array(keys.map((key) => bulk(key)))])
       }
 
@@ -141,6 +168,16 @@ export class FakeRedis {
         sockets.add(socket)
         this.#subscribers.set(channel, sockets)
         return array([bulk("subscribe"), bulk(channel), integer(sockets.size)])
+      }
+
+      case "UNSUBSCRIBE": {
+        const channel = args[0] ?? ""
+        const sockets = this.#subscribers.get(channel)
+        sockets?.delete(socket)
+        if (sockets !== undefined && sockets.size === 0) {
+          this.#subscribers.delete(channel)
+        }
+        return array([bulk("unsubscribe"), bulk(channel), integer(sockets?.size ?? 0)])
       }
 
       case "PUBLISH": {
@@ -171,11 +208,55 @@ export class FakeRedis {
         if (this.#strings.delete(member)) removed += 1
       }
       this.#sets.delete(key)
+      this.#setExpiry.delete(key)
       return integer(removed)
     }
 
+    if (script.includes("SADD")) {
+      // The cache's atomic tag-add with monotonic TTL script.
+      const member = scriptArgs[0] ?? ""
+      const ttl = Number(scriptArgs[1] ?? 0)
+      const set = this.#sets.get(key) ?? new Set()
+      set.add(member)
+      this.#sets.set(key, set)
+      if (ttl > 0) {
+        const currentExp = this.#setExpiry.get(key)
+        const currentTtl = currentExp === undefined ? -1 : currentExp - now
+        if (currentTtl < ttl) {
+          this.#setExpiry.set(key, now + ttl)
+        }
+      } else {
+        this.#setExpiry.delete(key)
+      }
+      return integer(1)
+    }
+
+    if (script.includes("INCRBY")) {
+      // The fixed-window script (atomic check + INCRBY).
+      const windowMs = Number(scriptArgs[0] ?? 0)
+      const limit = Number(scriptArgs[1] ?? 0)
+      const cost = Number(scriptArgs[2] ?? 1)
+      const entry = this.#strings.get(key)
+      const live = entry !== undefined && (entry.expiresAt === undefined || entry.expiresAt > now)
+      const current = live ? Number(entry.value) : 0
+      let ttl = live && entry.expiresAt !== undefined ? entry.expiresAt - now : -1
+      if (current > 0 && ttl < 0) {
+        if (entry !== undefined) entry.expiresAt = now + windowMs
+        ttl = windowMs
+      }
+      if (current + cost > limit) {
+        if (ttl < 0) ttl = windowMs
+        return array([integer(0), integer(current), integer(Math.max(0, ttl))])
+      }
+      const next = current + cost
+      const expiresAt =
+        next === cost || ttl < 0 ? now + windowMs : (entry?.expiresAt ?? now + windowMs)
+      this.#strings.set(key, { value: String(next), expiresAt })
+      return array([integer(1), integer(next), integer(Math.max(0, expiresAt - now))])
+    }
+
     if (script.includes("INCR")) {
-      // The fixed-window script.
+      // Legacy 1-arg INCR script (used by SHA/NOSCRIPT test).
       const windowMs = Number(scriptArgs[0] ?? 0)
       const entry = this.#strings.get(key)
       const live = entry !== undefined && (entry.expiresAt === undefined || entry.expiresAt > now)
@@ -189,20 +270,46 @@ export class FakeRedis {
     const limit = Number(scriptArgs[0] ?? 0)
     const windowMs = Number(scriptArgs[1] ?? 1)
     const at = Number(scriptArgs[2] ?? now)
+    const cost = Number(scriptArgs[3] ?? 1)
     const hash = this.#hashes.get(key) ?? new Map()
     const tokens = Number(hash.get("t") ?? limit)
     const updated = Number(hash.get("u") ?? at)
-    let refilled = Math.min(limit, tokens + ((at - updated) * limit) / windowMs)
+    const elapsed = Math.max(0, at - updated)
+    let refilled = Math.min(limit, tokens + (elapsed * limit) / windowMs)
     let allowed = 0
-    if (refilled >= 1) {
+    if (refilled >= cost) {
       allowed = 1
-      refilled -= 1
+      refilled -= cost
     }
+    const nextUpdated = Math.max(updated, at)
     hash.set("t", String(refilled))
-    hash.set("u", String(at))
+    hash.set("u", String(nextUpdated))
     this.#hashes.set(key, hash)
-    return array([integer(allowed), integer(Math.floor(refilled))])
+    const deficit = Math.max(0, cost - refilled)
+    const waitMs = Math.ceil((deficit * windowMs) / limit)
+    return array([integer(allowed), integer(Math.floor(refilled)), integer(waitMs)])
   }
+}
+
+function globToRegExp(pattern: string): RegExp {
+  let out = "^"
+  for (let index = 0; index < pattern.length; index += 1) {
+    const ch = pattern[index]
+    if (ch === "\\" && index + 1 < pattern.length) {
+      index += 1
+      out += `\\${pattern[index]}`
+    } else if (ch === "*") {
+      out += ".*"
+    } else if (ch === "?") {
+      out += "."
+    } else if (ch !== undefined && /[.+^${}()|[\]\\]/.test(ch)) {
+      out += `\\${ch}`
+    } else if (ch !== undefined) {
+      out += ch
+    }
+  }
+  out += "$"
+  return new RegExp(out)
 }
 
 function sha1(text: string): string {

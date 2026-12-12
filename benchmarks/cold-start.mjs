@@ -12,19 +12,25 @@ function once(command, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "inherit"] })
     let buffer = ""
+    let ready
 
     child.stdout.on("data", (chunk) => {
+      if (ready !== undefined) return
       buffer += String(chunk)
-      const match = buffer.match(/READY ([\d.]+) ([\d.]+) (\S+)/)
+      const match = buffer.match(/READY ([\d.]+) ([\d.]+) (\S+)\r?\n/)
       if (match) {
+        ready = { framework: Number(match[1]), total: Number(match[2]) }
         child.kill("SIGTERM")
-        resolve({ framework: Number(match[1]), total: Number(match[2]) })
       }
     })
 
     child.once("error", reject)
-    child.once("exit", (code) => {
-      if (!buffer.includes("READY")) reject(new Error(`app exited (${code}) before READY`))
+    child.once("exit", (code, signal) => {
+      if (ready !== undefined) {
+        resolve(ready)
+      } else {
+        reject(new Error(`app exited (code=${code}, signal=${signal}) before READY`))
+      }
     })
   })
 }

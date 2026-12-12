@@ -1,3 +1,4 @@
+import { createServer } from "node:net"
 import {
   asString,
   encodeCommand,
@@ -70,6 +71,18 @@ describe("RESP protocol", () => {
     expect(asString(collected[0] ?? null)).toBe("hello world")
     expect(collected[1]).toBe(7)
     expect(decoder.pending).toBe(0)
+  })
+
+  it("rejects malformed bulk lengths, array counts, missing CRLF, and excessive nesting", () => {
+    expect(() => new RespDecoder().push(Buffer.from("$-2\r\n"))).toThrow(RespError)
+    expect(() => new RespDecoder().push(Buffer.from("$abc\r\n"))).toThrow(RespError)
+    expect(() => new RespDecoder().push(Buffer.from("$\r\n"))).toThrow(RespError)
+    expect(() => new RespDecoder().push(Buffer.from("*-2\r\n"))).toThrow(RespError)
+    expect(() => new RespDecoder().push(Buffer.from("*xyz\r\n"))).toThrow(RespError)
+    expect(() => new RespDecoder().push(Buffer.from("$5\r\nhelloXX"))).toThrow(RespError)
+
+    const deep = "*1\r\n".repeat(70)
+    expect(() => new RespDecoder().push(Buffer.from(`${deep}+ok\r\n`))).toThrow(RespError)
   })
 })
 
@@ -159,6 +172,68 @@ return {count, ttl}
     await expect(client.command("PING")).rejects.toThrow()
     await client.close()
   })
+
+  it("rejects pending commands without crashing when server sends corrupt RESP", async () => {
+    const rogue = createServer((socket) => {
+      socket.once("data", () => {
+        socket.write("?corrupt\r\n")
+      })
+    })
+    await new Promise<void>((resolve) => rogue.listen(0, "127.0.0.1", resolve))
+    const addr = rogue.address()
+    const port = typeof addr === "object" && addr !== null ? addr.port : 0
+
+    const client = new RedisClient({ host: "127.0.0.1", port, maxReconnectAttempts: 0 })
+    await expect(client.command("PING")).rejects.toThrow(RespError)
+
+    await client.close()
+    await new Promise<void>((resolve) => rogue.close(() => resolve()))
+  })
+
+  it("destroys socket when AUTH fails so no unauthenticated socket remains", async () => {
+    const authFail = createServer((socket) => {
+      socket.on("data", () => {
+        socket.write("-ERR invalid password\r\n")
+      })
+    })
+    await new Promise<void>((resolve) => authFail.listen(0, "127.0.0.1", resolve))
+    const addr = authFail.address()
+    const port = typeof addr === "object" && addr !== null ? addr.port : 0
+
+    const client = new RedisClient({
+      host: "127.0.0.1",
+      port,
+      password: "wrong",
+      maxReconnectAttempts: 0,
+    })
+    await expect(client.connect()).rejects.toThrow(/invalid password/)
+    await expect(client.command("PING")).rejects.toThrow(/invalid password/)
+
+    await client.close()
+    await new Promise<void>((resolve) => authFail.close(() => resolve()))
+  })
+
+  it("supports unsubscribe on pub/sub channels", async () => {
+    const client = new RedisClient(connection)
+    const channel = `unsub:${Date.now()}`
+    const received: string[] = []
+    const listener = (message: string) => {
+      received.push(message)
+    }
+
+    await client.subscribe(channel, listener)
+    await client.command("PUBLISH", channel, "first")
+    await vi.waitFor(() => {
+      expect(received).toEqual(["first"])
+    })
+
+    await client.unsubscribe(channel, listener)
+    await client.command("PUBLISH", channel, "second")
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(received).toEqual(["first"])
+
+    await client.close()
+  })
 })
 
 describe("cache adapter", () => {
@@ -235,6 +310,39 @@ describe("cache adapter", () => {
     expect(await adapter.onHealthCheck()).toBe(true)
     await adapter.close()
   })
+
+  it("excludes tag keys from size/clear, escapes glob chars, handles ttl<=0 and corrupt JSON, and respects injected client ownership", async () => {
+    const shared = new RedisClient(connection)
+    const prefix = `glob[1]*:${Date.now()}:`
+    const adapter = new RedisCacheAdapter({ keyPrefix: prefix }, shared)
+
+    await adapter.set("a", 1, { ttlMs: 60_000, tags: ["t1"] })
+    await adapter.set("b", 2, { ttlMs: 1_000, tags: ["t1"] })
+    expect(await adapter.size()).toBe(2)
+
+    // Monotonic tag TTL: shorter-TTL entry must not clobber longer-TTL tag set.
+    const tagTtl = Number(await shared.command("PTTL", `${prefix}t:t1`))
+    expect(tagTtl).toBeGreaterThan(5_000)
+
+    // ttlMs <= 0 deletes without sending PX 0.
+    await adapter.set("a", 99, { ttlMs: 0 })
+    expect(await adapter.get("a")).toBeUndefined()
+
+    // Corrupt JSON in Redis returns undefined instead of throwing.
+    await shared.command("SET", `${prefix}d:corrupt`, "{not-json")
+    expect(await adapter.get("corrupt")).toBeUndefined()
+
+    // clear() escapes glob metacharacters in prefix and removes only data keys.
+    await adapter.set("x*1", "star", { ttlMs: 60_000 })
+    await adapter.set("xY1", "letter", { ttlMs: 60_000 })
+    expect(await adapter.clear("x*")).toBe(1)
+    expect((await adapter.get("xY1"))?.value).toBe("letter")
+
+    // Closing adapter must not close an externally injected client.
+    await adapter.close()
+    expect(await shared.ping()).toBe(true)
+    await shared.close()
+  })
 })
 
 describe("rate limit store", () => {
@@ -285,6 +393,44 @@ describe("rate limit store", () => {
 
     await store.close()
   })
+
+  it("validates options, honors cost without charging denied fixed-window requests, and clamps negative clock skew in token bucket", async () => {
+    expect(() => new RedisRateLimitStore({ limit: 0 })).toThrow(RangeError)
+    expect(() => new RedisRateLimitStore({ windowMs: -1 })).toThrow(RangeError)
+
+    const shared = new RedisClient(connection)
+    const fw = new RedisRateLimitStore({ limit: 3, windowMs: 60_000 }, shared)
+    const fwKey = `fw-cost:${Date.now()}`
+    const now = Date.now()
+
+    expect((await fw.consume(fwKey, 2, now)).allowed).toBe(true)
+    // Cost 2 exceeds remaining 1 — denied and must NOT consume the remaining 1.
+    const denied = await fw.consume(fwKey, 2, now)
+    expect(denied.allowed).toBe(false)
+    expect(denied.remaining).toBe(1)
+    // Cost 1 still succeeds!
+    const last = await fw.consume(fwKey, 1, now)
+    expect(last.allowed).toBe(true)
+    expect(last.remaining).toBe(0)
+
+    expect(await fw.onHealthCheck()).toBe(true)
+    await fw.onApplicationShutdown()
+    expect(await shared.ping()).toBe(true)
+
+    const tb = new RedisRateLimitStore(
+      { limit: 4, windowMs: 1_000, strategy: "token-bucket" },
+      shared,
+    )
+    const tbKey = `tb-skew:${Date.now()}`
+    expect((await tb.consume(tbKey, 2, now)).remaining).toBe(2)
+    // Negative clock skew (now - 5000) must not subtract tokens.
+    const skewed = await tb.consume(tbKey, 1, now - 5_000)
+    expect(skewed.allowed).toBe(true)
+    expect(skewed.remaining).toBe(1)
+
+    await tb.close()
+    await shared.close()
+  })
 })
 
 describe("event bridge", () => {
@@ -332,5 +478,37 @@ describe("event bridge", () => {
 
     await bridgeA.stop()
     await bridgeB.stop()
+  })
+
+  it("ignores malformed remote payloads, guards double start, and preserves injected client on stop", async () => {
+    const shared = new RedisClient(connection)
+    const bus = new EventBus()
+    bus.registerDefinition(UserCreated)
+    await bus.start()
+
+    const channel = `bridge-guard:${Date.now()}`
+    const bridge = new RedisEventBridge(bus, { channel }, shared)
+    await bridge.start()
+    await bridge.start() // idempotent
+
+    // Publish a schema-invalid remote event; must not cause an unhandled rejection.
+    await shared.command(
+      "PUBLISH",
+      channel,
+      JSON.stringify({
+        origin: "other",
+        event: {
+          name: UserCreated.eventName,
+          id: "e1",
+          occurredAt: new Date().toISOString(),
+          payload: { bad: true },
+        },
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 40))
+
+    await bridge.stop()
+    expect(await shared.ping()).toBe(true)
+    await shared.close()
   })
 })

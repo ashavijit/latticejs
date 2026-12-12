@@ -1,5 +1,5 @@
 import type { Logger } from "@latticejs/core"
-import { UniqueViolation } from "./errors.js"
+import { TransactionReadOnly, TransactionSettled, UniqueViolation } from "./errors.js"
 import { runTransaction, type TransactionDriver } from "./transaction.js"
 import type {
   Database,
@@ -18,10 +18,18 @@ export interface Row {
 
 type Tables = Map<string, Map<string, Row>>
 
+function cloneRow<R extends Row>(row: R): R {
+  try {
+    return structuredClone(row)
+  } catch {
+    return { ...row }
+  }
+}
+
 function snapshot(tables: Tables): Tables {
   const copy: Tables = new Map()
   for (const [name, rows] of tables) {
-    copy.set(name, new Map([...rows].map(([id, row]) => [id, { ...row }])))
+    copy.set(name, new Map([...rows].map(([id, row]) => [id, cloneRow(row)])))
   }
   return copy
 }
@@ -138,12 +146,12 @@ export class MemoryDatabase implements Database {
   /** Seeds rows directly, for test fixtures. */
   seed<T extends Row>(table: string, rows: readonly T[]): void {
     const target = this.#table(this.#tables, table)
-    for (const row of rows) target.set(row.id, { ...row })
+    for (const row of rows) target.set(row.id, cloneRow(row))
   }
 
   /** Every row in a table, for assertions. */
   rows<T extends Row>(table: string): readonly T[] {
-    return [...this.#table(this.#tables, table).values()] as T[]
+    return [...this.#table(this.#tables, table).values()].map((row) => cloneRow(row) as T)
   }
 
   /** Internal: the table map a repository call should read and write. */
@@ -185,47 +193,59 @@ export class MemoryRepository<T extends Row> implements Repository<T> {
   }
 
   async findById(id: string, tx?: Transaction): Promise<T | undefined> {
+    if (tx?.settled === true) throw new TransactionSettled(tx.id, "read")
     const row = this.#rows(tx).get(id)
-    return row === undefined ? undefined : ({ ...row } as T)
+    return row === undefined ? undefined : (cloneRow(row) as T)
   }
 
   async findMany(
     criteria: Readonly<Record<string, unknown>> = {},
     tx?: Transaction,
   ): Promise<readonly T[]> {
+    if (tx?.settled === true) throw new TransactionSettled(tx.id, "read")
     return [...this.#rows(tx).values()]
       .filter((row) => matches(row, criteria))
-      .map((row) => ({ ...row }) as T)
+      .map((row) => cloneRow(row) as T)
   }
 
   async create(input: Omit<T, "id">, tx?: Transaction): Promise<T> {
+    this.#assertWritable(tx, "create")
     const rows = this.#rows(tx)
     const candidate = input as Partial<Row>
     const id = typeof candidate.id === "string" ? candidate.id : this.#database.nextId()
 
     if (rows.has(id)) throw new UniqueViolation(`${this.#table} ${id} already exists.`)
 
-    const row = { ...(input as Record<string, unknown>), id } as Row
+    const row = cloneRow({ ...(input as Record<string, unknown>), id } as Row)
     rows.set(id, row)
-    return { ...row } as T
+    return cloneRow(row) as T
   }
 
   async update(id: string, patch: Partial<T>, tx?: Transaction): Promise<T | undefined> {
+    this.#assertWritable(tx, "update")
     const rows = this.#rows(tx)
     const existing = rows.get(id)
     if (existing === undefined) return undefined
 
-    const updated = { ...existing, ...(patch as Record<string, unknown>), id }
+    const updated = cloneRow({ ...existing, ...(patch as Record<string, unknown>), id } as Row)
     rows.set(id, updated)
-    return { ...updated } as T
+    return cloneRow(updated) as T
   }
 
   async delete(id: string, tx?: Transaction): Promise<boolean> {
+    this.#assertWritable(tx, "delete")
     return this.#rows(tx).delete(id)
   }
 
   async count(criteria: Readonly<Record<string, unknown>> = {}, tx?: Transaction): Promise<number> {
+    if (tx?.settled === true) throw new TransactionSettled(tx.id, "read")
     return [...this.#rows(tx).values()].filter((row) => matches(row, criteria)).length
+  }
+
+  #assertWritable(tx: Transaction | undefined, action: string): void {
+    if (tx === undefined) return
+    if (tx.settled) throw new TransactionSettled(tx.id, `${action} on ${this.#table}`)
+    if (tx.readOnly) throw new TransactionReadOnly(tx.id, `${action} ${this.#table}`)
   }
 
   #rows(tx: Transaction | undefined): Map<string, Row> {

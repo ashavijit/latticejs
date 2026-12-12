@@ -19,7 +19,7 @@ export class ValidationError extends AppError {
 
   /** Groups issues by path, in the shape a form renderer wants. */
   byPath(): Readonly<Record<string, readonly string[]>> {
-    const grouped: Record<string, string[]> = {}
+    const grouped: Record<string, string[]> = Object.create(null) as Record<string, string[]>
     for (const issue of this.issues) {
       const key = issue.path === "" ? "$" : issue.path
       const messages = grouped[key] ?? []

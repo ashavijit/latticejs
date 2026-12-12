@@ -1,4 +1,4 @@
-import type { ApplicationGraph } from "@latticejs/core"
+import { type ApplicationGraph, parseGraph, serializeGraph } from "@latticejs/core"
 
 export interface NodeChange {
   readonly id: string
@@ -39,13 +39,15 @@ const COLLECTIONS = [
  * ```
  */
 export function diffGraphs(before: ApplicationGraph, after: ApplicationGraph): GraphDiff {
+  const left = parseGraph(serializeGraph(before))
+  const right = parseGraph(serializeGraph(after))
   const added: string[] = []
   const removed: string[] = []
   const changed: NodeChange[] = []
 
   for (const collection of COLLECTIONS) {
-    const beforeById = byId(before[collection] ?? [])
-    const afterById = byId(after[collection] ?? [])
+    const beforeById = byId(left[collection] ?? [])
+    const afterById = byId(right[collection] ?? [])
 
     for (const [id, node] of afterById) {
       const previous = beforeById.get(id)

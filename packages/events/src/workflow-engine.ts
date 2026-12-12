@@ -1,9 +1,16 @@
-import type { Correlation, Logger } from "@latticejs/core"
+import {
+  type Correlation,
+  createContext,
+  currentContext,
+  type Logger,
+  runInContext,
+} from "@latticejs/core"
 import type { Repository, Row } from "@latticejs/data"
 import { type RetryOptions, resolveRetry } from "./retry.js"
 import type { StepDefinition, WorkflowDefinition, WorkflowStepArgs } from "./workflow.js"
 
 export type WorkflowRunStatus = "running" | "completed" | "compensating" | "compensated" | "failed"
+export type StepAttemptStatus = "idle" | "running" | "failed"
 
 /** One workflow run, as persisted. Every transition is written before it is acted on. */
 export interface WorkflowRunRecord extends Row {
@@ -17,6 +24,10 @@ export interface WorkflowRunRecord extends Row {
   currentStep: number
   /** Attempts already spent on the current step, so a resumed run keeps its retry budget. */
   attempts: number
+  /** Whether the recorded attempt was in-flight when interrupted or confirmed failed. */
+  attemptStatus?: StepAttemptStatus
+  /** Errors recorded during compensation, persisted so a crash mid-unwind cannot erase them. */
+  compensationErrors?: readonly { readonly step: string; readonly message: string }[]
   error: string | null
   correlation: Correlation | null
   startedAt: string
@@ -132,6 +143,8 @@ export class WorkflowEngine {
       results: {},
       currentStep: 0,
       attempts: 0,
+      attemptStatus: "idle",
+      compensationErrors: [],
       error: null,
       correlation: options.correlation ?? null,
       startedAt: now,
@@ -192,20 +205,27 @@ export class WorkflowEngine {
       let failure: unknown
       let succeeded = false
 
-      for (let attempt = record.attempts + 1; attempt <= retry.attempts; attempt += 1) {
-        record = await this.#patch(record, { attempts: attempt })
+      const startAttempt =
+        record.attemptStatus === "running" && record.attempts > 0
+          ? record.attempts
+          : record.attempts + 1
+
+      for (let attempt = startAttempt; attempt <= retry.attempts; attempt += 1) {
+        record = await this.#patch(record, { attempts: attempt, attemptStatus: "running" })
 
         try {
-          const value = await step.run(this.#args(record))
+          const value = await this.#withCorrelation(record, () => step.run(this.#args(record)))
           record = await this.#patch(record, {
             results: { ...record.results, [step.name]: value ?? null },
             currentStep: index + 1,
             attempts: 0,
+            attemptStatus: "idle",
           })
           succeeded = true
           break
         } catch (error) {
           failure = error
+          record = await this.#patch(record, { attemptStatus: "failed" })
           this.#logger?.warn("Workflow step attempt failed", {
             runId: record.id,
             workflow: record.workflowName,
@@ -243,14 +263,14 @@ export class WorkflowEngine {
     initial: WorkflowRunRecord,
     reason: string,
   ): Promise<readonly { step: string; message: string }[]> {
-    const errors: { step: string; message: string }[] = []
+    const errors: { step: string; message: string }[] = [...(initial.compensationErrors ?? [])]
     let record = initial
 
     for (let index = record.currentStep - 1; index >= 0; index -= 1) {
       const step = definition.steps[index] as StepDefinition<never>
 
       try {
-        await step.compensate?.(this.#args(record))
+        await this.#withCorrelation(record, () => step.compensate?.(this.#args(record)))
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         errors.push({ step: step.name, message })
@@ -262,15 +282,31 @@ export class WorkflowEngine {
         })
       }
 
-      record = await this.#patch(record, { currentStep: index })
+      record = await this.#patch(record, {
+        currentStep: index,
+        compensationErrors: [...errors],
+      })
     }
 
     await this.#patch(record, {
       status: errors.length === 0 ? "compensated" : "failed",
       error: reason,
+      compensationErrors: [...errors],
     })
 
     return errors
+  }
+
+  async #withCorrelation<T>(record: WorkflowRunRecord, fn: () => Promise<T> | T): Promise<T> {
+    if (record.correlation === null) return fn()
+    const existing = currentContext()
+    const context = createContext({
+      container: existing?.container as never,
+      scope: existing?.scope as never,
+      logger: this.#logger ?? existing?.logger ?? FALLBACK_LOGGER,
+      correlation: record.correlation,
+    })
+    return runInContext(context, () => fn())
   }
 
   #args(record: WorkflowRunRecord): WorkflowStepArgs<never> {
@@ -293,6 +329,10 @@ export class WorkflowEngine {
     return updated ?? { ...record, ...patch }
   }
 }
+
+const FALLBACK_LOGGER = {
+  child: () => FALLBACK_LOGGER,
+} as unknown as Logger
 
 function sleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve()

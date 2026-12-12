@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { connect as connectTcp, type Socket } from "node:net"
+import { connect as connectTcp, isIP, type Socket } from "node:net"
 import { type ConnectionOptions, connect as connectTls } from "node:tls"
 import { asString, encodeCommand, RespDecoder, RespError, type RespValue } from "./resp.js"
 
@@ -51,21 +51,28 @@ interface Pending {
 export class RedisClient {
   readonly #options: Required<Pick<RedisClientOptions, "host" | "port">> & RedisClientOptions
   #socket: Socket | undefined
+  #connectingSocket: Socket | undefined
   #decoder = new RespDecoder()
   #pending: Pending[] = []
   #connecting: Promise<void> | undefined
   #closed = false
   #reconnectAttempts = 0
+  #reconnectTimer: NodeJS.Timeout | undefined
   #subscriber: RedisClient | undefined
   #subscriptions: Map<string, Set<(message: string, channel: string) => void>> = new Map()
 
   constructor(options: RedisClientOptions = {}) {
     const fromUrl = options.url === undefined ? {} : parseRedisUrl(options.url)
+    const mergedTls =
+      typeof options.tls === "object" && options.tls !== null
+        ? options.tls
+        : (fromUrl.tls ?? options.tls)
     this.#options = {
       host: "127.0.0.1",
       port: 6379,
       ...options,
       ...fromUrl,
+      ...(mergedTls === undefined ? {} : { tls: mergedTls }),
     }
   }
 
@@ -88,40 +95,60 @@ export class RedisClient {
     const socket = this.#socket
     if (socket === undefined) throw new Error("Redis connection is not available.")
 
-    return new Promise<RespValue>((resolve, reject) => {
-      const maxPending = this.#options.maxPending ?? 10_000
-      if (this.#pending.length >= maxPending) {
-        reject(
-          new Error(`Redis pending-command limit (${maxPending}) reached; is the server hung?`),
-        )
-        return
-      }
-
-      const timeoutMs = this.#options.commandTimeoutMs ?? 5_000
-      const entry: Pending = {
-        resolve,
-        reject,
-        timer: setTimeout(() => {
-          reject(new Error(`Redis command timed out after ${timeoutMs}ms: ${String(parts[0])}`))
-          // A server that cannot answer within the deadline is treated as a broken
-          // connection: destroying the socket fails the other in-flight commands fast and
-          // hands recovery to the reconnect path, instead of every caller queueing up to
-          // serve its own full timeout against a hung peer.
-          socket.destroy()
-        }, timeoutMs),
-      }
-      entry.timer?.unref?.()
-
-      this.#pending.push(entry)
-      socket.write(encodeCommand(parts))
-    })
+    return this.#sendOnSocket(socket, parts)
   }
 
   /** Sends several commands in one write and awaits every reply, in order. */
   async pipeline(
     commands: readonly (readonly (string | number | Buffer)[])[],
   ): Promise<RespValue[]> {
-    return Promise.all(commands.map((parts) => this.command(...parts)))
+    if (commands.length === 0) return []
+    if (this.#closed) throw new Error("Redis client is closed.")
+    if (this.#socket === undefined) await this.connect()
+
+    const socket = this.#socket
+    if (socket === undefined) throw new Error("Redis connection is not available.")
+
+    const maxPending = this.#options.maxPending ?? 10_000
+    if (this.#pending.length + commands.length > maxPending) {
+      throw new Error(`Redis pending-command limit (${maxPending}) reached; is the server hung?`)
+    }
+
+    const timeoutMs = this.#options.commandTimeoutMs ?? 5_000
+    const entries: Pending[] = []
+    const promises = commands.map(
+      (parts) =>
+        new Promise<RespValue>((resolve, reject) => {
+          const entry: Pending = {
+            resolve,
+            reject,
+            timer: setTimeout(() => {
+              const index = this.#pending.indexOf(entry)
+              if (index !== -1) this.#pending.splice(index, 1)
+              reject(new Error(`Redis command timed out after ${timeoutMs}ms: ${String(parts[0])}`))
+              socket.destroy()
+            }, timeoutMs),
+          }
+          entry.timer?.unref?.()
+          entries.push(entry)
+          this.#pending.push(entry)
+        }),
+    )
+
+    const payload = Buffer.concat(commands.map((parts) => encodeCommand(parts)))
+    try {
+      socket.write(payload)
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error))
+      for (const entry of entries) {
+        const index = this.#pending.indexOf(entry)
+        if (index !== -1) this.#pending.splice(index, 1)
+        if (entry.timer !== undefined) clearTimeout(entry.timer)
+        entry.reject(err)
+      }
+    }
+
+    return Promise.all(promises)
   }
 
   /**
@@ -148,6 +175,33 @@ export class RedisClient {
     this.#subscriptions.set(channel, listeners)
 
     await this.#subscriber.command("SUBSCRIBE", channel)
+  }
+
+  /**
+   * Unsubscribes a listener (or all listeners when omitted) from a channel.
+   * Sends `UNSUBSCRIBE` once no listeners remain on the channel.
+   */
+  async unsubscribe(
+    channel: string,
+    listener?: (message: string, channel: string) => void,
+  ): Promise<void> {
+    const listeners = this.#subscriptions.get(channel)
+    if (listeners === undefined) return
+
+    if (listener === undefined) {
+      this.#subscriptions.delete(channel)
+    } else {
+      listeners.delete(listener)
+      if (listeners.size === 0) {
+        this.#subscriptions.delete(channel)
+      } else {
+        return
+      }
+    }
+
+    if (this.#subscriber !== undefined) {
+      await this.#subscriber.command("UNSUBSCRIBE", channel)
+    }
   }
 
   /**
@@ -182,7 +236,13 @@ export class RedisClient {
   /** Closes both connections. Pending commands are rejected. */
   async close(): Promise<void> {
     this.#closed = true
+    if (this.#reconnectTimer !== undefined) {
+      clearTimeout(this.#reconnectTimer)
+      this.#reconnectTimer = undefined
+    }
     await this.#subscriber?.close()
+    this.#connectingSocket?.destroy()
+    this.#connectingSocket = undefined
     this.#socket?.destroy()
     this.#socket = undefined
     this.#failPending(new Error("Redis client closed."))
@@ -190,22 +250,67 @@ export class RedisClient {
 
   #onPush: ((frame: RespValue[]) => void) | undefined
 
+  #sendOnSocket(socket: Socket, parts: readonly (string | number | Buffer)[]): Promise<RespValue> {
+    return new Promise<RespValue>((resolve, reject) => {
+      const maxPending = this.#options.maxPending ?? 10_000
+      if (this.#pending.length >= maxPending) {
+        reject(
+          new Error(`Redis pending-command limit (${maxPending}) reached; is the server hung?`),
+        )
+        return
+      }
+
+      const timeoutMs = this.#options.commandTimeoutMs ?? 5_000
+      const entry: Pending = {
+        resolve,
+        reject,
+        timer: setTimeout(() => {
+          const index = this.#pending.indexOf(entry)
+          if (index !== -1) this.#pending.splice(index, 1)
+          reject(new Error(`Redis command timed out after ${timeoutMs}ms: ${String(parts[0])}`))
+          // A server that cannot answer within the deadline is treated as a broken
+          // connection: destroying the socket fails the other in-flight commands fast and
+          // hands recovery to the reconnect path, instead of every caller queueing up to
+          // serve its own full timeout against a hung peer.
+          socket.destroy()
+        }, timeoutMs),
+      }
+      entry.timer?.unref?.()
+
+      this.#pending.push(entry)
+      try {
+        socket.write(encodeCommand(parts))
+      } catch (error) {
+        const index = this.#pending.indexOf(entry)
+        if (index !== -1) this.#pending.splice(index, 1)
+        if (entry.timer !== undefined) clearTimeout(entry.timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    })
+  }
+
   async #establish(): Promise<void> {
     if (this.#closed) throw new Error("Redis client is closed.")
 
-    await new Promise<void>((resolve, reject) => {
+    const socket = await new Promise<Socket>((resolve, reject) => {
       const tls = this.#options.tls
-      const socket =
+      const sock =
         tls === undefined || tls === false
           ? connectTcp({ host: this.#options.host, port: this.#options.port })
           : connectTls({
               host: this.#options.host,
               port: this.#options.port,
-              servername: this.#options.host,
+              ...(isIP(this.#options.host) === 0 ? { servername: this.#options.host } : {}),
               ...(tls === true ? {} : tls),
             })
+
+      this.#connectingSocket = sock
+      let settled = false
+
       const connectTimer = setTimeout(() => {
-        socket.destroy()
+        if (settled) return
+        settled = true
+        sock.destroy()
         reject(
           new Error(`Redis connection to ${this.#options.host}:${this.#options.port} timed out.`),
         )
@@ -214,39 +319,67 @@ export class RedisClient {
 
       const ready =
         this.#options.tls === undefined || this.#options.tls === false ? "connect" : "secureConnect"
-      socket.once(ready, () => {
+      sock.once(ready, () => {
+        if (settled) return
+        settled = true
         clearTimeout(connectTimer)
-        socket.setNoDelay(true)
-        socket.setKeepAlive(true, 30_000)
-        this.#socket = socket
+        sock.setNoDelay(true)
+        sock.setKeepAlive(true, 30_000)
         this.#decoder = new RespDecoder()
-        this.#reconnectAttempts = 0
-        resolve()
+        resolve(sock)
       })
 
-      socket.once("error", (error) => {
-        clearTimeout(connectTimer)
-        reject(error)
+      sock.on("error", (error) => {
+        if (!settled) {
+          settled = true
+          clearTimeout(connectTimer)
+          reject(error)
+        }
       })
 
-      socket.on("data", (chunk) => this.#onData(chunk))
-      socket.on("close", () => this.#onClose())
+      sock.on("data", (chunk) => this.#onData(chunk, sock))
+      sock.on("close", () => this.#onClose(sock))
     })
 
-    if (this.#options.password !== undefined) {
-      const credentials =
-        this.#options.username === undefined
-          ? [this.#options.password]
-          : [this.#options.username, this.#options.password]
-      await this.command("AUTH", ...credentials)
-    }
-    if (this.#options.database !== undefined && this.#options.database !== 0) {
-      await this.command("SELECT", this.#options.database)
+    try {
+      if (this.#options.password !== undefined) {
+        const credentials =
+          this.#options.username === undefined
+            ? [this.#options.password]
+            : [this.#options.username, this.#options.password]
+        await this.#sendOnSocket(socket, ["AUTH", ...credentials])
+      }
+      if (this.#options.database !== undefined && this.#options.database !== 0) {
+        await this.#sendOnSocket(socket, ["SELECT", this.#options.database])
+      }
+      if (this.#closed) {
+        socket.destroy()
+        throw new Error("Redis client is closed.")
+      }
+      if (this.#connectingSocket === socket) this.#connectingSocket = undefined
+      this.#socket = socket
+      this.#reconnectAttempts = 0
+    } catch (error) {
+      if (this.#connectingSocket === socket) this.#connectingSocket = undefined
+      socket.destroy()
+      throw error
     }
   }
 
-  #onData(chunk: Buffer): void {
-    for (const reply of this.#decoder.push(chunk)) {
+  #onData(chunk: Buffer, socket: Socket): void {
+    if (socket !== this.#socket && socket !== this.#connectingSocket) return
+
+    let replies: RespValue[]
+    try {
+      replies = this.#decoder.push(chunk)
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error))
+      this.#failPending(err)
+      socket.destroy()
+      return
+    }
+
+    for (const reply of replies) {
       // A push frame on a subscribed connection: ["message", channel, payload].
       if (
         Array.isArray(reply) &&
@@ -267,17 +400,30 @@ export class RedisClient {
     }
   }
 
-  #onClose(): void {
+  #onClose(socket: Socket): void {
+    if (this.#connectingSocket === socket) {
+      this.#connectingSocket = undefined
+      this.#failPending(new Error("Redis connection closed."))
+      return
+    }
+    if (this.#socket !== socket) return
+
     this.#socket = undefined
     this.#failPending(new Error("Redis connection closed."))
-    if (this.#closed) return
+    this.#scheduleReconnect()
+  }
+
+  #scheduleReconnect(): void {
+    if (this.#closed || this.#reconnectTimer !== undefined) return
 
     this.#reconnectAttempts += 1
     const attempts = this.#reconnectAttempts
     if (attempts > (this.#options.maxReconnectAttempts ?? Number.POSITIVE_INFINITY)) return
 
-    const delay = Math.min(this.#options.maxReconnectDelayMs ?? 2_000, 50 * 2 ** (attempts - 1))
-    const timer = setTimeout(() => {
+    const baseDelay = Math.min(this.#options.maxReconnectDelayMs ?? 2_000, 50 * 2 ** (attempts - 1))
+    const delay = Math.floor(baseDelay * (0.5 + Math.random() * 0.5))
+    this.#reconnectTimer = setTimeout(() => {
+      this.#reconnectTimer = undefined
       void this.connect()
         .then(async () => {
           // Re-establish subscribe mode after the connection came back.
@@ -287,9 +433,11 @@ export class RedisClient {
             }
           }
         })
-        .catch(() => undefined)
+        .catch(() => {
+          this.#scheduleReconnect()
+        })
     }, delay)
-    timer.unref?.()
+    this.#reconnectTimer.unref?.()
   }
 
   #resubscribeChannels(): readonly string[] {
@@ -332,9 +480,13 @@ function shaOf(script: string): string {
 
 function parseRedisUrl(url: string): Partial<RedisClientOptions> {
   const parsed = new URL(url)
+  const rawHost =
+    parsed.hostname.startsWith("[") && parsed.hostname.endsWith("]")
+      ? parsed.hostname.slice(1, -1)
+      : parsed.hostname
   const database = parsed.pathname.length > 1 ? Number(parsed.pathname.slice(1)) : undefined
   return {
-    host: parsed.hostname === "" ? "127.0.0.1" : parsed.hostname,
+    host: rawHost === "" ? "127.0.0.1" : rawHost,
     port: parsed.port === "" ? 6379 : Number(parsed.port),
     ...(parsed.protocol === "rediss:" ? { tls: true } : {}),
     ...(parsed.username === "" || parsed.username === "default"

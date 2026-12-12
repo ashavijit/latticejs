@@ -1,5 +1,5 @@
 import type { Logger } from "@latticejs/core"
-import { TransactionReadOnly, TransactionSettled } from "./errors.js"
+import { DatabaseError, TransactionReadOnly, TransactionSettled } from "./errors.js"
 import type {
   IsolationLevel,
   QueryResult,
@@ -62,8 +62,41 @@ export async function runTransaction<T>(
 
   const onCommit: (() => void | Promise<void>)[] = []
   const onRollback: ((error: unknown) => void | Promise<void>)[] = []
+  const timeoutMs = options.timeoutMs
+  const deadline = timeoutMs !== undefined && timeoutMs > 0 ? Date.now() + timeoutMs : undefined
 
-  const build = (id: string, depth: number, settled: () => boolean): Transaction => ({
+  const checkTimeout = (txId: string): void => {
+    if (deadline !== undefined && Date.now() >= deadline) {
+      throw new DatabaseError(`Transaction ${txId} timed out after ${timeoutMs}ms.`, {
+        details: { transaction: txId, timeoutMs },
+      })
+    }
+  }
+
+  const runRollbackHooks = async (
+    txId: string,
+    hooks: readonly ((error: unknown) => void | Promise<void>)[],
+    cause: unknown,
+  ): Promise<void> => {
+    for (const hook of hooks) {
+      try {
+        await hook(cause)
+      } catch (hookError) {
+        options.logger?.error("Rollback hook failed", {
+          transaction: txId,
+          error: hookError instanceof Error ? hookError.message : String(hookError),
+        })
+      }
+    }
+  }
+
+  const build = (
+    id: string,
+    depth: number,
+    settled: () => boolean,
+    commitHooks: (() => void | Promise<void>)[],
+    rollbackHooks: ((error: unknown) => void | Promise<void>)[],
+  ): Transaction => ({
     id,
     depth,
     isolation,
@@ -74,52 +107,90 @@ export async function runTransaction<T>(
 
     async execute<R>(statement: Statement): Promise<QueryResult<R>> {
       if (settled()) throw settledError(id, "execute a statement")
+      checkTimeout(id)
       if (readOnly && isWrite(statement.text)) throw new TransactionReadOnly(id, statement.text)
       return driver.execute<R>(statement)
     },
 
     async nested<R>(nestedFn: (tx: Transaction) => Promise<R>): Promise<R> {
       if (settled()) throw settledError(id, "open a nested transaction")
+      checkTimeout(id)
 
       const name = `sp_${depth + 1}_${nextId().replace(/\W/g, "")}`
       await driver.savepoint(name)
 
       let nestedSettled = false
-      const child = build(name, depth + 1, () => nestedSettled)
+      const childCommit: (() => void | Promise<void>)[] = []
+      const childRollback: ((error: unknown) => void | Promise<void>)[] = []
+      const child = build(
+        name,
+        depth + 1,
+        () => settled() || nestedSettled,
+        childCommit,
+        childRollback,
+      )
       driver.attach?.(child)
 
       try {
         const result = await nestedFn(child)
         await driver.releaseSavepoint(name)
-        nestedSettled = true
+        commitHooks.push(...childCommit)
+        rollbackHooks.push(...childRollback)
         return result
       } catch (error) {
         await driver.rollbackTo(name)
-        nestedSettled = true
+        await runRollbackHooks(name, childRollback, error)
         throw error
+      } finally {
+        nestedSettled = true
       }
     },
 
     onCommit(hook) {
       if (settled()) throw settledError(id, "register a commit hook")
-      onCommit.push(hook)
+      commitHooks.push(hook)
     },
 
     onRollback(hook) {
       if (settled()) throw settledError(id, "register a rollback hook")
-      onRollback.push(hook)
+      rollbackHooks.push(hook)
     },
   })
 
   const id = nextId()
   let settled = false
-  const transaction = build(id, 0, () => settled)
+  let begun = false
+  let timer: NodeJS.Timeout | undefined
+  const transaction = build(id, 0, () => settled, onCommit, onRollback)
   driver.attach?.(transaction)
 
-  await driver.begin({ isolation, readOnly })
-
   try {
-    const result = await fn(transaction)
+    await driver.begin({ isolation, readOnly })
+    begun = true
+
+    const run = fn(transaction)
+    const result =
+      timeoutMs !== undefined && timeoutMs > 0
+        ? await Promise.race([
+            run,
+            new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(() => {
+                reject(
+                  new DatabaseError(`Transaction ${id} timed out after ${timeoutMs}ms.`, {
+                    details: { transaction: id, timeoutMs },
+                  }),
+                )
+              }, timeoutMs)
+              timer.unref?.()
+            }),
+          ])
+        : await run
+
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+
     await driver.commit()
     settled = true
 
@@ -136,7 +207,12 @@ export async function runTransaction<T>(
 
     return result
   } catch (error) {
-    if (!settled) {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+
+    if (begun && !settled) {
       try {
         await driver.rollback()
       } catch (rollbackError) {
@@ -147,20 +223,12 @@ export async function runTransaction<T>(
       }
       settled = true
 
-      for (const hook of onRollback) {
-        try {
-          await hook(error)
-        } catch (hookError) {
-          options.logger?.error("Rollback hook failed", {
-            transaction: id,
-            error: hookError instanceof Error ? hookError.message : String(hookError),
-          })
-        }
-      }
+      await runRollbackHooks(id, onRollback, error)
     }
 
     throw error
   } finally {
+    if (timer !== undefined) clearTimeout(timer)
     driver.release()
   }
 }

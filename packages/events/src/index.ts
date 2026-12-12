@@ -34,6 +34,7 @@ export {
   type JobQueueOptions,
   type JobRecord,
   type JobStatus,
+  type RecoverOptions,
   type WorkerOptions,
 } from "./job-queue.js"
 export { InMemoryRepository } from "./memory-repository.js"
@@ -60,6 +61,7 @@ export {
 } from "./workflow.js"
 export {
   type StartOptions,
+  type StepAttemptStatus,
   WorkflowEngine,
   type WorkflowEngineOptions,
   WorkflowFailed,

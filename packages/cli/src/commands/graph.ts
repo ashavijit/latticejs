@@ -101,10 +101,11 @@ function toTree(graph: ApplicationGraph): string {
 }
 
 function toMermaid(graph: ApplicationGraph): string {
+  const id = createIdMapper()
   const lines = ["graph TD"]
 
   for (const module of graph.modules) {
-    lines.push(`  ${id(module.id)}["${module.name}"]`)
+    lines.push(`  ${id(module.id)}["${escapeLabel(module.name)}"]`)
   }
 
   for (const edge of graph.dependencies) {
@@ -116,10 +117,11 @@ function toMermaid(graph: ApplicationGraph): string {
 }
 
 function toDot(graph: ApplicationGraph): string {
+  const id = createIdMapper()
   const lines = ["digraph application {", '  rankdir="LR";', "  node [shape=box];"]
 
   for (const provider of graph.providers) {
-    lines.push(`  ${id(provider.id)} [label="${provider.name}"];`)
+    lines.push(`  ${id(provider.id)} [label="${escapeLabel(provider.name)}"];`)
   }
 
   for (const edge of graph.dependencies) {
@@ -131,6 +133,25 @@ function toDot(graph: ApplicationGraph): string {
   return lines.join("\n")
 }
 
-function id(value: string): string {
-  return value.replace(/[^A-Za-z0-9_]/g, "_")
+function escapeLabel(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+}
+
+function createIdMapper(): (raw: string) => string {
+  const assigned = new Map<string, string>()
+  const used = new Set<string>()
+  return (raw: string): string => {
+    const existing = assigned.get(raw)
+    if (existing !== undefined) return existing
+    const base = raw.replace(/[^A-Za-z0-9_]/g, "_")
+    let candidate = base
+    let suffix = 2
+    while (used.has(candidate)) {
+      candidate = `${base}_${suffix}`
+      suffix += 1
+    }
+    assigned.set(raw, candidate)
+    used.add(candidate)
+    return candidate
+  }
 }

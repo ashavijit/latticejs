@@ -192,12 +192,17 @@ export function getPager(page: DocPage): {
 export function getHeadings(source: string): readonly Heading[] {
   const withoutCode = source.replace(/```[\s\S]*?```/g, "")
   const headings: Heading[] = []
+  const seen = new Map<string, number>()
 
   for (const line of withoutCode.split("\n")) {
     const match = /^(#{2,3})\s+(.+?)\s*$/.exec(line)
     if (match === null) continue
     const text = stripInline(match[2] as string)
-    headings.push({ depth: (match[1] as string).length as 2 | 3, text, id: slugify(text) })
+    const base = slugify(text)
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    const id = count === 0 ? base : `${base}-${count}`
+    headings.push({ depth: (match[1] as string).length as 2 | 3, text, id })
   }
 
   return headings

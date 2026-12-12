@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs"
-import { join, relative } from "node:path"
-import { serializeGraph } from "@latticejs/core"
+import { isAbsolute, join, relative } from "node:path"
+import { normalizeGraph, serializeGraph } from "@latticejs/core"
 import { defineCommand, ExitCode } from "../command.js"
 import { buildMetadata, METADATA_FILE, renderMetadata } from "../metadata/app-metadata.js"
 import { inspectProject, loadProject } from "../project/project.js"
@@ -49,7 +49,7 @@ export const buildCommand = defineCommand({
     }
 
     const outDir = (args.flags["outDir"] as string | undefined) ?? project.outDir
-    const resolved = outDir.startsWith("/") ? outDir : join(project.root, outDir)
+    const resolved = isAbsolute(outDir) ? outDir : join(project.root, outDir)
     mkdirSync(resolved, { recursive: true })
 
     const artifacts: { file: string; bytes: number }[] = []
@@ -60,10 +60,11 @@ export const buildCommand = defineCommand({
       artifacts.push({ file: relative(project.root, path), bytes: Buffer.byteLength(contents) })
     }
 
-    write("graph.json", `${serializeGraph(graph)}\n`)
-    write("routes.json", `${JSON.stringify(graph.routes, null, 2)}\n`)
-    write("providers.json", `${JSON.stringify(graph.providers, null, 2)}\n`)
-    write("schemas.json", `${JSON.stringify(collectSchemas(graph), null, 2)}\n`)
+    const normalized = normalizeGraph(graph)
+    write("graph.json", `${serializeGraph(normalized)}\n`)
+    write("routes.json", `${JSON.stringify(normalized.routes, null, 2)}\n`)
+    write("providers.json", `${JSON.stringify(normalized.providers, null, 2)}\n`)
+    write("schemas.json", `${JSON.stringify(collectSchemas(normalized), null, 2)}\n`)
 
     if (args.flags["metadata"] !== false) {
       const metadata = buildMetadata({
@@ -103,20 +104,31 @@ export const buildCommand = defineCommand({
 
 /** Contract names referenced by routes, grouped by where they are used. */
 function collectSchemas(graph: {
-  routes: readonly { id: string; contracts: Readonly<Record<string, string>> }[]
+  routes: readonly { id: string; contracts: Readonly<Record<string, string | undefined>> }[]
 }): Record<string, unknown> {
-  const byName: Record<string, { usedBy: string[]; positions: string[] }> = {}
+  const byName = new Map<string, { usedBy: string[]; positions: string[] }>()
 
   for (const route of graph.routes) {
     for (const [position, name] of Object.entries(route.contracts)) {
-      const entry = byName[name] ?? { usedBy: [], positions: [] }
-      entry.usedBy.push(route.id)
+      if (name === undefined) continue
+      const entry = byName.get(name) ?? { usedBy: [], positions: [] }
+      if (!entry.usedBy.includes(route.id)) entry.usedBy.push(route.id)
       if (!entry.positions.includes(position)) entry.positions.push(position)
-      byName[name] = entry
+      byName.set(name, entry)
     }
   }
 
-  return byName
+  return Object.fromEntries(
+    [...byName.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([name, entry]) => [
+        name,
+        {
+          usedBy: [...entry.usedBy].sort(),
+          positions: [...entry.positions].sort(),
+        },
+      ]),
+  )
 }
 
 function formatBytes(bytes: number): string {
