@@ -1,6 +1,6 @@
 {
   "name": "latticejs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Meta-package: the LatticeJS runtime in one install (core + http + data).",
   "type": "module",
   "license": "MIT",
