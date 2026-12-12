@@ -209,7 +209,9 @@ describe.skipIf(PG_URL === undefined)("against real PostgreSQL", () => {
         "occurredAt" text NOT NULL,
         "correlation" jsonb,
         "deliveredAt" text,
-        "attempts" integer NOT NULL DEFAULT 0
+        "attempts" integer NOT NULL DEFAULT 0,
+        "failedAt" text,
+        "lastError" text
       )`,
     })
   })
