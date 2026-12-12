@@ -42,7 +42,7 @@
     "@latticejs/core": "workspace:*",
     "@latticejs/data": "workspace:*",
     "@latticejs/events": "workspace:*",
-    "tsup": "^8.3.5",
-    "typescript": "^5.6.3"
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
   }
 }
