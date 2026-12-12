@@ -1,6 +1,6 @@
 import { GeistSans } from "geist/font/sans"
-import { IBM_Plex_Mono, JetBrains_Mono } from "next/font/google"
 import type { Metadata } from "next"
+import { IBM_Plex_Mono, JetBrains_Mono } from "next/font/google"
 import type { ReactNode } from "react"
 import { CommandPalette } from "@/components/site/command-palette"
 import { Footer } from "@/components/site/footer"

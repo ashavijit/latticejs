@@ -67,7 +67,9 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
         ) : null}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 21, color: "#b8b3b0" }}>
+      <div
+        style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 21, color: "#b8b3b0" }}
+      >
         {meta.map((entry, index) => (
           <div key={entry as string} style={{ display: "flex", alignItems: "center", gap: 20 }}>
             {index > 0 ? <div style={{ color: "#4d4947" }}>·</div> : null}

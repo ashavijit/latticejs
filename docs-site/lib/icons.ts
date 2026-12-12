@@ -2,13 +2,13 @@ import {
   Boxes,
   FileCode2,
   GitBranch,
+  type LucideIcon,
   Network,
   Radio,
   Route,
   ScrollText,
   Stethoscope,
   Terminal,
-  type LucideIcon,
 } from "lucide-react"
 
 /**

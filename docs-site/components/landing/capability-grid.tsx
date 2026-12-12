@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react"
 import { Card } from "@/components/ui/card"
-import { RichText } from "@/components/ui/rich-text"
 import { Reveal } from "@/components/ui/reveal"
+import { RichText } from "@/components/ui/rich-text"
 import { iconFor } from "@/lib/icons"
 import { capabilities } from "@/lib/landing"
 

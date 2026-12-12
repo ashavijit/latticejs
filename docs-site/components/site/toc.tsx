@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import type { Heading } from "@/lib/content"
 import { Eyebrow } from "@/components/ui/mono"
+import type { Heading } from "@/lib/content"
 import { cn } from "@/lib/utils"
 
 /**

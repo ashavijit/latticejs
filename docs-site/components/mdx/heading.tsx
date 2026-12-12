@@ -21,7 +21,9 @@ export function Heading({
   const copy = async (): Promise<void> => {
     if (id === undefined) return
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#${id}`)
+      await navigator.clipboard.writeText(
+        `${window.location.origin}${window.location.pathname}#${id}`,
+      )
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)
     } catch {

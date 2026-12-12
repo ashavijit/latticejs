@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
-import { RichText } from "@/components/ui/rich-text"
 import { Reveal } from "@/components/ui/reveal"
+import { RichText } from "@/components/ui/rich-text"
 import { VISUALS } from "@/components/visuals"
 import { showcases } from "@/lib/landing"
 

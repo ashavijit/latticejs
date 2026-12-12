@@ -49,7 +49,15 @@ export const SECTIONS: readonly SectionConfig[] = [
     slug: "guides",
     label: "Guides",
     blurb: "How the framework is built, tested, released and extended.",
-    order: ["FRAMEWORK-GUIDE", "API-DESIGN", "CODEGUIDE", "TESTING", "PERFORMANCE", "RELEASE", "CONTRIBUTING"],
+    order: [
+      "FRAMEWORK-GUIDE",
+      "API-DESIGN",
+      "CODEGUIDE",
+      "TESTING",
+      "PERFORMANCE",
+      "RELEASE",
+      "CONTRIBUTING",
+    ],
   },
   {
     slug: "plan",
@@ -231,7 +239,8 @@ export function resolveDocHref(target: string): string | undefined {
     pages.find((page) => page.filePath.replace(/\\/g, "/").toLowerCase().endsWith(suffix)) ??
     pages.find(
       (page) =>
-        page.filePath.split("/").pop()?.toLowerCase() === normalized.split("/").pop()?.toLowerCase(),
+        page.filePath.split("/").pop()?.toLowerCase() ===
+        normalized.split("/").pop()?.toLowerCase(),
     )
 
   if (match === undefined) return undefined

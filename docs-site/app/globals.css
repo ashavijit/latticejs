@@ -40,10 +40,12 @@
   --color-metric-green: var(--metric-green);
 
   --font-geist: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-mono-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
+  --font-mono:
+    var(--font-mono-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
     "Liberation Mono", monospace;
   /* Code blocks: one font that covers ASCII and box-drawing alike. */
-  --font-code: var(--font-code-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
+  --font-code:
+    var(--font-code-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
     "Liberation Mono", monospace;
 
   --text-caption: 12px;
@@ -93,15 +95,10 @@
 @font-face {
   font-family: "Mono Box Drawing";
   src:
-    local("Menlo"),
-    local("DejaVu Sans Mono"),
-    local("Consolas"),
-    local("Liberation Mono"),
-    local("Noto Sans Mono"),
-    local("Courier New");
+    local("Menlo"), local("DejaVu Sans Mono"), local("Consolas"), local("Liberation Mono"),
+    local("Noto Sans Mono"), local("Courier New");
   unicode-range:
-    U+2190-21FF, U+2200-22FF, U+2500-257F, U+2580-259F, U+25A0-25FF, U+2600-26FF,
-    U+2713-271F;
+    U+2190-21FF, U+2200-22FF, U+2500-257F, U+2580-259F, U+25A0-25FF, U+2600-26FF, U+2713-271F;
 }
 
 /* Dark is the default and the design's home key. */
@@ -372,11 +369,7 @@
       rgba(238, 96, 24, 0.42) 24%,
       rgba(238, 96, 24, 0) 58%
     ),
-    radial-gradient(
-      85% 70% at 92% 6%,
-      rgba(160, 202, 146, 0.2) 0%,
-      rgba(160, 202, 146, 0) 62%
-    ),
+    radial-gradient(85% 70% at 92% 6%, rgba(160, 202, 146, 0.2) 0%, rgba(160, 202, 146, 0) 62%),
     radial-gradient(130% 115% at 50% 122%, #24201d 0%, #16130f 52%, #0d0d0d 100%);
   background-size: cover;
 

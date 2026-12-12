@@ -16,6 +16,7 @@ export function TopNav() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close mobile menu on route change.
   useEffect(() => setOpen(false), [pathname])
 
   return (
@@ -84,7 +85,10 @@ export function TopNav() {
           <ul className="flex flex-col gap-3">
             {navLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-body-sm uppercase text-ink-muted hover:text-ink">
+                <Link
+                  href={link.href}
+                  className="text-body-sm uppercase text-ink-muted hover:text-ink"
+                >
                   {link.label}
                 </Link>
               </li>
