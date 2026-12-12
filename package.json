@@ -16,6 +16,7 @@
     "lint": "biome lint .",
     "format": "biome format . --write",
     "changeset": "changeset",
+    "version-packages": "changeset version && node scripts/generate-changelog.mjs",
     "changelog:sync": "node scripts/generate-changelog.mjs",
     "release": "turbo run build && changeset publish",
     "prepare": "git config core.hooksPath .githooks || true",
