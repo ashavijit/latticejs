@@ -1,5 +1,5 @@
-import { dto, integer, string, uuid } from "@latticejs/data"
-import { defineQueue, event } from "@latticejs/events"
+import { dto, integer, string, uuid } from "latticejs-data"
+import { defineQueue, event } from "latticejs-events"
 
 export const CreateOrderDto = dto(
   {

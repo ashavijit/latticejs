@@ -358,7 +358,7 @@ export class Application {
           ? "The application declares controllers but no transport is registered."
           : "The application has no transport to listen on.",
         {
-          fix: "Add `HttpModule.forRoot({ port: 3000 })` to your root module's imports, or install @latticejs/http.",
+          fix: "Add `HttpModule.forRoot({ port: 3000 })` to your root module's imports, or install latticejs-http.",
         },
       )
     }

@@ -21,7 +21,7 @@ Never add a route before its DTOs exist. One file per contract group, in the own
 
 ```ts
 // src/modules/users/user-dto.ts
-import { date, dto, email, number, string, uuid, type Infer } from "@latticejs/data/dto"
+import { date, dto, email, number, string, uuid, type Infer } from "latticejs-data/dto"
 
 export const UserIdDTO = dto("UserId", { id: uuid(7) })
 
@@ -56,9 +56,9 @@ Both lower to the same `RouteNode`. Match the surrounding module's style.
 
 ```ts
 // src/modules/users/user-controller.ts
-import { Inject } from "@latticejs/core"
+import { Inject } from "latticejs-core"
 import { Body, Controller, Ctx, Get, Param, Post, Query, Use,
-         type RequestContext, rateLimit, transaction } from "@latticejs/http"
+         type RequestContext, rateLimit, transaction } from "latticejs-http"
 import { UserService } from "./user-service.js"
 import { CreateUserDTO, UserDTO, UserIdDTO, type CreateUser } from "./user-dto.js"
 
@@ -87,7 +87,7 @@ Register the controller in the module's `controllers` array — never in `provid
 
 ```ts
 // src/modules/users/user-routes.ts
-import { createRouter, handler, rateLimit, transaction, validate } from "@latticejs/http"
+import { createRouter, handler, rateLimit, transaction, validate } from "latticejs-http"
 import { UserService } from "./user-service.js"
 import { CreateUserDTO, ExpandDTO, UserDTO, UserIdDTO } from "./user-dto.js"
 
@@ -169,7 +169,7 @@ pnpm lattice routes --verbose
 
 ```ts
 // src/modules/users/user-errors.ts
-import { AppError } from "@latticejs/core"
+import { AppError } from "latticejs-core"
 
 export class UserNotFound extends AppError {
   override readonly code = "USER_NOT_FOUND"
@@ -224,8 +224,8 @@ under 40 ms per boot.
 ```ts
 // test/users/create-user.test.ts
 import { expect, it } from "vitest"
-import { createTestApp, override } from "@latticejs/core/testing"
-import { httpTestClient } from "@latticejs/http/testing"
+import { createTestApp, override } from "latticejs-core/testing"
+import { httpTestClient } from "latticejs-http/testing"
 import { AppModule } from "../../src/app-module.js"
 import { UserRepository } from "../../src/modules/users/user-repository.js"
 import { InMemoryUserRepository } from "../support/in-memory-user-repository.js"

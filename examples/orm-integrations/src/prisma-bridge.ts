@@ -1,5 +1,5 @@
-import type { Repository } from "@latticejs/data"
-import type { EventInstance, OutboxRecord } from "@latticejs/events"
+import type { Repository } from "latticejs-data"
+import type { EventInstance, OutboxRecord } from "latticejs-events"
 
 export interface PrismaTxClientLike {
   $executeRawUnsafe?(query: string, ...values: unknown[]): Promise<number>

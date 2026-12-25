@@ -38,13 +38,13 @@ importers:
 
   adapters/bun:
     devDependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../../packages/http
       tsup:
@@ -60,18 +60,18 @@ importers:
         specifier: ^5.1.0
         version: 5.3.0
     devDependencies:
-      '@latticejs/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@latticejs/data':
-        specifier: workspace:*
-        version: link:../../packages/data
-      '@latticejs/http':
-        specifier: workspace:*
-        version: link:../../packages/http
       '@types/express':
         specifier: ^5.0.0
         version: 5.0.6
+      latticejs-core:
+        specifier: workspace:*
+        version: link:../../packages/core
+      latticejs-data:
+        specifier: workspace:*
+        version: link:../../packages/data
+      latticejs-http:
+        specifier: workspace:*
+        version: link:../../packages/http
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(postcss@8.5.26)(tsx@4.23.12)(typescript@5.9.3)
@@ -85,16 +85,16 @@ importers:
         specifier: ^5.0.0
         version: 5.12.1
     devDependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/events':
+      latticejs-events:
         specifier: workspace:*
         version: link:../../packages/events
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../../packages/http
       tsup:
@@ -106,13 +106,13 @@ importers:
 
   adapters/kafka:
     devDependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/events':
+      latticejs-events:
         specifier: workspace:*
         version: link:../../packages/events
       tsup:
@@ -124,16 +124,16 @@ importers:
 
   adapters/nats:
     devDependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/events':
+      latticejs-events:
         specifier: workspace:*
         version: link:../../packages/events
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../../packages/http
       tsup:
@@ -149,21 +149,21 @@ importers:
         specifier: ^8.13.1
         version: 8.23.0
     devDependencies:
-      '@latticejs/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@latticejs/data':
-        specifier: workspace:*
-        version: link:../../packages/data
-      '@latticejs/events':
-        specifier: workspace:*
-        version: link:../../packages/events
-      '@latticejs/http':
-        specifier: workspace:*
-        version: link:../../packages/http
       '@types/pg':
         specifier: ^8.11.10
         version: 8.23.1
+      latticejs-core:
+        specifier: workspace:*
+        version: link:../../packages/core
+      latticejs-data:
+        specifier: workspace:*
+        version: link:../../packages/data
+      latticejs-events:
+        specifier: workspace:*
+        version: link:../../packages/events
+      latticejs-http:
+        specifier: workspace:*
+        version: link:../../packages/http
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(postcss@8.5.26)(tsx@4.23.12)(typescript@5.9.3)
@@ -173,13 +173,13 @@ importers:
 
   adapters/redis:
     devDependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/events':
+      latticejs-events:
         specifier: workspace:*
         version: link:../../packages/events
       tsup:
@@ -191,13 +191,13 @@ importers:
 
   adapters/sqs:
     devDependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/events':
+      latticejs-events:
         specifier: workspace:*
         version: link:../../packages/events
       tsup:
@@ -209,109 +209,109 @@ importers:
 
   benchmarks:
     dependencies:
-      '@latticejs/core':
-        specifier: workspace:*
-        version: link:../packages/core
-      '@latticejs/data':
-        specifier: workspace:*
-        version: link:../packages/data
-      '@latticejs/http':
-        specifier: workspace:*
-        version: link:../packages/http
       autocannon:
         specifier: ^7.15.0
         version: 7.15.0
       fastify:
         specifier: ^5.12.1
         version: 5.12.1
+      latticejs-core:
+        specifier: workspace:*
+        version: link:../packages/core
+      latticejs-data:
+        specifier: workspace:*
+        version: link:../packages/data
+      latticejs-http:
+        specifier: workspace:*
+        version: link:../packages/http
 
   examples/event-driven:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/events':
+      latticejs-events:
         specifier: workspace:*
         version: link:../../packages/events
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../../packages/http
     devDependencies:
-      '@latticejs/cli':
+      latticejs-cli:
         specifier: workspace:*
         version: link:../../packages/cli
-      '@latticejs/devtools':
+      latticejs-devtools:
         specifier: workspace:*
         version: link:../../packages/devtools
 
   examples/orm-integrations:
     dependencies:
-      '@latticejs/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@latticejs/data':
-        specifier: workspace:*
-        version: link:../../packages/data
-      '@latticejs/events':
-        specifier: workspace:*
-        version: link:../../packages/events
       drizzle-orm:
         specifier: ^0.44.0
         version: 0.44.7(@types/pg@8.23.1)(kysely@0.28.21)(pg@8.23.0)
       kysely:
         specifier: ^0.28.0
         version: 0.28.21
+      latticejs-core:
+        specifier: workspace:*
+        version: link:../../packages/core
+      latticejs-data:
+        specifier: workspace:*
+        version: link:../../packages/data
+      latticejs-events:
+        specifier: workspace:*
+        version: link:../../packages/events
 
   examples/rest-api:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../../packages/http
     devDependencies:
-      '@latticejs/cli':
+      latticejs-cli:
         specifier: workspace:*
         version: link:../../packages/cli
 
   examples/saas:
     dependencies:
-      '@latticejs/adapter-postgres':
+      latticejs-adapter-postgres:
         specifier: workspace:*
         version: link:../../adapters/postgres
-      '@latticejs/adapter-redis':
+      latticejs-adapter-redis:
         specifier: workspace:*
         version: link:../../adapters/redis
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../../packages/core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../../packages/data
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../../packages/http
     devDependencies:
-      '@latticejs/cli':
+      latticejs-cli:
         specifier: workspace:*
         version: link:../../packages/cli
-      '@latticejs/devtools':
+      latticejs-devtools:
         specifier: workspace:*
         version: link:../../packages/devtools
 
   packages/cli:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../core
-      '@latticejs/devtools':
+      latticejs-devtools:
         specifier: workspace:*
         version: link:../devtools
     devDependencies:
@@ -333,7 +333,7 @@ importers:
 
   packages/data:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -346,7 +346,7 @@ importers:
 
   packages/devtools:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -359,10 +359,10 @@ importers:
 
   packages/events:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../data
     devDependencies:
@@ -375,10 +375,10 @@ importers:
 
   packages/http:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../data
     devDependencies:
@@ -391,13 +391,13 @@ importers:
 
   packages/latticejs:
     dependencies:
-      '@latticejs/core':
+      latticejs-core:
         specifier: workspace:*
         version: link:../core
-      '@latticejs/data':
+      latticejs-data:
         specifier: workspace:*
         version: link:../data
-      '@latticejs/http':
+      latticejs-http:
         specifier: workspace:*
         version: link:../http
     devDependencies:

@@ -97,7 +97,7 @@ in either direction.
 **Public API**
 
 ```ts
-import { analyze } from "@latticejs/devtools"
+import { analyze } from "latticejs-devtools"
 
 const result = await analyze({
   tsconfig: "./tsconfig.json",
@@ -394,7 +394,7 @@ container — one `container.resolve()` implementation, two ways of populating i
 
 ```ts
 // dist/runtime.js (generated, abridged)
-import { bootAot } from "@latticejs/core/runtime"
+import { bootAot } from "latticejs-core/runtime"
 import { UserService } from "./src/users/user-service.js"
 import { UserController } from "./src/users/user-controller.js"
 
@@ -812,7 +812,7 @@ tools/registry/                                       static index generator for
 ```json
 {
   "manifestVersion": 1,
-  "name": "@latticejs/adapter-postgres",
+  "name": "latticejs-adapter-postgres",
   "displayName": "PostgreSQL",
   "description": "PostgreSQL DatabaseAdapter with transactions, savepoints and health checks.",
   "version": "2.1.0",
@@ -855,7 +855,7 @@ disabled per-project like any other rule.
 The registry is a static site generated from npm: packages with a `lattice-plugin` keyword and a
 valid manifest are indexed by category (database, cache, transport, http-adapter, auth,
 observability, storage, other), with compatibility, download counts and verification status.
-`lattice generate` learns no new subcommand; installation stays `pnpm add @latticejs/adapter-x`
+`lattice generate` learns no new subcommand; installation stays `pnpm add latticejs-adapter-x`
 followed by `app.use(x())`, which is already the documented plugin flow.
 
 **Tests**
@@ -928,7 +928,7 @@ three people.
       providers, routes and CLI commands; the registry index generates deterministically.
 - [ ] No new top-level CLI command was added — the surface is still the one in CANON §13, extended
       only by flags.
-- [ ] `@latticejs/devtools` still imports only `@latticejs/core`; the dependency lint is green.
+- [ ] `latticejs-devtools` still imports only `latticejs-core`; the dependency lint is green.
 - [ ] Coverage: `devtools` ≥ 80 % lines; every artifact schema change carries a Changeset.
 - [ ] `docs/guides/graph.md`, `docs/guides/doctor.md` (one section per rule) and
       `docs/guides/plugins.md` are published on the docs site.

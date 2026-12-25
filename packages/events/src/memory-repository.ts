@@ -1,4 +1,4 @@
-import type { Repository, Row, Transaction } from "@latticejs/data"
+import type { Repository, Row, Transaction } from "latticejs-data"
 
 /**
  * A `Map`-backed repository for tests and single-process deployments — the default store

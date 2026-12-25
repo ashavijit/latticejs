@@ -1,6 +1,6 @@
 {
   "name": "latticejs",
-  "version": "0.3.0",
+  "version": "0.1.0",
   "description": "Meta-package: the LatticeJS runtime in one install (core + http + data).",
   "type": "module",
   "license": "MIT",
@@ -45,9 +45,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@latticejs/core": "workspace:*",
-    "@latticejs/data": "workspace:*",
-    "@latticejs/http": "workspace:*"
+    "latticejs-core": "workspace:*",
+    "latticejs-data": "workspace:*",
+    "latticejs-http": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

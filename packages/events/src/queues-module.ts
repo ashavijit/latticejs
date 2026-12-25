@@ -7,8 +7,8 @@ import {
   type Plugin,
   queueId,
   token,
-} from "@latticejs/core"
-import type { Repository } from "@latticejs/data"
+} from "latticejs-core"
+import type { Repository } from "latticejs-data"
 import {
   type AsyncApiSchemaContribution,
   buildAsyncApiDocument,

@@ -1,4 +1,4 @@
-import type { EventBus, EventInstance } from "@latticejs/events"
+import type { EventBus, EventInstance } from "latticejs-events"
 
 export interface KafkaMessage {
   readonly key?: string | Buffer | null

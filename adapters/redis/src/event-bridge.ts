@@ -1,4 +1,4 @@
-import type { EventBus, EventInstance } from "@latticejs/events"
+import type { EventBus, EventInstance } from "latticejs-events"
 import { RedisClient, type RedisClientOptions } from "./client.js"
 
 export interface RedisEventBridgeOptions extends RedisClientOptions {

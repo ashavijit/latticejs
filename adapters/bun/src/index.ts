@@ -1,4 +1,4 @@
-import type { TransportAddress } from "@latticejs/core"
+import type { TransportAddress } from "latticejs-core"
 import type {
   AdapterOptions,
   CookieAttributes,
@@ -9,14 +9,14 @@ import type {
   ListenOptions,
   QueryValue,
   ResponseBody,
-} from "@latticejs/http"
+} from "latticejs-http"
 import {
   clientAddress,
   isBodyless,
   normalizePath,
   parseQuery,
   serializeCookie,
-} from "@latticejs/http"
+} from "latticejs-http"
 
 /** Minimal structural surface of `Bun.Server` so Node typechecking stays dependency-free. */
 export interface BunServerLike {

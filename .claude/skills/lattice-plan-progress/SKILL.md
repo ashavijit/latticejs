@@ -48,7 +48,7 @@ A checkbox is ticked only when it is independently verifiable. Verification by c
 
 | Box | Verified by |
 | --- | --- |
-| A file in the **Files** list | The file exists at that exact path **and** is exported/reachable **and** the package still builds: `pnpm build --filter @latticejs/<pkg>` |
+| A file in the **Files** list | The file exists at that exact path **and** is exported/reachable **and** the package still builds: `pnpm build --filter latticejs-<pkg>` |
 | A **Tests** bullet | That test file exists and passes: `pnpm vitest run <path>` — a skipped or `.todo` test is not a pass |
 | An **Acceptance** bullet | The named command produces the named result; paste the real output into the PR description |
 | A perf bullet | `pnpm bench` plus `scripts/bench-compare.ts` under the stated budget, not a local one-off timing |

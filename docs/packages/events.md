@@ -1,4 +1,4 @@
-# @latticejs/events
+# latticejs-events
 
 Typed events with validated payloads, at-least-once delivery, retry, dead-lettering and a
 transactional outbox.

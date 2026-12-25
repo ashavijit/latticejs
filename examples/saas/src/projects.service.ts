@@ -1,5 +1,5 @@
-import { Injectable, requireTenant, Scope, tenantProvider, token } from "@latticejs/core"
-import { CACHE, type Cache, coerce, dto, integer, string, uuid } from "@latticejs/data"
+import { Injectable, requireTenant, Scope, tenantProvider, token } from "latticejs-core"
+import { CACHE, type Cache, coerce, dto, integer, string, uuid } from "latticejs-data"
 
 export interface PricingStrategy {
   readonly tier: string

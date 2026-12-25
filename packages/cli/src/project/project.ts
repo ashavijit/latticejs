@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { Application, type ApplicationGraph, type GraphIssue } from "@latticejs/core"
+import { Application, type ApplicationGraph, type GraphIssue } from "latticejs-core"
 import { type LatticeConfig, resolveRoot } from "./config.js"
 
 /** Where a project lives and what it declared. */

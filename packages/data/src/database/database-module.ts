@@ -1,4 +1,4 @@
-import { defineModule, type ModuleDefinition } from "@latticejs/core"
+import { defineModule, type ModuleDefinition } from "latticejs-core"
 import { MemoryDatabase } from "./memory-database.js"
 import { DATABASE, type Database } from "./types.js"
 

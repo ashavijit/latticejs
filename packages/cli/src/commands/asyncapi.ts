@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join } from "node:path"
-import type { ApplicationGraph } from "@latticejs/core"
+import type { ApplicationGraph } from "latticejs-core"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"

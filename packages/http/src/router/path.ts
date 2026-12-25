@@ -1,4 +1,4 @@
-import { LatticeError, LatticeErrorCode } from "@latticejs/core"
+import { LatticeError, LatticeErrorCode } from "latticejs-core"
 
 /** A parsed piece of a route pattern. */
 export type PatternToken =

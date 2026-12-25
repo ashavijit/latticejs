@@ -1,7 +1,7 @@
-import { Application, Module } from "@latticejs/core"
-import { string, uuid } from "@latticejs/data"
-import { asyncApiDocument, defineQueue, EventsModule, event, QueuesModule } from "@latticejs/events"
-import { defineSocket, HttpModule } from "@latticejs/http"
+import { Application, Module } from "latticejs-core"
+import { string, uuid } from "latticejs-data"
+import { asyncApiDocument, defineQueue, EventsModule, event, QueuesModule } from "latticejs-events"
+import { defineSocket, HttpModule } from "latticejs-http"
 import { describe, expect, it } from "vitest"
 
 describe("AsyncAPI 3.0 generation", () => {

@@ -26,7 +26,7 @@ lattice/
 │
 ├── packages/                        the seven published packages (six + meta)
 │   │
-│   ├── core/                        @latticejs/core — zero runtime dependencies
+│   ├── core/                        latticejs-core — zero runtime dependencies
 │   │   ├── src/
 │   │   │   ├── application/         Application.create, ApplicationRef, builder, boot phases
 │   │   │   ├── module/              module registry, dynamic modules, visibility resolution
@@ -45,7 +45,7 @@ lattice/
 │   │   ├── tsconfig.json
 │   │   └── tsup.config.ts
 │   │
-│   ├── http/                        @latticejs/http — depends on core, data
+│   ├── http/                        latticejs-http — depends on core, data
 │   │   └── src/
 │   │       ├── router/              radix tree, path normalization, conflict detection
 │   │       ├── controller/          @Controller/@Get decorators + defineController
@@ -59,7 +59,7 @@ lattice/
 │   │       ├── internal/
 │   │       └── index.ts
 │   │
-│   ├── data/                        @latticejs/data — depends on core; four subpaths
+│   ├── data/                        latticejs-data — depends on core; four subpaths
 │   │   └── src/
 │   │       ├── dto/                 schema core, parse/safeParse, Infer, standard-schema bridge
 │   │       ├── database/            Database, Repository, transaction handle, DatabaseAdapter
@@ -72,7 +72,7 @@ lattice/
 │   │       ├── cache.ts             subpath entry → ./cache
 │   │       └── config.ts            subpath entry → ./config
 │   │
-│   ├── events/                      @latticejs/events — depends on core, data
+│   ├── events/                      latticejs-events — depends on core, data
 │   │   └── src/
 │   │       ├── bus/                 EventBus, in-memory transport, subscription registry
 │   │       ├── event/               event() contract factory, versioning, EventNode lowering
@@ -85,7 +85,7 @@ lattice/
 │   │       ├── internal/
 │   │       └── index.ts
 │   │
-│   ├── devtools/                    @latticejs/devtools — depends on core ONLY
+│   ├── devtools/                    latticejs-devtools — depends on core ONLY
 │   │   └── src/
 │   │       ├── analysis/            graph queries: reachability, fan-in/out, cycles, unused
 │   │       ├── doctor/              DoctorRule interface + the shipped rule set
@@ -96,7 +96,7 @@ lattice/
 │   │       ├── internal/
 │   │       └── index.ts
 │   │
-│   ├── cli/                         @latticejs/cli — depends on core, devtools
+│   ├── cli/                         latticejs-cli — depends on core, devtools
 │   │   ├── src/
 │   │   │   ├── commands/            one file per command: new, generate, dev, build, start,
 │   │   │   │                        graph, routes, modules, doctor
@@ -211,7 +211,7 @@ catalog:
 # Adapters must not silently pull a core version into their own dependency tree.
 peerDependencyRules:
   allowedVersions:
-    "@latticejs/core": "*"
+    "latticejs-core": "*"
 
 onlyBuiltDependencies:
   - esbuild
@@ -344,16 +344,16 @@ references, and a root solution file for editor-wide project awareness.
     "types": ["node"],
 
     "paths": {
-      "@latticejs/core": ["./packages/core/src/index.ts"],
-      "@latticejs/http": ["./packages/http/src/index.ts"],
-      "@latticejs/data": ["./packages/data/src/index.ts"],
-      "@latticejs/data/dto": ["./packages/data/src/dto.ts"],
-      "@latticejs/data/database": ["./packages/data/src/database.ts"],
-      "@latticejs/data/cache": ["./packages/data/src/cache.ts"],
-      "@latticejs/data/config": ["./packages/data/src/config.ts"],
-      "@latticejs/events": ["./packages/events/src/index.ts"],
-      "@latticejs/devtools": ["./packages/devtools/src/index.ts"],
-      "@latticejs/cli": ["./packages/cli/src/index.ts"]
+      "latticejs-core": ["./packages/core/src/index.ts"],
+      "latticejs-http": ["./packages/http/src/index.ts"],
+      "latticejs-data": ["./packages/data/src/index.ts"],
+      "latticejs-data/dto": ["./packages/data/src/dto.ts"],
+      "latticejs-data/database": ["./packages/data/src/database.ts"],
+      "latticejs-data/cache": ["./packages/data/src/cache.ts"],
+      "latticejs-data/config": ["./packages/data/src/config.ts"],
+      "latticejs-events": ["./packages/events/src/index.ts"],
+      "latticejs-devtools": ["./packages/devtools/src/index.ts"],
+      "latticejs-cli": ["./packages/cli/src/index.ts"]
     }
   },
   "exclude": ["**/node_modules", "**/dist"]
@@ -387,7 +387,7 @@ through `exports` maps so that what CI compiles is what npm publishes.
 
 That example is `packages/http/tsconfig.json`. The `references` array is the same table as the
 dependency rules, and `scripts/check-boundaries.ts` asserts the two agree — a package that imports
-`@latticejs/data` without referencing `../data` fails CI.
+`latticejs-data` without referencing `../data` fails CI.
 
 `tsconfig.test.json` per package widens `include` to `test/**` and drops `composite`.
 
@@ -440,7 +440,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   dts: false,               // types come from tsc, see the build script below
-  external: [/^@latticejs\//],
+  external: [/^latticejs-/],
   outExtension: ({ format }) => ({ js: format === "esm" ? ".mjs" : ".cjs" }),
 })
 ```
@@ -463,7 +463,7 @@ would ship two copies.
 
 ```json
 {
-  "name": "@latticejs/data",
+  "name": "latticejs-data",
   "version": "0.1.0",
   "type": "module",
   "sideEffects": false,
@@ -501,12 +501,12 @@ would ship two copies.
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@latticejs/core": "workspace:*"
+    "latticejs-core": "workspace:*"
   },
   "publishConfig": {
     "access": "public",
     "dependencies": {
-      "@latticejs/core": "0.1.0"
+      "latticejs-core": "0.1.0"
     }
   }
 }
@@ -521,7 +521,7 @@ Notes that are easy to get wrong and expensive to fix later:
   first silently breaks `moduleResolution: "bundler"` consumers.
 - **`main`/`module`/`types` at the root** are legacy fallbacks for tooling that predates `exports`.
   They point at the root entry only; subpaths are ESM/CJS-conditional or nothing.
-- `@latticejs/core` is a **dependency**, not a peer, for the six lockstep packages — they release on
+- `latticejs-core` is a **dependency**, not a peer, for the six lockstep packages — they release on
   one version so there is no range to negotiate. Adapters do the opposite: peer range on core.
 
 `scripts/check-exports.ts` runs in CI and, for each package, `require()`s and `import()`s every
@@ -540,7 +540,7 @@ one. A subpath that exists in `exports` but not in `dist` fails the build.
 | `cli` | `index` + `bin/lattice.js` | `"bin": { "lattice": "./bin/lattice.js" }`, ESM only |
 | `latticejs` | `index` | re-export only; `dependencies` on all six at `workspace:*` |
 
-`@latticejs/cli` ships **ESM only**. It is a binary, Node 20.11+ runs ESM natively, and dual-format
+`latticejs-cli` ships **ESM only**. It is a binary, Node 20.11+ runs ESM natively, and dual-format
 CLIs create a class of bug (two copies of the plugin registry) with no upside.
 
 ---
@@ -574,7 +574,7 @@ const boundaryZones = PKGS.map((pkg) => ({
   target: `./packages/${pkg}/src`,
   from: PKGS.filter((other) => other !== pkg && !ALLOWED[pkg].includes(other))
     .map((other) => `./packages/${other}/src`),
-  message: `@latticejs/${pkg} may import: ${ALLOWED[pkg].join(", ") || "(nothing internal)"}. See docs/plan/01-architecture.md §6.`,
+  message: `latticejs-${pkg} may import: ${ALLOWED[pkg].join(", ") || "(nothing internal)"}. See docs/plan/01-architecture.md §6.`,
 }))
 
 export default tseslint.config(
@@ -603,7 +603,7 @@ export default tseslint.config(
             target: "./packages",
             from: `./packages/${pkg}/src/internal`,
             except: [`./${pkg}/src`],
-            message: `src/internal/ is private to @latticejs/${pkg} (CANON §18).`,
+            message: `src/internal/ is private to latticejs-${pkg} (CANON §18).`,
           })),
         ],
       }],
@@ -710,17 +710,17 @@ Job details worth pinning down:
   "updateInternalDependencies": "patch",
   "fixed": [
     [
-      "@latticejs/core",
-      "@latticejs/data",
-      "@latticejs/http",
-      "@latticejs/events",
-      "@latticejs/devtools",
-      "@latticejs/cli",
+      "latticejs-core",
+      "latticejs-data",
+      "latticejs-http",
+      "latticejs-events",
+      "latticejs-devtools",
+      "latticejs-cli",
       "latticejs"
     ]
   ],
   "linked": [],
-  "ignore": ["@latticejs/example-*", "@latticejs/benchmarks"]
+  "ignore": ["latticejs-example-*", "latticejs-benchmarks"]
 }
 ```
 
@@ -728,15 +728,15 @@ Job details worth pinning down:
 every release with the same version number**, even when a package has no changes. This is
 [CANON §15](../CANON.md#15-toolchain--fixed) — "the six core packages release in lockstep on one
 version number". The cost is a handful of no-op publishes. The benefit is that
-`@latticejs/core@1.4.0` and `@latticejs/http@1.4.0` are always compatible, so no user ever has to
+`latticejs-core@1.4.0` and `latticejs-http@1.4.0` are always compatible, so no user ever has to
 read a compatibility matrix and no PR ever has to reason about internal semver ranges.
 
 Adapters are **not** in the fixed group. `adapters/*` version independently and declare:
 
 ```jsonc
 // adapters/postgres/package.json
-"peerDependencies": { "@latticejs/data": ">=1.0.0 <2.0.0" },
-"devDependencies": { "@latticejs/data": "workspace:*" }
+"peerDependencies": { "latticejs-data": ">=1.0.0 <2.0.0" },
+"devDependencies": { "latticejs-data": "workspace:*" }
 ```
 
 ### 8.2 The flow

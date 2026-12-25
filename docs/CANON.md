@@ -36,20 +36,20 @@ Events, workflows and observability are built on top of those four. They are not
 ## 2. Package boundary — exactly six public packages
 
 ```text
-@latticejs/core        Application, Module, DI container, lifecycle, context, graph, config, errors
-@latticejs/http        Router, controllers, pipeline, guards, interceptors, adapters, OpenAPI
-@latticejs/data        DTO/contracts, database abstraction, cache, config schema helpers
-@latticejs/events      EventBus, handlers, outbox, retry, DLQ, scheduler, queue, adapters
-@latticejs/devtools    Graph analysis, doctor rules, route/module explorer, health, OTel wiring
-@latticejs/cli         `lattice` binary: new, generate, dev, build, start, graph, routes, doctor
+latticejs-core        Application, Module, DI container, lifecycle, context, graph, config, errors
+latticejs-http        Router, controllers, pipeline, guards, interceptors, adapters, OpenAPI
+latticejs-data        DTO/contracts, database abstraction, cache, config schema helpers
+latticejs-events      EventBus, handlers, outbox, retry, DLQ, scheduler, queue, adapters
+latticejs-devtools    Graph analysis, doctor rules, route/module explorer, health, OTel wiring
+latticejs-cli         `lattice` binary: new, generate, dev, build, start, graph, routes, doctor
 ```
 
 Plus one meta-package, `latticejs`, which re-exports the six. Nothing else is published from
 this repo at 1.0.
 
 **Everything else is an adapter or a plugin** and lives in `adapters/`, versioned
-independently: `@latticejs/adapter-fastify`, `@latticejs/adapter-postgres`,
-`@latticejs/adapter-redis`, `@latticejs/adapter-kafka`, and so on. A database integration is a
+independently: `latticejs-adapter-fastify`, `latticejs-adapter-postgres`,
+`latticejs-adapter-redis`, `latticejs-adapter-kafka`, and so on. A database integration is a
 framework plugin, never a core dependency.
 
 ### Dependency rules (enforced in CI)
@@ -64,17 +64,17 @@ cli       → core, devtools  (loads http/data/events dynamically if present)
 adapters  → the one package they adapt
 ```
 
-`core` never imports from any other `@latticejs/*` package. Violations fail the build.
+`core` never imports from any other `latticejs-*` package. Violations fail the build.
 
 ### Subpath exports
 
-`@latticejs/data` is one npm package with internally separate areas, exposed as subpaths:
+`latticejs-data` is one npm package with internally separate areas, exposed as subpaths:
 
 ```ts
-import { dto } from "@latticejs/data/dto"
-import { Database } from "@latticejs/data/database"
-import { Cache } from "@latticejs/data/cache"
-import { defineConfig } from "@latticejs/data/config"
+import { dto } from "latticejs-data/dto"
+import { Database } from "latticejs-data/database"
+import { Cache } from "latticejs-data/cache"
+import { defineConfig } from "latticejs-data/config"
 ```
 
 Root imports also work. Subpaths exist for tree-shaking and clarity, not to fragment the API.
@@ -248,7 +248,7 @@ explicit form is the documented default because it is testable.
 
 ### Batteries included
 
-Cross-cutting HTTP concerns ship **inside `@latticejs/http`** as first-party pipeline stages.
+Cross-cutting HTTP concerns ship **inside `latticejs-http`** as first-party pipeline stages.
 Users do not install `cors`, `helmet`, `compression`, `body-parser` or a rate limiter — they
 enable a stage. Each one is a pure function over the request pipeline, is off unless enabled
 (except body parsing and request id), appears in the graph, and is covered by our tests.
@@ -269,7 +269,7 @@ enable a stage. Each one is a pure function over the request pipeline, is off un
 
 Anything that needs a network client or a native binding (Redis-backed rate-limit store,
 multipart virus scanning) stays an adapter. The rule is: **no third-party runtime dependency
-enters `@latticejs/http` for a concern this table covers.**
+enters `latticejs-http` for a concern this table covers.**
 
 ---
 
@@ -410,7 +410,7 @@ pre-commit path rather than only in CI. The rules that matter beyond the recomme
 | `useThrowOnlyError`, `noDoubleEquals`, `noFallthroughSwitchClause`, `noAsyncPromiseExecutor` | error | Correctness traps that type-checking does not catch. |
 | `useImportType` / `useExportType` | error | Required for `verbatimModuleSyntax` — a value import of a type breaks the ESM build. |
 | `noDefaultExport` | error (off in config files) | One named primary export per file, per §18. |
-| `noRestrictedImports` | error, per package | **This is how the §2 dependency rules are enforced.** `core` importing any `@latticejs/*` fails the lint; `devtools` may only reach for `core`. Each violation names the CANON clause. |
+| `noRestrictedImports` | error, per package | **This is how the §2 dependency rules are enforced.** `core` importing any `latticejs-*` fails the lint; `devtools` may only reach for `core`. Each violation names the CANON clause. |
 | `noDelete`, `noNonNullAssertion`, `noParameterAssign` | error | Hidden mutation and unchecked assertions. |
 | `useNamingConvention` | off | Too coarse for a codebase that deliberately mixes `SCREAMING_SNAKE` codes, `PascalCase` decorators and `defineX()` factories. §18 covers it. |
 
@@ -422,7 +422,7 @@ indent, 100-column width, trailing commas everywhere, imports sorted by Biome's 
 ## 16. Quality bars (non-negotiable)
 
 - Public API changes require a Changeset and a doc update in the same PR.
-- `@latticejs/core` has **zero runtime dependencies**. Other packages justify each one in the
+- `latticejs-core` has **zero runtime dependencies**. Other packages justify each one in the
   PR description.
 - Coverage: 90% lines on `core` and `data`, 80% elsewhere.
 - Every bug fix ships with a regression test.

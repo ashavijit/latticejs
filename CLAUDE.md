@@ -46,7 +46,7 @@ first — never edit CANON as a side effect of another task.
 5. **The graph is the IR.** If a feature can't be represented as graph nodes/edges, it isn't a
    framework feature yet. The graph is JSON-serializable and frozen after bootstrap.
 6. **`container.resolve()`**, never `get()`.
-7. **`@latticejs/core` has zero runtime dependencies.** Every dependency elsewhere is justified in
+7. **`latticejs-core` has zero runtime dependencies.** Every dependency elsewhere is justified in
    the PR.
 8. **No `any` in public signatures.** Use `unknown` plus a narrowing helper.
 

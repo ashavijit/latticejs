@@ -1,8 +1,8 @@
-import { PostgresDatabase } from "@latticejs/adapter-postgres"
-import { RedisCacheAdapter } from "@latticejs/adapter-redis"
-import { createTenant, headerResolver, Module, TenancyModule } from "@latticejs/core"
-import { CacheModule, DatabaseModule } from "@latticejs/data"
-import { HttpModule } from "@latticejs/http"
+import { PostgresDatabase } from "latticejs-adapter-postgres"
+import { RedisCacheAdapter } from "latticejs-adapter-redis"
+import { createTenant, headerResolver, Module, TenancyModule } from "latticejs-core"
+import { CacheModule, DatabaseModule } from "latticejs-data"
+import { HttpModule } from "latticejs-http"
 import { ProjectsController } from "./projects.controller.js"
 import {
   EnterprisePricing,

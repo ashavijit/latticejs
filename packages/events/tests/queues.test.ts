@@ -1,5 +1,5 @@
-import { Application, Module, type ModuleRef, queueId } from "@latticejs/core"
-import { string, ValidationError } from "@latticejs/data"
+import { Application, Module, type ModuleRef, queueId } from "latticejs-core"
+import { string, ValidationError } from "latticejs-data"
 import {
   defineQueue,
   defineWorker,
@@ -8,7 +8,7 @@ import {
   JobQueue,
   type JobRecord,
   QueuesModule,
-} from "@latticejs/events"
+} from "latticejs-events"
 import { describe, expect, it, vi } from "vitest"
 
 const BOOT = { silent: true, shutdownHooks: false } as const
@@ -306,7 +306,7 @@ describe("JobQueue regressions", () => {
   })
 
   it("propagates correlation into currentContext() inside worker.handle() and honors stop() timeout", async () => {
-    const { createContext, currentContext, runInContext } = await import("@latticejs/core")
+    const { createContext, currentContext, runInContext } = await import("latticejs-core")
     const store = new InMemoryRepository<JobRecord>()
     const jobs = new JobQueue(store, FAST)
     const Correlated = defineQueue("correlated")

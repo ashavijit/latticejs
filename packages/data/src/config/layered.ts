@@ -1,4 +1,4 @@
-import type { ConfigSource } from "@latticejs/core"
+import type { ConfigSource } from "latticejs-core"
 
 /** A named source of configuration values. */
 export interface NamedSource {

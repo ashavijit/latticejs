@@ -275,12 +275,12 @@ From [CANON §16](../CANON.md#16-quality-bars-non-negotiable):
 
 | Package | Lines | Functions | Statements | Branches |
 | --- | --- | --- | --- | --- |
-| `@latticejs/core` | **90%** | 90% | 90% | 85% |
-| `@latticejs/data` | **90%** | 90% | 90% | 85% |
-| `@latticejs/http` | 80% | 80% | 80% | 75% |
-| `@latticejs/events` | 80% | 80% | 80% | 75% |
-| `@latticejs/devtools` | 80% | 80% | 80% | 75% |
-| `@latticejs/cli` | 80% | 80% | 80% | 75% |
+| `latticejs-core` | **90%** | 90% | 90% | 85% |
+| `latticejs-data` | **90%** | 90% | 90% | 85% |
+| `latticejs-http` | 80% | 80% | 80% | 75% |
+| `latticejs-events` | 80% | 80% | 80% | 75% |
+| `latticejs-devtools` | 80% | 80% | 80% | 75% |
+| `latticejs-cli` | 80% | 80% | 80% | 75% |
 | `adapters/*` | 80% | 80% | 80% | 75% |
 
 Enforcement, in order of when it bites:
@@ -305,8 +305,8 @@ package that happens to have a green badge. The obligations table in §11 is the
 
 ## 5. The testing kit
 
-Shipped as **subpath exports of the existing packages** — `@latticejs/core/testing`,
-`@latticejs/http/testing`, `@latticejs/data/testing`, `@latticejs/events/testing`. There is no
+Shipped as **subpath exports of the existing packages** — `latticejs-core/testing`,
+`latticejs-http/testing`, `latticejs-data/testing`, `latticejs-events/testing`. There is no
 seventh package ([CANON §2](../CANON.md#2-package-boundary--exactly-six-public-packages)). The kit
 is built in phase 2 as work package `P2-09`; see [phase 2 plan](../plan/04-phase-2.md).
 
@@ -345,9 +345,9 @@ Four properties make this a kit rather than a helper, and each one is itself tes
 ```ts
 // packages/http/tests/user-routes.test.ts
 import { beforeEach, afterEach, expect, test, vi } from "vitest"
-import { createTestApp, override, type TestApplication } from "@latticejs/core/testing"
-import { httpTestClient } from "@latticejs/http/testing"
-import { inMemoryRepository, fixedClock } from "@latticejs/data/testing"
+import { createTestApp, override, type TestApplication } from "latticejs-core/testing"
+import { httpTestClient } from "latticejs-http/testing"
+import { inMemoryRepository, fixedClock } from "latticejs-data/testing"
 import { AppModule } from "./fixtures/decorator-app/app-module.js"
 import { UserRepository, MAILER, CLOCK } from "./fixtures/decorator-app/tokens.js"
 
@@ -408,7 +408,7 @@ strings for anything you will mock.
 
 ```ts
 // packages/core/tests/fixtures/decorator-app/tokens.ts
-import { token } from "@latticejs/core"
+import { token } from "latticejs-core"
 
 export type Mailer = { send(to: string, subject: string, body: string): Promise<void> }
 export type Clock = { now(): Date }
@@ -485,11 +485,11 @@ the real thing (§7).
 
 | Helper | Package | Behaviour |
 | --- | --- | --- |
-| `inMemoryRepository<T>()` | `@latticejs/data/testing` | Full `Repository<T>` over a `Map`, honouring `tx` isolation and rollback |
-| `fakeCache()` | `@latticejs/data/testing` | `Cache` with a controllable clock, `hits`/`misses` counters, forced stampede |
-| `rollbackTransaction(db)` | `@latticejs/data/testing` | Wraps a test in a transaction that always rolls back — real database, zero cleanup |
-| `inMemoryBus()` | `@latticejs/events/testing` | The built-in bus with deterministic ordering and no timers |
-| `memoryHttpAdapter()` | `@latticejs/http/testing` | The adapter `httpTestClient` drives when `listen: false` |
+| `inMemoryRepository<T>()` | `latticejs-data/testing` | Full `Repository<T>` over a `Map`, honouring `tx` isolation and rollback |
+| `fakeCache()` | `latticejs-data/testing` | `Cache` with a controllable clock, `hits`/`misses` counters, forced stampede |
+| `rollbackTransaction(db)` | `latticejs-data/testing` | Wraps a test in a transaction that always rolls back — real database, zero cleanup |
+| `inMemoryBus()` | `latticejs-events/testing` | The built-in bus with deterministic ordering and no timers |
+| `memoryHttpAdapter()` | `latticejs-http/testing` | The adapter `httpTestClient` drives when `listen: false` |
 
 ```ts
 test("a rolled-back transaction leaves no rows", async () => {
@@ -508,7 +508,7 @@ Time is injected, never read from the ambient environment. `Date.now()` inside f
 review rejection; the `CLOCK` token exists for exactly this reason.
 
 ```ts
-import { fixedClock, controllableClock } from "@latticejs/data/testing"
+import { fixedClock, controllableClock } from "latticejs-data/testing"
 
 const clock = controllableClock("2026-08-22T00:00:00.000Z")
 
@@ -535,7 +535,7 @@ test that calls `setTimeout` to "wait for the retry" is rejected in review — s
 ### 5.7 Event assertion helpers
 
 ```ts
-import { eventRecorder } from "@latticejs/events/testing"
+import { eventRecorder } from "latticejs-events/testing"
 
 const events = eventRecorder(app)
 
@@ -590,8 +590,8 @@ knowing.
 ```ts
 // packages/core/tests/graph-equivalence.test.ts
 import { expect, test } from "vitest"
-import { createTestApp, expectGraphsEqual } from "@latticejs/core/testing"
-import type { ModuleRef, ApplicationGraph } from "@latticejs/core"
+import { createTestApp, expectGraphsEqual } from "latticejs-core/testing"
+import type { ModuleRef, ApplicationGraph } from "latticejs-core"
 import { AppModule as DecoratorApp } from "./fixtures/decorator-app/app-module.js"
 import { AppModule as DefineApp } from "./fixtures/define-app/app-module.js"
 
@@ -640,7 +640,7 @@ one exported suite; every implementation runs it.
 
 ```ts
 // adapters/fastify/tests/conformance.test.ts
-import { describeHttpAdapterConformance } from "@latticejs/http/testing"
+import { describeHttpAdapterConformance } from "latticejs-http/testing"
 import { fastifyAdapter } from "../src/index.js"
 
 describeHttpAdapterConformance({
@@ -651,7 +651,7 @@ describeHttpAdapterConformance({
 
 ```ts
 // adapters/postgres/tests/conformance.test.ts
-import { describeDatabaseAdapterConformance } from "@latticejs/data/testing"
+import { describeDatabaseAdapterConformance } from "latticejs-data/testing"
 import { postgresAdapter } from "../src/index.js"
 
 describeDatabaseAdapterConformance({
@@ -663,10 +663,10 @@ describeDatabaseAdapterConformance({
 
 | Suite | Exported from | Cases | What it pins down |
 | --- | --- | --- | --- |
-| `describeHttpAdapterConformance` | `@latticejs/http/testing` | 62 | Method and path matching, params and query decoding, headers casing, body parsing limits, streaming responses, 404 vs 405, `AppError` → wire format, graceful shutdown draining in-flight requests, keep-alive behaviour |
-| `describeDatabaseAdapterConformance` | `@latticejs/data/testing` | 48 | CRUD, transaction commit and rollback, nested transactions or documented refusal, isolation level honoured, connection release on throw, error mapping to `AppError` codes |
-| `describeCacheAdapterConformance` | `@latticejs/data/testing` | 27 | get/set/delete, TTL expiry against the injected clock, `getOrSet` stampede protection, namespace isolation, serialization round-trip for every DTO primitive |
-| `describeEventAdapterConformance` | `@latticejs/events/testing` | 43 | At-least-once delivery, ordering guarantees the adapter claims, idempotency key handling, retry with backoff, DLQ after max attempts, outbox relay publish-once-per-row |
+| `describeHttpAdapterConformance` | `latticejs-http/testing` | 62 | Method and path matching, params and query decoding, headers casing, body parsing limits, streaming responses, 404 vs 405, `AppError` → wire format, graceful shutdown draining in-flight requests, keep-alive behaviour |
+| `describeDatabaseAdapterConformance` | `latticejs-data/testing` | 48 | CRUD, transaction commit and rollback, nested transactions or documented refusal, isolation level honoured, connection release on throw, error mapping to `AppError` codes |
+| `describeCacheAdapterConformance` | `latticejs-data/testing` | 27 | get/set/delete, TTL expiry against the injected clock, `getOrSet` stampede protection, namespace isolation, serialization round-trip for every DTO primitive |
+| `describeEventAdapterConformance` | `latticejs-events/testing` | 43 | At-least-once delivery, ordering guarantees the adapter claims, idempotency key handling, retry with backoff, DLQ after max attempts, outbox relay publish-once-per-row |
 
 Rules:
 
@@ -705,7 +705,7 @@ nowhere else.
 **May not be snapshotted:**
 
 - Anything containing a timestamp, duration, port, pid, absolute path, hostname or random id.
-  Normalise them through `scrub()` from `@latticejs/core/testing` before snapshotting, or assert on
+  Normalise them through `scrub()` from `latticejs-core/testing` before snapshotting, or assert on
   fields individually.
 - HTTP response bodies from application logic. Write the object literal — a reviewer must be able
   to see the expected payload without opening a second file.

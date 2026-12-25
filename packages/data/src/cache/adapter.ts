@@ -1,4 +1,4 @@
-import { token } from "@latticejs/core"
+import { token } from "latticejs-core"
 
 /** A stored value together with what the cache knows about it. */
 export interface CacheEntry<T = unknown> {

@@ -3,7 +3,7 @@ import {
   Injectable,
   type InjectableOptions,
   type MetadataCarrier,
-} from "@latticejs/core"
+} from "latticejs-core"
 import { normalizePath } from "../router/path.js"
 import { readClassStages, readController, readRoutes, registerController } from "./metadata.js"
 

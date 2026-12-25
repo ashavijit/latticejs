@@ -1,10 +1,10 @@
-# @latticejs/adapter-nats
+# latticejs-adapter-nats
 
-Fans `@latticejs/events` out across application instances over core NATS — the same shape
+Fans `latticejs-events` out across application instances over core NATS — the same shape
 as the Redis event bridge, over a different broker.
 
 ```ts
-import { NatsEventBridge } from "@latticejs/adapter-nats"
+import { NatsEventBridge } from "latticejs-adapter-nats"
 
 const bridge = new NatsEventBridge(bus, { url: "nats://127.0.0.1:4222" })
 await bridge.start()
@@ -27,7 +27,7 @@ connection-local).
 
 Core NATS is **fire-and-forget**: an instance that is down while a message is published
 never sees it. That is the correct trade for cache-invalidation-style fan-out. For events
-that must survive an instance being down, publish through the `@latticejs/events` Outbox
+that must survive an instance being down, publish through the `latticejs-events` Outbox
 and let the relay re-emit after restart.
 
 ## Non-goals

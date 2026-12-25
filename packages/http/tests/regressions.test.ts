@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto"
 import { connect, type Socket } from "node:net"
 import { PassThrough } from "node:stream"
-import { Application, Module, type ModuleRef, token } from "@latticejs/core"
-import { dto, integer, string } from "@latticejs/data"
+import { Application, Module, type ModuleRef, token } from "latticejs-core"
+import { dto, integer, string } from "latticejs-data"
 import {
   acceptKey,
   Contract,
@@ -33,7 +33,7 @@ import {
   type TestServer,
   Use,
   verifyValue,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { encodeClose, FrameParser, OPCODE } from "../src/websocket/frame.js"
 import { SocketHub, WebSocketConnection } from "../src/websocket/socket.js"

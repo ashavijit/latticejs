@@ -38,7 +38,7 @@ Reviewers reject the PR without one; there is no "we'll write it after" path.
 | **Any change to `CANON.md`** | Adding a sixth DI scope, changing the default HTTP adapter, moving a phase-2 item into phase 1 |
 | **Any public API shape** | A new decorator, a new `defineX()` factory, a change to a `*Node` type in the graph, renaming an exported symbol, changing an error code |
 | **Any new dependency** | Any runtime dependency in any package (`core` must stay at zero); any new devDependency that changes the toolchain, e.g. swapping tsup for unbuild |
-| **Any cross-package boundary change** | Letting `devtools` import `http`; adding a subpath export to `@latticejs/data`; promoting an adapter into the six; adding a peer dependency between packages |
+| **Any cross-package boundary change** | Letting `devtools` import `http`; adding a subpath export to `latticejs-data`; promoting an adapter into the six; adding a peer dependency between packages |
 
 An ADR is **not** required for: bug fixes, internal refactors under `src/internal/`, test additions,
 documentation edits, adapter-internal changes that touch no public type, or performance work that
@@ -133,7 +133,7 @@ One-line statement of the decision, in the imperative: "Target TC39 standard dec
 - **Status:** Proposed | Accepted | Rejected | Superseded by 00NN | Deprecated
 - **Date:** YYYY-MM-DD
 - **Deciders:** core team
-- **Affects:** CANON §N, `@latticejs/<package>`
+- **Affects:** CANON §N, `latticejs-<package>`
 
 ## Context
 

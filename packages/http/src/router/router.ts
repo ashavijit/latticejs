@@ -1,4 +1,4 @@
-import { type RouteNode, routeId } from "@latticejs/core"
+import { type RouteNode, routeId } from "latticejs-core"
 import type { HttpContext, RouteInfo } from "../context/http-context.js"
 import type { RouteContract } from "../contract/route-contract.js"
 import { MethodNotAllowed, NotFound } from "../errors/http-errors.js"

@@ -1,4 +1,4 @@
-import { AppError, type ErrorDetails } from "@latticejs/core"
+import { AppError, type ErrorDetails } from "latticejs-core"
 
 interface DatabaseErrorInit {
   details?: ErrorDetails

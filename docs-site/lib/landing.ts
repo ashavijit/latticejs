@@ -53,12 +53,12 @@ export const capabilities: readonly Capability[] = [
 
 /** Wordmarks for the trust strip — what ships, not who uses it. */
 export const surfaces: readonly string[] = [
-  "@latticejs/core",
-  "@latticejs/http",
-  "@latticejs/data",
-  "@latticejs/events",
-  "@latticejs/cli",
-  "@latticejs/devtools",
+  "latticejs-core",
+  "latticejs-http",
+  "latticejs-data",
+  "latticejs-events",
+  "latticejs-cli",
+  "latticejs-devtools",
   "adapter-redis",
   "adapter-postgres",
   "adapter-fastify",
@@ -76,9 +76,9 @@ export const codeSamples: readonly CodeSample[] = [
   {
     title: "app.module.ts",
     status: "declare",
-    code: `import { Application, Module } from "@latticejs/core"
-import { Contract, Controller, Get, HttpModule } from "@latticejs/http"
-import { dto, string, uuid } from "@latticejs/data"
+    code: `import { Application, Module } from "latticejs-core"
+import { Contract, Controller, Get, HttpModule } from "latticejs-http"
+import { dto, string, uuid } from "latticejs-data"
 
 const User = dto({ id: uuid(), name: string() }, { name: "User" })
 

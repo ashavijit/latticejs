@@ -1,4 +1,4 @@
-import { getMetadata, type MetadataCarrier, metadataKey, setMetadata } from "@latticejs/core"
+import { getMetadata, type MetadataCarrier, metadataKey, setMetadata } from "latticejs-core"
 import type { RouteContract } from "../contract/route-contract.js"
 import type { NamedStage } from "../pipeline/stage.js"
 

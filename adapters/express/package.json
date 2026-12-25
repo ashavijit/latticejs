@@ -1,7 +1,7 @@
 {
-  "name": "@latticejs/adapter-express",
-  "version": "1.0.0",
-  "description": "Express server adapter for @latticejs/http: run the Lattice pipeline on Express and its middleware ecosystem.",
+  "name": "latticejs-adapter-express",
+  "version": "0.1.0",
+  "description": "Express server adapter for latticejs-http: run the Lattice pipeline on Express and its middleware ecosystem.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -30,13 +30,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
-    "@latticejs/core": "workspace:^",
-    "@latticejs/http": "workspace:^"
+    "latticejs-core": "workspace:^",
+    "latticejs-http": "workspace:^"
   },
   "devDependencies": {
-    "@latticejs/core": "workspace:*",
-    "@latticejs/data": "workspace:*",
-    "@latticejs/http": "workspace:*",
+    "latticejs-core": "workspace:*",
+    "latticejs-data": "workspace:*",
+    "latticejs-http": "workspace:*",
     "@types/express": "^5.0.0",
     "tsup": "^8.3.5",
     "typescript": "^5.6.3"

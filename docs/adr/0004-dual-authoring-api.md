@@ -7,7 +7,7 @@ Support decorator-based and `defineX()` declarative authoring as equal citizens,
 - **Status:** Accepted
 - **Date:** 2026-08-22
 - **Deciders:** core team
-- **Affects:** [CANON §4](../CANON.md), [CANON §7](../CANON.md), [CANON §17](../CANON.md), [CANON §18](../CANON.md), `@latticejs/core`, `@latticejs/http`, `@latticejs/events`
+- **Affects:** [CANON §4](../CANON.md), [CANON §7](../CANON.md), [CANON §17](../CANON.md), [CANON §18](../CANON.md), `latticejs-core`, `latticejs-http`, `latticejs-events`
 
 ## Context
 
@@ -86,8 +86,8 @@ export function Injectable(options: InjectableOptions = {}) {
 
 ```ts
 // ─── Decorator form ────────────────────────────────────────────────
-import { Injectable, Module } from "@latticejs/core"
-import { Controller, Get } from "@latticejs/http"
+import { Injectable, Module } from "latticejs-core"
+import { Controller, Get } from "latticejs-http"
 
 @Injectable({ deps: [UserRepository] })
 export class UserService {
@@ -110,8 +110,8 @@ export class UserModule {}
 
 ```ts
 // ─── Declarative form ──────────────────────────────────────────────
-import { defineService, defineModule } from "@latticejs/core"
-import { defineController } from "@latticejs/http"
+import { defineService, defineModule } from "latticejs-core"
+import { defineController } from "latticejs-http"
 
 export const UserService = defineService({
   name: "UserService",
@@ -177,7 +177,7 @@ programs, one per form, and one shared assertion:
 
 ```ts
 // packages/http/test/parity/controller-basic.test.ts
-import { buildGraph } from "@latticejs/core/testing"
+import { buildGraph } from "latticejs-core/testing"
 import { DecoratorApp } from "./fixtures/controller-basic.decorators.js"
 import { DeclarativeApp } from "./fixtures/controller-basic.define.js"
 
@@ -257,7 +257,7 @@ end-to-end check that catches lowering drift the unit fixtures miss.
 - The two forms are not equally popular, and we should not pretend otherwise in analytics or in
   which examples get the most attention. Equal *support* does not mean equal *usage*.
 - The declarative form is the framework's own dogfood: internal packages and tests use `defineX()`
-  because `@latticejs/core` cannot depend on decorator support in its own build.
+  because `latticejs-core` cannot depend on decorator support in its own build.
 - `@Injectable` wrapping `defineService` rather than `defineInjectable` is a deliberate naming
   inconsistency, kept because `@Injectable` is the name every arriving developer expects.
 
@@ -268,7 +268,7 @@ end-to-end check that catches lowering drift the unit fixtures miss.
 Ship one authoring style. Everything is a decorated class; there is no factory API.
 
 **Why rejected:** it makes decorator support a hard requirement of the framework, which conflicts
-with our own constraints — `@latticejs/core` builds with tsup/esbuild and needs to define its
+with our own constraints — `latticejs-core` builds with tsup/esbuild and needs to define its
 internal providers without relying on the decorator transform. It also closes the door on plugins
 and codegen contributing nodes, since there is no data-shaped entry point, and it forfeits the
 functional-TypeScript audience entirely. Finally, decorators are a language feature that has changed
@@ -288,7 +288,7 @@ decorators would trade our largest audience for a smaller one and buy only the 1
 
 ### C. Decorators as a separate optional package
 
-Keep `defineX()` in the six packages and ship decorators as `@latticejs/decorators`, installed only
+Keep `defineX()` in the six packages and ship decorators as `latticejs-decorators`, installed only
 by users who want them.
 
 **Why rejected:** it violates the six-package ceiling in [ADR 0001](0001-six-package-boundary.md) —

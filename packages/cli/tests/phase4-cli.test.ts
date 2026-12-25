@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { ExitCode, run, setColorEnabled } from "@latticejs/cli"
+import { ExitCode, run, setColorEnabled } from "latticejs-cli"
 import { beforeAll, describe, expect, it } from "vitest"
 
 const coreDist = fileURLToPath(new URL("../../core/dist/index.js", import.meta.url))
@@ -34,7 +34,7 @@ describe("Phase 4 CLI commands", () => {
       )
       writeFileSync(
         join(dir, "src", "app.ts"),
-        `import { Injectable, Module } from "@latticejs/core"
+        `import { Injectable, Module } from "latticejs-core"
 @Injectable()
 export class Mailer {}
 @Module({ name: "app", providers: [Mailer] })

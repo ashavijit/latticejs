@@ -1,4 +1,4 @@
-import type { TransportAddress } from "@latticejs/core"
+import type { TransportAddress } from "latticejs-core"
 import type { HttpRequest } from "../http/request.js"
 import type { HttpResponse } from "../http/response.js"
 

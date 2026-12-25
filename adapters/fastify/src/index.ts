@@ -1,13 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Socket } from "node:net"
-import type { TransportAddress } from "@latticejs/core"
+import Fastify, { type FastifyInstance } from "fastify"
+import type { TransportAddress } from "latticejs-core"
 import type {
   AdapterOptions,
   Dispatch,
   HttpAdapter,
   ListenOptions,
   UpgradeHandler,
-} from "@latticejs/http"
+} from "latticejs-http"
 import {
   type CookieAttributes,
   clientAddress,
@@ -19,8 +20,7 @@ import {
   type QueryValue,
   type ResponseBody,
   serializeCookie,
-} from "@latticejs/http"
-import Fastify, { type FastifyInstance } from "fastify"
+} from "latticejs-http"
 
 export interface FastifyAdapterOptions extends AdapterOptions {
   /** A pre-configured instance — bring your own plugins, hooks and logger. */

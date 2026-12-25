@@ -1,5 +1,5 @@
-import type { ApplicationGraph } from "@latticejs/core"
-import type { JsonSchema } from "@latticejs/data"
+import type { ApplicationGraph } from "latticejs-core"
+import type { JsonSchema } from "latticejs-data"
 
 export interface AsyncApiInfo {
   title?: string
@@ -71,7 +71,7 @@ export function asyncApiDocument(graph: object): AsyncApiDocument | undefined {
 
 /**
  * Builds an AsyncAPI 3.0.0 specification from an `ApplicationGraph` and any DTO schemas
- * registered by `@latticejs/events` (events, queues) and `@latticejs/http` (WebSockets).
+ * registered by `latticejs-events` (events, queues) and `latticejs-http` (WebSockets).
  */
 export function buildAsyncApiDocument(
   graph: ApplicationGraph,

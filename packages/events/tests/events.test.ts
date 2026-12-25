@@ -6,8 +6,8 @@ import {
   Module,
   type ModuleRef,
   runInContext,
-} from "@latticejs/core"
-import { createTestDatabase, string, uuid, ValidationError } from "@latticejs/data"
+} from "latticejs-core"
+import { createTestDatabase, string, uuid, ValidationError } from "latticejs-data"
 import {
   defineHandler,
   EVENT_BUS,
@@ -18,7 +18,7 @@ import {
   Outbox,
   type OutboxRecord,
   publishAfterCommit,
-} from "@latticejs/events"
+} from "latticejs-events"
 import { describe, expect, it, vi } from "vitest"
 
 const BOOT = { silent: true, shutdownHooks: false } as const
@@ -74,7 +74,7 @@ describe("delivery through the application", () => {
   it("delivers to @OnEvent methods and defineHandler definitions alike", async () => {
     const received: string[] = []
 
-    const { OnEvent } = await import("@latticejs/events")
+    const { OnEvent } = await import("latticejs-events")
 
     @Injectable()
     class Decorated {
@@ -312,7 +312,7 @@ describe("transactional outbox", () => {
 
 describe("events & outbox regressions", () => {
   it("clamps retry attempts to at least 1", async () => {
-    const { resolveRetry } = await import("@latticejs/events")
+    const { resolveRetry } = await import("latticejs-events")
     expect(resolveRetry({ attempts: 0 }).attempts).toBe(1)
     expect(resolveRetry({ attempts: -5 }).attempts).toBe(1)
     expect(resolveRetry({ attempts: 2.9 }).attempts).toBe(2)

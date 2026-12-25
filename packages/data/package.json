@@ -1,6 +1,6 @@
 {
-  "name": "@latticejs/data",
-  "version": "0.3.0",
+  "name": "latticejs-data",
+  "version": "0.1.0",
   "description": "Contracts (DTO), database abstraction, cache and configuration schema.",
   "type": "module",
   "license": "MIT",
@@ -51,7 +51,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@latticejs/core": "workspace:*"
+    "latticejs-core": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

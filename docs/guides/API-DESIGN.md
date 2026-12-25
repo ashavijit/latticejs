@@ -106,7 +106,7 @@ its package's parity suite. The harness builds both programs, serializes both gr
 ```ts
 // packages/http/test/parity/route-parity.test.ts
 import { describe, expect, it } from "vitest"
-import { buildGraph, normalizeGraph } from "@latticejs/core/testing"
+import { buildGraph, normalizeGraph } from "latticejs-core/testing"
 
 import * as decoratorForm from "./fixtures/users-decorator.js"
 import * as declarativeForm from "./fixtures/users-declarative.js"
@@ -621,12 +621,12 @@ synonym for a concept another package already named.
 
 | Package | Owns | Exports look like | Never says |
 | ------- | ---- | ----------------- | ---------- |
-| `@latticejs/core` | Application, Module, DI, lifecycle, context, graph, config, errors | `Application`, `defineModule`, `Injectable`, `Scope`, `token`, `AppError`, `ModuleNode`, `DependencyEdge` | `Controller`, `Route`, `Schema`, `Event` — those belong to other packages |
-| `@latticejs/http` | Routing, controllers, pipeline, guards, interceptors, adapters, OpenAPI | `Controller`, `Get`, `defineRoute`, `pipeline`, `RouteNode`, `HttpAdapter` | `Middleware` (we say *stage*), `Filter` (we say `onError`) |
-| `@latticejs/data` | Contracts, database, cache, config schema | `dto`, `Infer`, `string`, `email`, `defineConfig`, `Database`, `Cache` | `Validator`, `Entity`, `Model` — a DTO is a contract, not a class |
-| `@latticejs/events` | Bus, handlers, outbox, retry, DLQ, scheduler, queue | `event`, `OnEvent`, `EventBus`, `defineHandler`, `EventNode`, `outbox` | `Emitter` (we say *bus*), `Subscriber` (we say *handler*) |
-| `@latticejs/devtools` | Graph analysis, doctor rules, explorers, health, OTel wiring | `analyzeGraph`, `defineDoctorRule`, `explainCycle`, `health` | Anything that implies runtime participation — devtools reads, never wires |
-| `@latticejs/cli` | The `lattice` binary and its commands | `defineCommand`, `runCli` | Framework concepts; the CLI renders the graph, it does not define it |
+| `latticejs-core` | Application, Module, DI, lifecycle, context, graph, config, errors | `Application`, `defineModule`, `Injectable`, `Scope`, `token`, `AppError`, `ModuleNode`, `DependencyEdge` | `Controller`, `Route`, `Schema`, `Event` — those belong to other packages |
+| `latticejs-http` | Routing, controllers, pipeline, guards, interceptors, adapters, OpenAPI | `Controller`, `Get`, `defineRoute`, `pipeline`, `RouteNode`, `HttpAdapter` | `Middleware` (we say *stage*), `Filter` (we say `onError`) |
+| `latticejs-data` | Contracts, database, cache, config schema | `dto`, `Infer`, `string`, `email`, `defineConfig`, `Database`, `Cache` | `Validator`, `Entity`, `Model` — a DTO is a contract, not a class |
+| `latticejs-events` | Bus, handlers, outbox, retry, DLQ, scheduler, queue | `event`, `OnEvent`, `EventBus`, `defineHandler`, `EventNode`, `outbox` | `Emitter` (we say *bus*), `Subscriber` (we say *handler*) |
+| `latticejs-devtools` | Graph analysis, doctor rules, explorers, health, OTel wiring | `analyzeGraph`, `defineDoctorRule`, `explainCycle`, `health` | Anything that implies runtime participation — devtools reads, never wires |
+| `latticejs-cli` | The `lattice` binary and its commands | `defineCommand`, `runCli` | Framework concepts; the CLI renders the graph, it does not define it |
 
 Cross-cutting rules (also in [CODEGUIDE §6](./CODEGUIDE.md#6-naming)):
 
@@ -642,15 +642,15 @@ Cross-cutting rules (also in [CODEGUIDE §6](./CODEGUIDE.md#6-naming)):
 
 ```ts
 // ✅
-import { defineModule, token } from "@latticejs/core"
-import { defineRoute } from "@latticejs/http"
-import { dto, string } from "@latticejs/data/dto"
+import { defineModule, token } from "latticejs-core"
+import { defineRoute } from "latticejs-http"
+import { dto, string } from "latticejs-data/dto"
 ```
 
 ```ts
 // ❌ synonyms and misplaced ownership
-import { createModule, makeToken } from "@latticejs/core"
-import { RouteValidatorMiddleware } from "@latticejs/http"
+import { createModule, makeToken } from "latticejs-core"
+import { RouteValidatorMiddleware } from "latticejs-http"
 ```
 
 ---
@@ -730,13 +730,13 @@ mechanical.
 ```markdown
 <!-- ✅ .changeset/tidy-pandas-shout.md -->
 ---
-"@latticejs/http": major
+"latticejs-http": major
 ---
 
 `defineRoute` now takes the contract and handler as two positional arguments so handler input
 types infer without annotations. Migration: move `handler` out of the options object.
 
-Codemod: `npx @latticejs/codemod define-route-positional`
+Codemod: `npx latticejs-codemod define-route-positional`
 ```
 
 ---

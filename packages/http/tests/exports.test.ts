@@ -5,7 +5,7 @@ import {
   type CookieParserOptions,
   cookies,
   serializeCookie,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { describe, expect, it } from "vitest"
 
 const indexPath = fileURLToPath(new URL("../src/index.ts", import.meta.url))

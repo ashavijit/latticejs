@@ -1,6 +1,6 @@
-import { Module } from "@latticejs/core"
-import { CacheModule, DatabaseModule } from "@latticejs/data"
-import { HttpModule } from "@latticejs/http"
+import { Module } from "latticejs-core"
+import { CacheModule, DatabaseModule } from "latticejs-data"
+import { HttpModule } from "latticejs-http"
 import { UsersModule } from "./users/users.module.js"
 
 @Module({

@@ -1,11 +1,11 @@
-# @latticejs/adapter-redis
+# latticejs-adapter-redis
 
 Redis for LatticeJS: cache backend, distributed rate limiting, and cross-instance event
 fan-out. **Zero dependencies** — the adapter speaks RESP directly over `node:net`, with
 pipelining, pub/sub on a dedicated connection, and reconnection with backoff.
 
 ```ts
-import { RedisCacheAdapter, RedisRateLimitStore, RedisEventBridge } from "@latticejs/adapter-redis"
+import { RedisCacheAdapter, RedisRateLimitStore, RedisEventBridge } from "latticejs-adapter-redis"
 
 // Cache — same contract as the in-memory adapter, nothing else changes:
 CacheModule.forRoot({ adapter: new RedisCacheAdapter({ url: process.env.REDIS_URL }) })

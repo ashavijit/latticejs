@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http"
-import { HttpSqsClient, SqsEventBridge } from "@latticejs/adapter-sqs"
-import { string, uuid } from "@latticejs/data"
-import { EventBus, event } from "@latticejs/events"
+import { HttpSqsClient, SqsEventBridge } from "latticejs-adapter-sqs"
+import { string, uuid } from "latticejs-data"
+import { EventBus, event } from "latticejs-events"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 interface StoredMessage {

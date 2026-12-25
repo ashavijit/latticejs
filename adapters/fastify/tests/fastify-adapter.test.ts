@@ -1,7 +1,7 @@
 import { connect as connectTcp } from "node:net"
-import { FastifyHttpAdapter } from "@latticejs/adapter-fastify"
-import { Injectable, Module } from "@latticejs/core"
-import { dto, string, uuid } from "@latticejs/data"
+import { FastifyHttpAdapter } from "latticejs-adapter-fastify"
+import { Injectable, Module } from "latticejs-core"
+import { dto, string, uuid } from "latticejs-data"
 import {
   Contract,
   type ContractContext,
@@ -11,7 +11,7 @@ import {
   HttpModule,
   Post,
   type TestServer,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { afterEach, describe, expect, it } from "vitest"
 
 const CreateUser = dto({ name: string().min(2) }, { name: "CreateUser" })

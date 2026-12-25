@@ -1,4 +1,4 @@
-import { isModuleDefinition, type ModuleRef, readModuleDefinition } from "@latticejs/core"
+import { isModuleDefinition, type ModuleRef, readModuleDefinition } from "latticejs-core"
 
 export interface LatticeConfig {
   /**
@@ -26,7 +26,7 @@ export interface LatticeConfig {
  * @example
  * ```ts
  * // lattice.config.ts
- * import { defineLatticeConfig } from "@latticejs/cli"
+ * import { defineLatticeConfig } from "latticejs-cli"
  *
  * export default defineLatticeConfig({
  *   entry: "src/main.ts",

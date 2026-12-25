@@ -56,7 +56,7 @@ Both produce an identical `ModuleNode` and identical `graph.json`.
 
 ```ts
 // src/modules/billing/billing-module.ts
-import { defineModule } from "@latticejs/core"
+import { defineModule } from "latticejs-core"
 import { BillingController } from "./billing-controller.js"
 import { BillingService } from "./billing-service.js"
 import { HttpInvoiceGateway } from "./http-invoice-gateway.js"
@@ -83,7 +83,7 @@ export const BillingModule = defineModule({
 ### Class-based — `@Module`
 
 ```ts
-import { Module } from "@latticejs/core"
+import { Module } from "latticejs-core"
 
 @Module({
   name: "billing",
@@ -140,7 +140,7 @@ Exporting a concrete implementation class instead of an interface token is legal
 
 ```ts
 // src/app-module.ts
-import { defineModule } from "@latticejs/core"
+import { defineModule } from "latticejs-core"
 import { AppConfig } from "./config.js"
 import { BillingModule } from "./modules/billing/billing-module.js"
 import { UsersModule } from "./modules/users/users-module.js"
@@ -186,7 +186,7 @@ Full diagnosis loop: [`lattice-graph-debug`](../lattice-graph-debug/SKILL.md).
 
 ```ts
 import { expect, it } from "vitest"
-import { createTestApp } from "@latticejs/core/testing"
+import { createTestApp } from "latticejs-core/testing"
 import { AppModule } from "../src/app-module.js"
 
 it("keeps InvoiceRepository internal to billing", async () => {

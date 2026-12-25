@@ -249,13 +249,13 @@ Read top to bottom the first time. Everything below is a real file in this repos
 
 | File | Package | Depends on |
 | --- | --- | --- |
-| [`core.md`](../packages/core.md) | `@latticejs/core` | nothing internal |
-| [`http.md`](../packages/http.md) | `@latticejs/http` | core, data |
-| [`data.md`](../packages/data.md) | `@latticejs/data` | core |
-| [`events.md`](../packages/events.md) | `@latticejs/events` | core, data |
-| [`devtools.md`](../packages/devtools.md) | `@latticejs/devtools` | core (graph only) |
-| [`cli.md`](../packages/cli.md) | `@latticejs/cli` | core, devtools |
-| [`adapters.md`](../packages/adapters.md) | `@latticejs/adapter-*` | the one package they adapt |
+| [`core.md`](../packages/core.md) | `latticejs-core` | nothing internal |
+| [`http.md`](../packages/http.md) | `latticejs-http` | core, data |
+| [`data.md`](../packages/data.md) | `latticejs-data` | core |
+| [`events.md`](../packages/events.md) | `latticejs-events` | core, data |
+| [`devtools.md`](../packages/devtools.md) | `latticejs-devtools` | core (graph only) |
+| [`cli.md`](../packages/cli.md) | `latticejs-cli` | core, devtools |
+| [`adapters.md`](../packages/adapters.md) | `latticejs-adapter-*` | the one package they adapt |
 
 ### Guides (`docs/guides/`)
 

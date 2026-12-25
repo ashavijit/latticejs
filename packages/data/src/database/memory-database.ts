@@ -1,4 +1,4 @@
-import type { Logger } from "@latticejs/core"
+import type { Logger } from "latticejs-core"
 import { TransactionReadOnly, TransactionSettled, UniqueViolation } from "./errors.js"
 import { runTransaction, type TransactionDriver } from "./transaction.js"
 import type {

@@ -1,5 +1,5 @@
 {
-  "name": "@latticejs/example-event-driven",
+  "name": "latticejs-example-event-driven",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,13 +7,13 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
-    "@latticejs/core": "workspace:*",
-    "@latticejs/data": "workspace:*",
-    "@latticejs/events": "workspace:*",
-    "@latticejs/http": "workspace:*"
+    "latticejs-core": "workspace:*",
+    "latticejs-data": "workspace:*",
+    "latticejs-events": "workspace:*",
+    "latticejs-http": "workspace:*"
   },
   "devDependencies": {
-    "@latticejs/cli": "workspace:*",
-    "@latticejs/devtools": "workspace:*"
+    "latticejs-cli": "workspace:*",
+    "latticejs-devtools": "workspace:*"
   }
 }

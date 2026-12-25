@@ -103,12 +103,12 @@ function packageJson(name: string): string {
         doctor: "lattice doctor",
       },
       dependencies: {
-        "@latticejs/core": "^0.1.0",
-        "@latticejs/data": "^0.1.0",
-        "@latticejs/http": "^0.1.0",
+        "latticejs-core": "^0.1.0",
+        "latticejs-data": "^0.1.0",
+        "latticejs-http": "^0.1.0",
       },
       devDependencies: {
-        "@latticejs/cli": "^0.1.0",
+        "latticejs-cli": "^0.1.0",
         "@types/node": "^22.9.0",
         tsx: "^4.19.0",
         typescript: "^5.6.3",
@@ -146,7 +146,7 @@ function tsconfig(): string {
 }
 
 function latticeConfig(): string {
-  return `import { defineLatticeConfig } from "@latticejs/cli"
+  return `import { defineLatticeConfig } from "latticejs-cli"
 
 export default defineLatticeConfig({
   entry: "src/main.ts",
@@ -157,7 +157,7 @@ export default defineLatticeConfig({
 }
 
 function mainTs(): string {
-  return `import { Application } from "@latticejs/core"
+  return `import { Application } from "latticejs-core"
 import { AppModule } from "./app.module.js"
 
 const app = await Application.create(AppModule, { name: "app", pretty: true })
@@ -168,8 +168,8 @@ await app.listen(Number(process.env.PORT ?? 3000))
 
 function appModule(template: Template): string {
   if (template === "minimal") {
-    return `import { Module } from "@latticejs/core"
-import { HttpModule } from "@latticejs/http"
+    return `import { Module } from "latticejs-core"
+import { HttpModule } from "latticejs-http"
 
 @Module({
   name: "app",
@@ -182,8 +182,8 @@ export class AppModule {}
   }
 
   if (template === "saas") {
-    return `import { createTenant, headerResolver, Module, TenancyModule } from "@latticejs/core"
-import { HttpModule } from "@latticejs/http"
+    return `import { createTenant, headerResolver, Module, TenancyModule } from "latticejs-core"
+import { HttpModule } from "latticejs-http"
 import { UsersModule } from "./users/users.module.js"
 
 @Module({
@@ -207,8 +207,8 @@ export class AppModule {}
 `
   }
 
-  return `import { Module } from "@latticejs/core"
-import { HttpModule } from "@latticejs/http"
+  return `import { Module } from "latticejs-core"
+import { HttpModule } from "latticejs-http"
 import { UsersModule } from "./users/users.module.js"
 
 @Module({
@@ -228,7 +228,7 @@ export class AppModule {}
 }
 
 function usersDto(): string {
-  return `import { dto, email, integer, string, uuid } from "@latticejs/data"
+  return `import { dto, email, integer, string, uuid } from "latticejs-data"
 
 export const CreateUser = dto(
   {
@@ -246,7 +246,7 @@ export const User = dto({ id: uuid(), name: string(), email: email() }, { name: 
 }
 
 function usersService(): string {
-  return `import { Injectable } from "@latticejs/core"
+  return `import { Injectable } from "latticejs-core"
 
 export interface UserRecord {
   id: string
@@ -276,7 +276,7 @@ export class UsersService {
 }
 
 function usersController(): string {
-  return `import { Contract, type ContractContext, Controller, Get, NotFound, Post } from "@latticejs/http"
+  return `import { Contract, type ContractContext, Controller, Get, NotFound, Post } from "latticejs-http"
 import { CreateUser, User, UserParams } from "./users.dto.js"
 import { UsersService } from "./users.service.js"
 
@@ -309,7 +309,7 @@ export class UsersController {
 }
 
 function usersModule(): string {
-  return `import { Module } from "@latticejs/core"
+  return `import { Module } from "latticejs-core"
 import { UsersController } from "./users.controller.js"
 import { UsersService } from "./users.service.js"
 

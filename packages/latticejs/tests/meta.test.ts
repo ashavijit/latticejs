@@ -1,7 +1,7 @@
-import * as core from "@latticejs/core"
-import * as data from "@latticejs/data"
-import * as http from "@latticejs/http"
 import { Application, Controller, dto, string } from "latticejs"
+import * as core from "latticejs-core"
+import * as data from "latticejs-data"
+import * as http from "latticejs-http"
 import { describe, expect, it } from "vitest"
 
 describe("latticejs meta-package", () => {

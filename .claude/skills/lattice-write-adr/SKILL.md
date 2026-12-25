@@ -17,7 +17,7 @@ Mandatory (reviewers reject the PR without one, and there is no "write it after"
 | Any change to `docs/CANON.md` | a sixth DI scope, a different default HTTP adapter, moving a phase-3 item into phase 1 |
 | Any public API shape | new decorator, new `defineX()`, a changed `*Node`/`*Edge` field, a renamed export, a changed error code |
 | Any new dependency | any runtime dependency in any package (`core` must stay at zero); any devDependency that changes the toolchain |
-| Any cross-package boundary change | `devtools` importing `http`, a new `@latticejs/data` subpath, promoting an adapter into the six, a new peer dependency |
+| Any cross-package boundary change | `devtools` importing `http`, a new `latticejs-data` subpath, promoting an adapter into the six, a new peer dependency |
 
 Not required: bug fixes, refactors under `src/internal/`, tests, doc edits, adapter internals that
 touch no public type, perf work that leaves signatures and graph nodes identical.
@@ -54,7 +54,7 @@ Section-by-section, what "filled in properly" means:
 - **Header line** — one imperative sentence: "Evict tenant containers with an LRU bounded by
   `maxTenants`, defaulting to 512." Not "This ADR discusses tenant eviction."
 - **Status line** — `**Status:** Proposed · **Owner:** core team · **Last updated:** YYYY-MM-DD`,
-  then the metadata bullets (`Status`, `Date`, `Deciders`, `Affects: CANON §N, @latticejs/<pkg>`).
+  then the metadata bullets (`Status`, `Date`, `Deciders`, `Affects: CANON §N, latticejs-<pkg>`).
 - **Context** — forces, fixed constraints, and numbers. Name packages and file paths. State what
   happens if we do nothing. Readable by someone who has never opened the repo.
 - **Decision** — a rule someone can implement from, with the API shape if it has one. Samples must

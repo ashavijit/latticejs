@@ -1,5 +1,5 @@
 import { createServer } from "node:http"
-import { createDevtoolsHandler } from "@latticejs/devtools"
+import { createDevtoolsHandler } from "latticejs-devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"

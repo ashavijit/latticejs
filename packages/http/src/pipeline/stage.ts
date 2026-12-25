@@ -1,4 +1,4 @@
-import { LatticeError, LatticeErrorCode } from "@latticejs/core"
+import { LatticeError, LatticeErrorCode } from "latticejs-core"
 import type { HttpContext } from "../context/http-context.js"
 
 /**

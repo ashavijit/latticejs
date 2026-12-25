@@ -1,1 +1,1 @@
-export * from "@latticejs/core"
+export * from "latticejs-core"

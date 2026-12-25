@@ -1,4 +1,4 @@
-import { AppError } from "@latticejs/core"
+import { AppError } from "latticejs-core"
 import type { Issue } from "./types.js"
 
 /**

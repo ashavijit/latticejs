@@ -580,20 +580,20 @@ adapters  → the one package they adapt
 
 ```ts
 // ✅ packages/http/src/router/router.ts
-import { LatticeError, LatticeErrorCode } from "@latticejs/core"
-import { dto, type Schema } from "@latticejs/data/dto"
+import { LatticeError, LatticeErrorCode } from "latticejs-core"
+import { dto, type Schema } from "latticejs-data/dto"
 ```
 
 ```ts
 // ❌ core importing http — inverts the dependency and fails the boundary job
 // packages/core/src/application/application.ts
-import { Router } from "@latticejs/http"
+import { Router } from "latticejs-http"
 ```
 
 ```ts
 // ❌ devtools reaching into events
 // packages/devtools/src/doctor/rules/unused-events.ts
-import { EventBus } from "@latticejs/events"
+import { EventBus } from "latticejs-events"
 // Correct: read `graph.events` from the ApplicationGraph that core already produced.
 ```
 
@@ -603,9 +603,9 @@ Additional import rules:
 
   ```ts
   // ✅
-  import { dto } from "@latticejs/data/dto"
+  import { dto } from "latticejs-data/dto"
   // ❌
-  import { dto } from "@latticejs/data/dist/dto/dto.js"
+  import { dto } from "latticejs-data/dist/dto/dto.js"
   // ❌
   import { dto } from "../../../data/src/dto/dto.js"
   ```
@@ -614,13 +614,13 @@ Additional import rules:
   need each other, the shared thing belongs in a third file — usually a types-only module.
 
 - **Import order** is enforced and auto-fixed: node builtins (`node:` prefix required) → external →
-  `@latticejs/*` → relative. One blank line between groups.
+  `latticejs-*` → relative. One blank line between groups.
 
   ```ts
   // ✅
   import { AsyncLocalStorage } from "node:async_hooks"
 
-  import { LatticeError } from "@latticejs/core"
+  import { LatticeError } from "latticejs-core"
 
   import { Scope } from "./scope.js"
   import type { InjectionToken } from "./token.js"
@@ -1100,7 +1100,7 @@ Tags we use: `@param`, `@returns`, `@throws`, `@example`, `@see`, `@defaultValue
 ## 11. Logging
 
 **Structured only, through the injected logger.** `console.*` is banned in `src/` (`lint`:
-`no-console`, error), with a single exception: `@latticejs/cli`, whose output *is* the user interface,
+`no-console`, error), with a single exception: `latticejs-cli`, whose output *is* the user interface,
 and which writes through `src/internal/render.ts` rather than raw `console.log`.
 
 ```ts
@@ -1149,18 +1149,18 @@ Rules:
 
 | Package | Runtime dependencies allowed |
 | ------- | ---------------------------- |
-| `@latticejs/core` | **Zero.** Not one. Node builtins only. |
-| `@latticejs/data` | Zero preferred; each one justified in the PR description. |
-| `@latticejs/http` | Zero preferred; adapters carry their own. |
-| `@latticejs/events` | Zero preferred. |
-| `@latticejs/devtools` | Justified; OTel SDK is a peer dependency, not a dependency. |
-| `@latticejs/cli` | Justified; a CLI may reasonably take a few. |
+| `latticejs-core` | **Zero.** Not one. Node builtins only. |
+| `latticejs-data` | Zero preferred; each one justified in the PR description. |
+| `latticejs-http` | Zero preferred; adapters carry their own. |
+| `latticejs-events` | Zero preferred. |
+| `latticejs-devtools` | Justified; OTel SDK is a peer dependency, not a dependency. |
+| `latticejs-cli` | Justified; a CLI may reasonably take a few. |
 | `adapters/*` | A peer dependency on the thing being adapted, plus a peer range on core. |
 
 ```jsonc
 // ✅ packages/core/package.json
 {
-  "name": "@latticejs/core",
+  "name": "latticejs-core",
   "dependencies": {},
   "devDependencies": { "tsup": "^8.0.0", "typescript": "^5.6.0", "vitest": "^2.0.0" },
   "engines": { "node": ">=20.11" }
@@ -1170,7 +1170,7 @@ Rules:
 ```jsonc
 // ❌ core with a runtime dependency — violates CANON §16 and fails `pnpm lint`
 {
-  "name": "@latticejs/core",
+  "name": "latticejs-core",
   "dependencies": { "reflect-metadata": "^0.2.0", "tslib": "^2.6.0" }
 }
 ```
@@ -1185,7 +1185,7 @@ gracefully:
 ```jsonc
 // ✅ adapters/fastify/package.json
 {
-  "peerDependencies": { "@latticejs/core": "workspace:^", "fastify": "^5.0.0" },
+  "peerDependencies": { "latticejs-core": "workspace:^", "fastify": "^5.0.0" },
   "dependencies": {}
 }
 ```
@@ -1427,7 +1427,7 @@ A reviewer works down this list. Anything unticked blocks merge.
 
 **Dependencies and performance**
 
-- [ ] `@latticejs/core` still has zero runtime dependencies.
+- [ ] `latticejs-core` still has zero runtime dependencies.
 - [ ] Any new dependency is justified in the PR description.
 - [ ] No per-request allocation added to the router, container or pipeline; no `try`/`catch` in the
       match loop; benchmark numbers attached if the change touches a hot path.

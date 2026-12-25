@@ -20,7 +20,7 @@ Application Graph. Declare the shape once; never write a second interface beside
 ```ts
 // src/modules/orders/order-dto.ts
 import { array, dto, enumOf, literal, number, object, string, union, uuid,
-         type Infer } from "@latticejs/data/dto"
+         type Infer } from "latticejs-data/dto"
 
 const CardPayment = object({ kind: literal("card"), last4: string().length(4) })
 const BankPayment = object({ kind: literal("bank"), iban: string().min(15).max(34) })
@@ -123,7 +123,7 @@ echo the input value. Do not reshape them by hand.
 
 ```ts
 import { z } from "zod"
-import { fromStandardSchema } from "@latticejs/data/dto"
+import { fromStandardSchema } from "latticejs-data/dto"
 
 export const CreateUserDTO = fromStandardSchema(
   z.object({ name: z.string().min(2), email: z.string().email() }),

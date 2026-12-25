@@ -1,4 +1,4 @@
-import { type Container, implementsHook } from "@latticejs/core"
+import { type Container, implementsHook } from "latticejs-core"
 import type { HttpContext } from "../context/http-context.js"
 
 export interface HealthOptions {

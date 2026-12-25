@@ -8,7 +8,7 @@ import {
   NotFound,
   Patch,
   Post,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { CreateUser, ListUsersQuery, UpdateUser, User, UserParams } from "./users.dto.js"
 import { UsersService } from "./users.service.js"
 

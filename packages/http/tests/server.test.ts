@@ -8,7 +8,7 @@ import {
   TenancyModule,
   tenantProvider,
   token,
-} from "@latticejs/core"
+} from "latticejs-core"
 import {
   Controller,
   Get,
@@ -19,7 +19,7 @@ import {
   NotFound,
   Post,
   routes,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { afterEach, describe, expect, it } from "vitest"
 
 type JsonBody = Record<string, any>
@@ -356,7 +356,7 @@ describe("multi-tenancy over HTTP", () => {
   }
 
   it("runs different business logic for different tenants", async () => {
-    const { defineModule } = await import("@latticejs/core")
+    const { defineModule } = await import("latticejs-core")
 
     @Module({
       name: "app",

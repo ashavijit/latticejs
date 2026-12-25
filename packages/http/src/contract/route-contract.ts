@@ -1,4 +1,4 @@
-import { type AnySchema, type Issue, isDto, type Schema, ValidationError } from "@latticejs/data"
+import { type AnySchema, type Issue, isDto, type Schema, ValidationError } from "latticejs-data"
 import type { HttpContext, RequestShape } from "../context/http-context.js"
 import type { QueryValue } from "../http/request.js"
 import { type NamedStage, named } from "../pipeline/stage.js"

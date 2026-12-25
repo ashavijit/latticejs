@@ -7,7 +7,7 @@ Build one serializable Application Graph at bootstrap and make the runtime, CLI,
 - **Status:** Accepted
 - **Date:** 2026-08-22
 - **Deciders:** core team
-- **Affects:** [CANON §1](../CANON.md), [CANON §3](../CANON.md), [CANON §13](../CANON.md), `@latticejs/core`, `@latticejs/devtools`, `@latticejs/cli`
+- **Affects:** [CANON §1](../CANON.md), [CANON §3](../CANON.md), [CANON §13](../CANON.md), `latticejs-core`, `latticejs-devtools`, `latticejs-cli`
 
 ## Context
 

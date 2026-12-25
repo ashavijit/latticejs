@@ -1,4 +1,4 @@
-import { type ApplicationGraph, parseGraph, serializeGraph } from "@latticejs/core"
+import { type ApplicationGraph, parseGraph, serializeGraph } from "latticejs-core"
 
 export interface NodeChange {
   readonly id: string

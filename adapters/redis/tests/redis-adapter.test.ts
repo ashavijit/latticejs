@@ -8,9 +8,9 @@ import {
   RedisRateLimitStore,
   RespDecoder,
   RespError,
-} from "@latticejs/adapter-redis"
-import { CacheManager, string, uuid } from "@latticejs/data"
-import { EventBus, event } from "@latticejs/events"
+} from "latticejs-adapter-redis"
+import { CacheManager, string, uuid } from "latticejs-data"
+import { EventBus, event } from "latticejs-events"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { FakeRedis } from "./fake-redis.js"
 

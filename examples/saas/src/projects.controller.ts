@@ -1,6 +1,6 @@
-import { Scope } from "@latticejs/core"
-import { array } from "@latticejs/data"
-import { Contract, type ContractContext, Controller, Get, Post } from "@latticejs/http"
+import { Scope } from "latticejs-core"
+import { array } from "latticejs-data"
+import { Contract, type ContractContext, Controller, Get, Post } from "latticejs-http"
 import {
   CreateProjectDto,
   ProjectDto,

@@ -54,9 +54,9 @@ in this framework is some form of "someone crossed one of those arrows backwards
 | State | Owner package | Directory | Primary types |
 | --- | --- | --- | --- |
 | 1 Source | user land + `adapters/*` | anywhere | classes, `defineX()` records, `Plugin` |
-| 2 Metadata records | `@latticejs/core` | `packages/core/src/metadata/` | `ModuleRecord`, `ProviderRecord`, `ControllerRecord` |
-| 3 Graph (mutable) | `@latticejs/core` | `packages/core/src/graph/lower.ts` | `GraphDraft` |
-| 4 Validated graph | `@latticejs/core` | `packages/core/src/graph/` | `ApplicationGraph` and all `*Node` / `*Edge` types |
+| 2 Metadata records | `latticejs-core` | `packages/core/src/metadata/` | `ModuleRecord`, `ProviderRecord`, `ControllerRecord` |
+| 3 Graph (mutable) | `latticejs-core` | `packages/core/src/graph/lower.ts` | `GraphDraft` |
+| 4 Validated graph | `latticejs-core` | `packages/core/src/graph/` | `ApplicationGraph` and all `*Node` / `*Edge` types |
 | 5 Runtime | `core`, `http`, `events` | `application/`, `di/`, `pipeline/`, `router/`, `bus/` | `ApplicationRef`, `Container`, `Dispatch` |
 | Consumers | `devtools`, `cli` | `packages/devtools/src/`, `packages/cli/src/commands/` | `AnalysisReport`, renderers |
 
@@ -244,7 +244,7 @@ stack, which is what you actually need when you are adding to it.
     │
     └─ PHASE 9  ready()
          lifecycle: onApplicationReady()
-         @latticejs/http :: HttpModule.bind(graph)
+         latticejs-http :: HttpModule.bind(graph)
            router/radix.ts :: buildRouter(graph.routes)          once
            pipeline/compile.ts :: compileRoutes(graph.routes)    once, per route
            pipeline/dispatch.ts :: createDispatch(table)
@@ -311,7 +311,7 @@ builder has a class reference and nothing else.
 Both are already implemented: `packages/core/src/metadata/registry.ts` exports
 `metadataKey`/`getMetadata`/`setMetadata`/`pushMetadata`/`readClassMetadata`, and each decorator
 module owns its own `WeakMap`. Keys are namespaced `latticejs.metadata.<package>.<concept>` via
-`Symbol.for`, so two copies of `@latticejs/http` in a pnpm tree still agree.
+`Symbol.for`, so two copies of `latticejs-http` in a pnpm tree still agree.
 
 ### 4.3 The real mechanism, end to end
 
@@ -319,8 +319,8 @@ A method decorator writes to layer A:
 
 ```ts
 // packages/http/src/routes/get.ts
-import { metadataKey, pushMetadata } from "@latticejs/core"
-import "@latticejs/core/internal/metadata-symbol"
+import { metadataKey, pushMetadata } from "latticejs-core"
+import "latticejs-core/internal/metadata-symbol"
 
 export interface RouteMetadata {
   readonly method: "GET"
@@ -348,7 +348,7 @@ The class decorator harvests layer A and writes layer B — **inside `addInitial
 
 ```ts
 // packages/http/src/routes/controller.ts
-import { getMetadata, readDeclaredDeps, type Constructor } from "@latticejs/core"
+import { getMetadata, readDeclaredDeps, type Constructor } from "latticejs-core"
 import { ROUTES, type RouteMetadata } from "./get.js"
 
 export interface ControllerRecord {
@@ -567,7 +567,7 @@ is therefore a framework change, and it touches core because `PipelineStage` is 
 export type StageNext = () => Promise<void>
 
 export interface PipelineStageFn {
-  /** Must match a member of the PipelineStage union in @latticejs/core. */
+  /** Must match a member of the PipelineStage union in latticejs-core. */
   readonly name: PipelineStage
   /** Bootstrap-time: decide whether this route needs the stage at all. */
   appliesTo(route: RouteNode): boolean
@@ -581,9 +581,9 @@ config, building keys — happens there. The returned closure is the only thing 
 
 ```ts
 // packages/http/src/pipeline/stages/idempotency.ts
-import { Scope, type Container, type Context } from "@latticejs/core"
-import { CACHE, type CacheManager } from "@latticejs/data/cache"
-import type { RouteNode } from "@latticejs/core"
+import { Scope, type Container, type Context } from "latticejs-core"
+import { CACHE, type CacheManager } from "latticejs-data/cache"
+import type { RouteNode } from "latticejs-core"
 import type { PipelineStageFn, StageNext } from "../stage.js"
 
 export const idempotencyStage: PipelineStageFn = {
@@ -737,7 +737,7 @@ Worked example: `lattice explain <node-id>`, printing the resolution story for o
 
 ```ts
 // packages/cli/src/commands/explain.ts
-import { explainResolution, loadGraph } from "@latticejs/devtools"
+import { explainResolution, loadGraph } from "latticejs-devtools"
 import { defineCommand } from "../internal/define-command.js"
 
 export const explainCommand = defineCommand({
@@ -799,7 +799,7 @@ This is the whole plugin, in the order you would write it.
 
 ```ts
 // adapters/redis/src/config.ts
-import { defineConfig, env } from "@latticejs/data/config"
+import { defineConfig, env } from "latticejs-data/config"
 
 export const RedisConfig = defineConfig({
   url: env.string("REDIS_URL").default("redis://127.0.0.1:6379"),
@@ -818,7 +818,7 @@ cache read.
 
 ```ts
 // adapters/redis/src/tokens.ts
-import { token } from "@latticejs/core"
+import { token } from "latticejs-core"
 import type { RedisClient } from "./client.js"
 
 export const REDIS = token<RedisClient>("REDIS")
@@ -828,8 +828,8 @@ export const REDIS = token<RedisClient>("REDIS")
 
 ```ts
 // adapters/redis/src/plugin.ts
-import { definePlugin, Scope, type Context } from "@latticejs/core"
-import { CACHE, type CacheAdapter, type CacheManager } from "@latticejs/data/cache"
+import { definePlugin, Scope, type Context } from "latticejs-core"
+import { CACHE, type CacheAdapter, type CacheManager } from "latticejs-data/cache"
 import { RedisConfig } from "./config.js"
 import { createRedisClient, type RedisClient } from "./client.js"
 import { RedisCacheAdapter } from "./cache-adapter.js"
@@ -843,7 +843,7 @@ export interface RedisCacheOptions {
 }
 
 export const redisCache = definePlugin<RedisCacheOptions>({
-  name: "@latticejs/adapter-redis",
+  name: "latticejs-adapter-redis",
   version: "0.1.0",
   provides: ["cache"],
 
@@ -959,7 +959,7 @@ does not support, and it will break at the next release.
 
 ```ts
 // adapters/redis/test/plugin.test.ts
-import { createTestApp } from "@latticejs/core/testing"
+import { createTestApp } from "latticejs-core/testing"
 import { expect, test } from "vitest"
 import { redisCache } from "../src/plugin.js"
 import { REDIS } from "../src/tokens.js"
@@ -971,7 +971,7 @@ test("registers the client, the cache backend and one health check", async () =>
     connect: false,
   })
 
-  const providers = app.graph.providers.filter((p) => p.pluginId === "@latticejs/adapter-redis")
+  const providers = app.graph.providers.filter((p) => p.pluginId === "latticejs-adapter-redis")
   expect(providers.map((p) => p.name).sort()).toEqual(["CACHE", "REDIS"])
   expect(app.graph.providers.find((p) => p.name === "REDIS")?.adapter).toBe(true)
   expect(app.health.checks()).toContain("redis")
@@ -1136,11 +1136,11 @@ sockets — lives in structures keyed by node id, beside the graph, never inside
 *Why:* if any consumer can mutate the graph, `lattice graph`, the OpenAPI document and the devtools
 UI stop agreeing with the running process, and the central claim of the framework is false.
 
-### 11.2 `@latticejs/core` imports nothing internal, and has zero runtime dependencies
+### 11.2 `latticejs-core` imports nothing internal, and has zero runtime dependencies
 
 *Enforced by:* `scripts/check-boundaries.ts` (CI job `boundary`, < 10 s) asserts
-`@latticejs/core/package.json` has an empty `dependencies` object and that no file under
-`packages/core/src/` imports `@latticejs/*`. ESLint `import-x/no-restricted-paths` catches it in the
+`latticejs-core/package.json` has an empty `dependencies` object and that no file under
+`packages/core/src/` imports `latticejs-*`. ESLint `import-x/no-restricted-paths` catches it in the
 editor first.
 
 *Why:* core is the one package everything else depends on. A dependency there is a dependency for

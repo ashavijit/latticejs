@@ -148,7 +148,7 @@ describe("lifecycle", () => {
 
     const app = await Application.create(AppModule, BOOT)
     await expect(app.listen(0)).rejects.toMatchObject({
-      fix: expect.stringContaining("@latticejs/http"),
+      fix: expect.stringContaining("latticejs-http"),
     })
     await app.close()
   })

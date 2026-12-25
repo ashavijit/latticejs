@@ -1,12 +1,12 @@
-# @latticejs/adapter-postgres
+# latticejs-adapter-postgres
 
-PostgreSQL driver for `@latticejs/data`: a pooled `Database` implementation, transactions
+PostgreSQL driver for `latticejs-data`: a pooled `Database` implementation, transactions
 routed through the framework's shared transaction engine (savepoint nesting, `onCommit`
 hooks, isolation levels), and a repository that generates fully parameterized SQL with
 quoted identifiers.
 
 ```ts
-import { PostgresDatabase } from "@latticejs/adapter-postgres"
+import { PostgresDatabase } from "latticejs-adapter-postgres"
 
 const db = new PostgresDatabase({
   url: process.env.DATABASE_URL,       // postgres://user:pass@host:5432/db
@@ -33,7 +33,7 @@ A hand-rolled client would be a permanent liability pretending to be a feature.
 
 So this adapter depends on [`pg`](https://node-postgres.com) — the most battle-tested
 Postgres client in the ecosystem — and adds the Lattice-shaped surface on top. The CANON
-zero-dependency rule applies to `@latticejs/core`; adapters exist precisely so that
+zero-dependency rule applies to `latticejs-core`; adapters exist precisely so that
 dependencies like this one live at the edge, justified and contained.
 
 ## What you get
@@ -45,8 +45,8 @@ dependencies like this one live at the edge, justified and contained.
 | Repository | `create`/`findById`/`findMany`/`update`/`delete`/`count` with `RETURNING *`, `IS NULL` handling in filters, object values serialized to JSON for `jsonb` columns |
 | Injection safety | Every value is a bind parameter; every identifier passes through `quoteIdentifier` (`"` doubled) |
 | Error translation | `23505` → `UniqueViolation` (the framework maps it to HTTP 409); everything else → `DatabaseError` with the server message preserved |
-| Health | `ping()` / `onHealthCheck()` issue `SELECT 1`, wired for `@latticejs/http` health probes |
-| Outbox | The repository satisfies the `@latticejs/events` outbox store contract — verified end to end against real Postgres in CI |
+| Health | `ping()` / `onHealthCheck()` issue `SELECT 1`, wired for `latticejs-http` health probes |
+| Outbox | The repository satisfies the `latticejs-events` outbox store contract — verified end to end against real Postgres in CI |
 
 ## Testing
 

@@ -1,4 +1,4 @@
-import { Contract, type ContractContext, Controller, Get, NotFound, Post } from "@latticejs/http"
+import { Contract, type ContractContext, Controller, Get, NotFound, Post } from "latticejs-http"
 import { CreateOrderDto, OrderDto, OrderParamsDto } from "./contracts.js"
 import { OrdersService } from "./orders.service.js"
 

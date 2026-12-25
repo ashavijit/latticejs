@@ -1,4 +1,4 @@
-import type { RouteNode } from "@latticejs/core"
+import type { RouteNode } from "latticejs-core"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color } from "../ui/color.js"
@@ -68,7 +68,7 @@ export const routesCommand = defineCommand({
                 { header: "RESPONSE", value: (route: RouteNode) => contract(route, "response") },
               ]),
         ],
-        { indent: 2, empty: "No routes. Is @latticejs/http imported in your root module?" },
+        { indent: 2, empty: "No routes. Is latticejs-http imported in your root module?" },
       ),
     )
     out()

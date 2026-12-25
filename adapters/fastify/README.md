@@ -1,4 +1,4 @@
-# @latticejs/adapter-fastify
+# latticejs-adapter-fastify
 
 Runs a LatticeJS application on Fastify's HTTP server instead of the built-in `node:http`
 adapter. Everything above the adapter line — the radix-tree router, contracts, middleware,
@@ -6,8 +6,8 @@ tenancy, health probes, request scopes — behaves identically; the adapter suit
 Node adapter's guarantees to prove it.
 
 ```ts
-import { HttpModule } from "@latticejs/http"
-import { FastifyHttpAdapter } from "@latticejs/adapter-fastify"
+import { HttpModule } from "latticejs-http"
+import { FastifyHttpAdapter } from "latticejs-adapter-fastify"
 
 @Module({
   name: "app",

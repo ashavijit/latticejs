@@ -1,4 +1,4 @@
-import { LatticeError, LatticeErrorCode } from "@latticejs/core"
+import { LatticeError, LatticeErrorCode } from "latticejs-core"
 import { commonPrefixLength, decodeParam, normalizePath, parsePattern } from "./path.js"
 
 /** What a matched route carries back to the pipeline. */

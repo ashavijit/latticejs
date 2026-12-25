@@ -4,9 +4,9 @@ import {
   JetStreamEventBridge,
   NatsClient,
   NatsEventBridge,
-} from "@latticejs/adapter-nats"
-import { string, uuid } from "@latticejs/data"
-import { EventBus, event } from "@latticejs/events"
+} from "latticejs-adapter-nats"
+import { string, uuid } from "latticejs-data"
+import { EventBus, event } from "latticejs-events"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 /**

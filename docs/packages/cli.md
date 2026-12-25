@@ -1,4 +1,4 @@
-# @latticejs/cli
+# latticejs-cli
 
 The `lattice` command line. Zero runtime dependencies — parser, colour, tables and trees
 are all in-package.

@@ -1,4 +1,4 @@
-import type { Context } from "@latticejs/core"
+import type { Context } from "latticejs-core"
 import type { HttpRequest, RequestShape } from "../http/request.js"
 import type { HttpResponse } from "../http/response.js"
 

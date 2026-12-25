@@ -13,8 +13,8 @@ export interface MetadataCarrier {
 /**
  * A typed key into decorator metadata.
  *
- * Packages outside `@latticejs/core` declare their own keys — `@latticejs/http` owns the
- * route key, `@latticejs/events` owns the handler key — so core never learns about them.
+ * Packages outside `latticejs-core` declare their own keys — `latticejs-http` owns the
+ * route key, `latticejs-events` owns the handler key — so core never learns about them.
  */
 export interface MetadataKey<T> {
   readonly symbol: symbol

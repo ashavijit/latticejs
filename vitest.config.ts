@@ -7,35 +7,35 @@ const source = (name: string): string =>
 export default defineConfig({
   resolve: {
     alias: {
-      "@latticejs/core": source("core"),
-      "@latticejs/http": source("http"),
-      "@latticejs/data": source("data"),
-      "@latticejs/cli": source("cli"),
-      "@latticejs/events": source("events"),
-      "@latticejs/devtools": source("devtools"),
+      "latticejs-core": source("core"),
+      "latticejs-http": source("http"),
+      "latticejs-data": source("data"),
+      "latticejs-cli": source("cli"),
+      "latticejs-events": source("events"),
+      "latticejs-devtools": source("devtools"),
       latticejs: source("latticejs"),
-      "@latticejs/adapter-redis": fileURLToPath(
+      "latticejs-adapter-redis": fileURLToPath(
         new URL("./adapters/redis/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-postgres": fileURLToPath(
+      "latticejs-adapter-postgres": fileURLToPath(
         new URL("./adapters/postgres/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-fastify": fileURLToPath(
+      "latticejs-adapter-fastify": fileURLToPath(
         new URL("./adapters/fastify/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-nats": fileURLToPath(
+      "latticejs-adapter-nats": fileURLToPath(
         new URL("./adapters/nats/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-bun": fileURLToPath(
+      "latticejs-adapter-bun": fileURLToPath(
         new URL("./adapters/bun/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-express": fileURLToPath(
+      "latticejs-adapter-express": fileURLToPath(
         new URL("./adapters/express/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-kafka": fileURLToPath(
+      "latticejs-adapter-kafka": fileURLToPath(
         new URL("./adapters/kafka/src/index.ts", import.meta.url),
       ),
-      "@latticejs/adapter-sqs": fileURLToPath(
+      "latticejs-adapter-sqs": fileURLToPath(
         new URL("./adapters/sqs/src/index.ts", import.meta.url),
       ),
     },

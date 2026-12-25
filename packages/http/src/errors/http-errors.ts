@@ -1,4 +1,4 @@
-import { AppError, type ErrorDetails, type SerializedError } from "@latticejs/core"
+import { AppError, type ErrorDetails, type SerializedError } from "latticejs-core"
 
 interface HttpErrorInit {
   details?: ErrorDetails

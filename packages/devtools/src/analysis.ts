@@ -19,7 +19,7 @@ import {
   serializeGraph,
   type WorkflowNode,
   workflowId,
-} from "@latticejs/core"
+} from "latticejs-core"
 import * as ts from "typescript"
 
 export interface SourceLocation {

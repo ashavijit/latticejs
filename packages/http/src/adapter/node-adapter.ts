@@ -6,7 +6,7 @@ import {
   type ServerResponse,
 } from "node:http"
 import type { Socket } from "node:net"
-import type { TransportAddress } from "@latticejs/core"
+import type { TransportAddress } from "latticejs-core"
 import {
   type ClientAddressOptions,
   clientAddress,

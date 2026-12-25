@@ -1,4 +1,4 @@
-import type { CacheAdapter, CacheEntry, CacheSetOptions } from "@latticejs/data"
+import type { CacheAdapter, CacheEntry, CacheSetOptions } from "latticejs-data"
 import { RedisClient, type RedisClientOptions } from "./client.js"
 import { asNumber, asString } from "./resp.js"
 

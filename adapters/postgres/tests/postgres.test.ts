@@ -3,7 +3,7 @@ import {
   PostgresRepository,
   quoteIdentifier,
   type SqlExecutor,
-} from "@latticejs/adapter-postgres"
+} from "latticejs-adapter-postgres"
 import {
   DatabaseError,
   type QueryResult,
@@ -11,8 +11,8 @@ import {
   string,
   UniqueViolation,
   uuid,
-} from "@latticejs/data"
-import { EventBus, event, Outbox, type OutboxRecord } from "@latticejs/events"
+} from "latticejs-data"
+import { EventBus, event, Outbox, type OutboxRecord } from "latticejs-events"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 /** Captures every statement, replies from a script — for asserting the SQL itself. */

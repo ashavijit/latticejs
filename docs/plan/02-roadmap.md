@@ -67,7 +67,7 @@ size, parallel phases produce two half-finished phases.
 | 4 — Graph tooling | `1.0.0` | 2028-03-31 | `latest` | Semver applies. See §8. |
 
 All six packages release in lockstep on one version number (CANON §15). Adapters version
-independently and declare `peerDependencies: { "@latticejs/core": "^<current>" }`.
+independently and declare `peerDependencies: { "latticejs-core": "^<current>" }`.
 
 Interim releases inside a phase are `0.<phase-major>.<n>` — e.g. `0.2.0`, `0.3.0` during phase 2 —
 cut at each milestone completion so that early adopters can track progress without building from
@@ -166,15 +166,15 @@ only choose not to because the ecosystem is empty — not because anything is mi
 
 ### Scope
 
-- `@latticejs/core`: `Application`, module registry, DI container with all five scopes,
+- `latticejs-core`: `Application`, module registry, DI container with all five scopes,
   lifecycle hooks, `ctx` via `AsyncLocalStorage`, graph builder + validator, `defineConfig`,
   `AppError` / `LatticeError`.
-- `@latticejs/data` (dto + config subpaths only): schema core, `Infer`, `parse`/`safeParse`/
+- `latticejs-data` (dto + config subpaths only): schema core, `Infer`, `parse`/`safeParse`/
   `serialize`/`jsonSchema`, `fromStandardSchema()`.
-- `@latticejs/http`: radix router, pipeline, `@Controller`/`@Get`/… and the functional
+- `latticejs-http`: radix router, pipeline, `@Controller`/`@Get`/… and the functional
   `router.get()` form, guards, interceptors, Node `http` adapter, error mapping.
-- `@latticejs/devtools`: graph analysis library, doctor rule engine, first 12 rules.
-- `@latticejs/cli`: `new`, `generate`, `dev`, `build`, `start`, `graph`, `routes`, `modules`,
+- `latticejs-devtools`: graph analysis library, doctor rule engine, first 12 rules.
+- `latticejs-cli`: `new`, `generate`, `dev`, `build`, `start`, `graph`, `routes`, `modules`,
   `doctor`.
 - `examples/rest-api`, `benchmarks/http`, `benchmarks/bootstrap`.
 - Both authoring styles for **every** capability in scope.
@@ -208,7 +208,7 @@ Exit criteria:
 - Cycle detection reports the **full path** and the two module boundaries crossed
   (`LATTICE_CIRCULAR_DEPENDENCY`).
 - Async factories supported; init order is a topological sort, asserted by an ordering test.
-- `@latticejs/core` has zero runtime dependencies (`pnpm why` gate in CI).
+- `latticejs-core` has zero runtime dependencies (`pnpm why` gate in CI).
 
 #### M1.2 — Modules, visibility and lifecycle
 
@@ -330,7 +330,7 @@ framework.
 Event contracts and the in-memory bus · handler registration in both authoring styles ·
 database abstraction (connection, repository, transaction manager) with a Postgres adapter ·
 cache abstraction with in-memory and Redis adapters · OpenAPI 3.1 document generation from the
-graph · `@latticejs/testing` surface (exposed from `core` — see open question OQ-3) ·
+graph · `latticejs-testing` surface (exposed from `core` — see open question OQ-3) ·
 `app.enableObservability()` with OTel spans for HTTP, DB, cache and events · log correlation ·
 health endpoints and `health.register()` · the Astro Starlight docs site · `examples/event-driven`.
 
@@ -364,8 +364,8 @@ Exit criteria:
 Depends on M1.7. Parallel with M2.1.
 
 Exit criteria:
-- `Database` token resolves an adapter-backed connection; `@latticejs/data` has no driver
-  dependency (`pg` is a peer of `@latticejs/adapter-postgres` only).
+- `Database` token resolves an adapter-backed connection; `latticejs-data` has no driver
+  dependency (`pg` is a peer of `latticejs-adapter-postgres` only).
 - `transaction.run(async (tx) => { ... })` with nested-call savepoint semantics and a documented
   isolation-level option.
 - `ctx.transaction` is populated inside the transaction stage of the HTTP pipeline and is
@@ -390,7 +390,7 @@ Depends on M1.7.
 
 Exit criteria:
 - `lattice openapi` and `app.openapi()` emit an OpenAPI **3.1** document derived solely from
-  `graph.json` — the generator must not import `@latticejs/http` internals.
+  `graph.json` — the generator must not import `latticejs-http` internals.
 - Output validates against the OpenAPI 3.1 schema and passes `@redocly/cli lint` with zero errors.
 - Every route with a body/query/param DTO gets the correct schema, and every `AppError` subclass
   declared on a route appears as a documented response.

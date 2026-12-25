@@ -9,7 +9,7 @@ How LatticeJS versions, changelogs, publishes, deprecates and — when necessary
 ## 0. The two rules
 
 1. **The six core packages plus the `latticejs` meta-package always share one version number.**
-   `@latticejs/core@1.4.0` and `@latticejs/http@1.4.0` are compatible by construction. There is no
+   `latticejs-core@1.4.0` and `latticejs-http@1.4.0` are compatible by construction. There is no
    compatibility matrix, and there never will be.
 2. **Adapters version independently and are pinned by a peer range.** An adapter release must never
    force a core release, and a core release must never force an adapter release.
@@ -26,14 +26,14 @@ Related: [Contributing](./CONTRIBUTING.md) · [Testing](./TESTING.md) ·
 
 | Package | Versioning | Peer ranges |
 | --- | --- | --- |
-| `@latticejs/core` | fixed lockstep | — |
-| `@latticejs/http` | fixed lockstep | — |
-| `@latticejs/data` | fixed lockstep | — |
-| `@latticejs/events` | fixed lockstep | — |
-| `@latticejs/devtools` | fixed lockstep | — |
-| `@latticejs/cli` | fixed lockstep | — |
+| `latticejs-core` | fixed lockstep | — |
+| `latticejs-http` | fixed lockstep | — |
+| `latticejs-data` | fixed lockstep | — |
+| `latticejs-events` | fixed lockstep | — |
+| `latticejs-devtools` | fixed lockstep | — |
+| `latticejs-cli` | fixed lockstep | — |
 | `latticejs` (meta) | fixed lockstep | — |
-| `@latticejs/adapter-*` | independent semver | `"@latticejs/<pkg>": ">=X.0.0 <Y.0.0"` |
+| `latticejs-adapter-*` | independent semver | `"latticejs-<pkg>": ">=X.0.0 <Y.0.0"` |
 
 Not published, ever: `examples/*`, `benchmarks`, anything under `packages/*/src/internal/`.
 They are marked `"private": true` and listed in the changeset `ignore` array.
@@ -44,11 +44,11 @@ They are marked `"private": true` and listed in the changeset `ignore` array.
 // .changeset/config.json
 {
   "fixed": [[
-    "@latticejs/core", "@latticejs/data", "@latticejs/http",
-    "@latticejs/events", "@latticejs/devtools", "@latticejs/cli", "latticejs"
+    "latticejs-core", "latticejs-data", "latticejs-http",
+    "latticejs-events", "latticejs-devtools", "latticejs-cli", "latticejs"
   ]],
   "linked": [],
-  "ignore": ["@latticejs/example-*", "@latticejs/benchmarks"]
+  "ignore": ["latticejs-example-*", "latticejs-benchmarks"]
 }
 ```
 
@@ -56,7 +56,7 @@ They are marked `"private": true` and listed in the changeset `ignore` array.
 no changes**. The cost is a handful of no-op publishes per release. The benefits, in order of how
 much they matter:
 
-- A user never reads a compatibility table. `pnpm add @latticejs/core@1.4.0 @latticejs/http@1.4.0`
+- A user never reads a compatibility table. `pnpm add latticejs-core@1.4.0 latticejs-http@1.4.0`
   is always right.
 - No internal semver ranges to reason about in a PR. `workspace:*` everywhere internally, resolved
   to the concrete version at publish.
@@ -71,10 +71,10 @@ try to escape it later by converting the group to `linked`. Reversing this needs
 ```jsonc
 // adapters/postgres/package.json
 {
-  "name": "@latticejs/adapter-postgres",
+  "name": "latticejs-adapter-postgres",
   "version": "0.3.1",
-  "peerDependencies": { "@latticejs/data": ">=1.0.0 <2.0.0" },
-  "devDependencies": { "@latticejs/data": "workspace:*" },
+  "peerDependencies": { "latticejs-data": ">=1.0.0 <2.0.0" },
+  "devDependencies": { "latticejs-data": "workspace:*" },
   "dependencies": { "pg": "^8.13.0" }
 }
 ```
@@ -82,15 +82,15 @@ try to escape it later by converting the group to `linked`. Reversing this needs
 Rules:
 
 - An adapter declares the package it adapts as a **peer**, never a dependency. A dependency would
-  let a user end up with two copies of `@latticejs/data` and two DI registries — a failure mode
+  let a user end up with two copies of `latticejs-data` and two DI registries — a failure mode
   whose symptom is "my provider resolves to a different instance" and whose diagnosis costs a day.
 - The range is always `>=X.0.0 <(X+1).0.0` — one major, open minor. Narrowing to a minor
   (`>=1.4.0`) is allowed only when the adapter genuinely requires an API added in `1.4.0`, and the
   PR says which API.
 - The `boundary` CI job fails any adapter whose peer range does not cover the current workspace
   version, and any adapter that lists a core package under `dependencies`.
-- Adapters may reach `1.0.0` independently. `@latticejs/adapter-fastify@2.0.0` against
-  `@latticejs/http@1.x` is legal and expected.
+- Adapters may reach `1.0.0` independently. `latticejs-adapter-fastify@2.0.0` against
+  `latticejs-http@1.x` is legal and expected.
 
 ---
 
@@ -119,8 +119,8 @@ The result is a file like `.changeset/olive-pandas-clap.md`:
 
 ```md
 ---
-"@latticejs/core": minor
-"@latticejs/devtools": minor
+"latticejs-core": minor
+"latticejs-devtools": minor
 ---
 
 Scope-widening errors now name the offending constructor parameter and its position, so
@@ -220,7 +220,7 @@ A `major` changeset is a migration note:
 
 ~~~md
 ---
-"@latticejs/core": major
+"latticejs-core": major
 ---
 
 `Application.create()` now returns a frozen `Application` whose `graph` cannot be mutated after
@@ -283,7 +283,7 @@ Run by the release owner (rotating, one per release) before merging the Version 
 - [ ] Every `examples/*` builds, boots, answers `curl /health/ready`, and exits 0 on `SIGTERM`
 - [ ] Coverage bars met: 90% lines on `core` and `data`, 80% elsewhere ([TESTING §4](./TESTING.md#4-coverage-bars-and-how-they-are-enforced))
 - [ ] Benchmarks within budget: cold start < 100 ms, HTTP overhead < 15%, nothing >5% worse than `benchmarks/baselines/main.json`
-- [ ] `@latticejs/core` still has zero runtime dependencies (`pnpm why` gate)
+- [ ] `latticejs-core` still has zero runtime dependencies (`pnpm why` gate)
 - [ ] No `any` in the public surface (`api-surface.test-d.ts`)
 
 **Content review — on the Version Packages PR**
@@ -298,9 +298,9 @@ Run by the release owner (rotating, one per release) before merging the Version 
 **Publish**
 
 - [ ] Merge the Version Packages PR; watch `release.yml` to completion
-- [ ] `npm view @latticejs/core version` matches for all seven packages
+- [ ] `npm view latticejs-core version` matches for all seven packages
 - [ ] Provenance badge visible on npm for all seven (§8)
-- [ ] `pnpm dlx @latticejs/cli@latest new smoke-app && cd smoke-app && pnpm dev` works on a clean machine with only Node 20.11+ and pnpm
+- [ ] `pnpm dlx latticejs-cli@latest new smoke-app && cd smoke-app && pnpm dev` works on a clean machine with only Node 20.11+ and pnpm
 - [ ] Git tag `v<version>` exists and the GitHub release body is the aggregated changelog
 
 **After**
@@ -349,7 +349,7 @@ stability, CLI output stability, or that a `defineX()` option keeps its name. We
    meaning and its HTTP status for the life of `1.x`. The registry test is append-only.
 4. **The wire error envelope is frozen:**
    `{ "error": { "code", "message", "requestId", "details"?, } }`.
-5. **Adapter interfaces are stable within a major.** A `@latticejs/adapter-*` built against `1.0.0`
+5. **Adapter interfaces are stable within a major.** A `latticejs-adapter-*` built against `1.0.0`
    works against every `1.x`. Conformance suites may **add** cases only for behaviour that was
    already required.
 6. **Node support.** The floor stays at the version declared in `engines` for the whole major;
@@ -395,7 +395,7 @@ Every deprecation ships with all five of:
 ### 6.2 The runtime deprecation helper
 
 ```ts
-// packages/core/src/internal/deprecate.ts — re-exported from @latticejs/core
+// packages/core/src/internal/deprecate.ts — re-exported from latticejs-core
 export function deprecate(options: DeprecationOptions): void
 
 export type DeprecationOptions = {
@@ -410,7 +410,7 @@ export type DeprecationOptions = {
 Usage at the deprecated call site:
 
 ```ts
-import { deprecate } from "@latticejs/core"
+import { deprecate } from "latticejs-core"
 
 /**
  * @deprecated since 1.4.0, removed in 2.0.0. Use {@link Container.resolve} instead.
@@ -434,7 +434,7 @@ Behaviour, all of it tested:
 - **Writes to `stderr` through the framework logger** at `warn`, with `requestId` and `traceId`
   attached when a context is active.
 - **Includes the first user frame** from the stack — the file and line in the *user's* code, not
-  ours. A deprecation warning that points at `node_modules/@latticejs/core/dist/index.js` is
+  ours. A deprecation warning that points at `node_modules/latticejs-core/dist/index.js` is
   useless and counts as a bug.
 - **`LATTICE_DEPRECATED=error`** turns every warning into a thrown `LatticeError` with code
   `LATTICE_DEPRECATED_API`, so a team can gate CI on being deprecation-clean.
@@ -479,8 +479,8 @@ is deliberate: it can never satisfy a `^1.4.0` range, so a canary cannot be pull
 
 ```bash
 pnpm dlx pkg-pr-new publish ./packages/*        # PR-scoped preview builds
-pnpm add @latticejs/core@canary                 # tip of main
-pnpm add @latticejs/core@0.0.0-canary-a1b2c3d   # a specific merge
+pnpm add latticejs-core@canary                 # tip of main
+pnpm add latticejs-core@0.0.0-canary-a1b2c3d   # a specific merge
 ```
 
 Canaries are never announced, never supported, and pruned after 30 days.
@@ -510,7 +510,7 @@ Rules:
   not testing the thing people are validating.
 - A major stays on `next` for at least **two weeks** and until at least one non-maintainer has
   reported a successful migration on a real application.
-- `@latticejs/cli@next` scaffolds against `next` versions, so `lattice new` is testable during the
+- `latticejs-cli@next` scaffolds against `next` versions, so `lattice new` is testable during the
   pre-release.
 
 ---
@@ -548,7 +548,7 @@ jobs:
 
 Non-negotiables:
 
-- **No human ever runs `npm publish` for a `@latticejs/*` package.** Publishing happens from
+- **No human ever runs `npm publish` for a `latticejs-*` package.** Publishing happens from
   `release.yml` on `main` and nowhere else. A local publish produces an unattested tarball and is
   treated as a security incident.
 - The npm token is a **granular automation token** scoped to the `@latticejs` org, stored in the
@@ -568,7 +568,7 @@ One `CHANGELOG.md` per package, generated by `@changesets/changelog-github`, nev
 after generation. Corrections happen in the Version Packages PR **before** the release merges.
 
 ```md
-# @latticejs/core
+# latticejs-core
 
 ## 1.5.0
 
@@ -581,7 +581,7 @@ after generation. Corrections happen in the Version Packages PR **before** the r
 - [#418](https://github.com/latticejs/lattice/pull/418) [`e4f5a6b`](https://github.com/latticejs/lattice/commit/e4f5a6b) Thanks [@contributor](https://github.com/contributor)! - Fixed `LATTICE_CIRCULAR_DEPENDENCY` reporting only the last two nodes of a cycle that crossed three modules. The full path and both module boundaries are now printed.
 
 - Updated dependencies [[`a1b2c3d`](https://github.com/latticejs/lattice/commit/a1b2c3d)]:
-  - @latticejs/data@1.5.0
+  - latticejs-data@1.5.0
 ```
 
 Conventions:
@@ -620,12 +620,12 @@ Unpublishing is a bigger outage than the bug.
 ```bash
 # 1. Point latest at the last known-good version, for all seven packages.
 for p in core http data events devtools cli; do
-  npm dist-tag add "@latticejs/$p@1.4.2" latest
+  npm dist-tag add "latticejs-$p@1.4.2" latest
 done
 npm dist-tag add "latticejs@1.4.2" latest
 
 # 2. Verify.
-for p in core http data events devtools cli; do npm view "@latticejs/$p" dist-tags; done
+for p in core http data events devtools cli; do npm view "latticejs-$p" dist-tags; done
 ```
 
 `scripts/untag.ts` does this in one command — `pnpm untag 1.4.2` — because doing it by hand at
@@ -637,7 +637,7 @@ lockfile. New installs of `^1.4.0` resolve to `1.4.2`.
 ### 10.3 Deprecate the bad version
 
 ```bash
-npm deprecate "@latticejs/core@1.4.3" \
+npm deprecate "latticejs-core@1.4.3" \
   "Broken: the /testing subpath is missing from the exports map. Use 1.4.4 or later."
 ```
 
@@ -653,7 +653,7 @@ message names the symptom and the fix version — never just "do not use".
 3. Ship `1.4.4` through the ordinary Changesets flow. Do not hand-publish, do not skip CI, do not
    skip the checklist. Every hand-published emergency fix in the history of package management has
    produced a second incident.
-4. `npm dist-tag add @latticejs/core@1.4.4 latest` happens automatically on publish; confirm it.
+4. `npm dist-tag add latticejs-core@1.4.4 latest` happens automatically on publish; confirm it.
 
 ### 10.5 Postmortem
 

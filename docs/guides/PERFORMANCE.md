@@ -101,7 +101,7 @@ benchmarks/
 │   ├── raw-node.ts                  node:http, hand-written switch, no framework
 │   ├── raw-fastify.ts               fastify, no framework
 │   ├── lattice-node.ts              LatticeJS on the built-in Node adapter
-│   ├── lattice-fastify.ts           LatticeJS on @latticejs/adapter-fastify
+│   ├── lattice-fastify.ts           LatticeJS on latticejs-adapter-fastify
 │   ├── nest-express.ts              comparison only, never a gate
 │   └── nest-fastify.ts              comparison only, never a gate
 ├── fixtures/
@@ -286,9 +286,9 @@ Banned on the request path, enforced in review: spread on request objects, `Obje
 
 ### 4.5 Lazy adapter imports
 
-- The default Node adapter is the only one bundled into `@latticejs/http`. Fastify, Express and Bun
+- The default Node adapter is the only one bundled into `latticejs-http`. Fastify, Express and Bun
   adapters are separate packages, loaded with `await import()` only when configured.
-- `@latticejs/cli` loads `http`/`data`/`events` dynamically through
+- `latticejs-cli` loads `http`/`data`/`events` dynamically through
   `packages/cli/src/internal/optional-package.ts`. `lattice graph` in a core-only project must not
   pay for a package it does not use.
 - OpenTelemetry is imported only inside `enableObservability()`. With observability off, the no-op
@@ -443,7 +443,7 @@ laptop and no goodwill toward us.
 | `raw-node` | Node 22.11.0 | `node:http`, hand-written `switch` on method+path, `JSON.stringify` inline, no logging | The B2 baseline. Deliberately the fastest honest thing you can write. |
 | `raw-fastify` | fastify 5.x pinned in `benchmarks/package.json` | `logger: false`, default JSON serializer, no schema | Baseline for the Fastify adapter |
 | `lattice-node` | this commit | built-in Node adapter, no observability, no rate limit, production `NODE_ENV`, prebuilt graph | The number we publish |
-| `lattice-fastify` | this commit | `@latticejs/adapter-fastify`, otherwise identical | |
+| `lattice-fastify` | this commit | `latticejs-adapter-fastify`, otherwise identical | |
 | `nest-express` | Nest 11.x pinned | `NestFactory.create`, `logger: false`, `ValidationPipe` **only** in `validated-body` | Comparison only. Never a CI gate. |
 | `nest-fastify` | Nest 11.x pinned | `FastifyAdapter`, same as above | Comparison only. |
 

@@ -1,5 +1,5 @@
-import { Application, Injectable, Module, type ModuleRef } from "@latticejs/core"
-import { array, dto, email, enums, integer, string, uuid } from "@latticejs/data"
+import { Application, Injectable, Module, type ModuleRef } from "latticejs-core"
+import { array, dto, email, enums, integer, string, uuid } from "latticejs-data"
 import {
   Contract,
   type ContractContext,
@@ -8,7 +8,7 @@ import {
   HttpModule,
   Post,
   routes,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest"
 
 const running: Application[] = []
