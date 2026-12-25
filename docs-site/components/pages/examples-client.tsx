@@ -5,6 +5,7 @@ import { useState } from "react"
 import { DhCtaBanner } from "@/components/dh/blocks"
 import { DhBadge, DhDitherButton, DhRimButton } from "@/components/dh/primitives"
 import { KitCopyButton, MorphingTabs } from "@/components/kit/motion-primitives"
+import { CodeHighlight } from "@/components/ui/code-highlight"
 
 const EXAMPLES = [
   {
@@ -103,12 +104,13 @@ export function ExamplesPageClient() {
 
   return (
     <>
-      <section className="dh-ruled-band py-14 sm:py-20">
-        <div className="dh-ruled-inner flex flex-col gap-10">
+      <section className="dh-ruled-band">
+        <div className="dh-ruled-inner flex flex-col gap-10 py-14 sm:py-16">
           <div className="max-w-3xl">
             <DhBadge tone="emerald">Tested in Vitest · In-Memory & Live Infra</DhBadge>
             <h1 className="mt-4 text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-              Production blueprints under examples/.
+              Production <span className="font-pixel text-signal-emerald">blueprints</span> under{" "}
+              <span className="font-mono text-ink">examples/</span>.
             </h1>
             <p className="mt-3 text-base leading-relaxed text-ink-muted">
               Every reference application compiles, validates its graph cleanly, and runs in CI with
@@ -150,9 +152,7 @@ export function ExamplesPageClient() {
                 <span>{current.file}</span>
                 <KitCopyButton text={current.code} />
               </div>
-              <pre className="overflow-x-auto bg-code-well p-5 font-code text-xs leading-relaxed text-metric-green">
-                <code>{current.code}</code>
-              </pre>
+              <CodeHighlight code={current.code} showLineNumbers />
             </div>
           </div>
         </div>

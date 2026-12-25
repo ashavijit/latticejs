@@ -68,7 +68,9 @@ export function TopNav() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal-emerald opacity-60" />
                 <span className="relative inline-flex size-2.5 rounded-full bg-signal-emerald" />
               </span>
-              <span className="font-mono text-sm font-bold tracking-[0.12em]">{site.wordmark}</span>
+              <span className="font-pixel text-lg font-normal tracking-tight text-ink">
+                {site.wordmark}
+              </span>
             </Link>
 
             <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex">

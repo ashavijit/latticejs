@@ -2,12 +2,9 @@
 
 import { Check, ChevronDown, Copy, Sparkles } from "lucide-react"
 import { useState } from "react"
+import { BlogShareButtonAndModal } from "@/components/blog/share-modal"
 import { DhBreadcrumbs } from "@/components/dh/controls"
-import {
-  KitFeedbackWidget,
-  KitShareButton,
-  KitUpvoteButton,
-} from "@/components/kit/motion-primitives"
+import { KitFeedbackWidget, KitUpvoteButton } from "@/components/kit/motion-primitives"
 import { site } from "@/lib/site"
 
 type AgentTarget = "claude" | "codex" | "agy" | "markdown"
@@ -173,13 +170,21 @@ export function DocArticleHeader({
   )
 }
 
-export function DocArticleFooterBar({ url }: { url: string }) {
+export function DocArticleFooterBar({
+  url,
+  title = "LatticeJS",
+  description = "Application Graph Runtime Documentation",
+}: {
+  url: string
+  title?: string
+  description?: string
+}) {
   return (
     <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
       <KitFeedbackWidget />
       <div className="flex items-center gap-2">
         <KitUpvoteButton initial={28} />
-        <KitShareButton url={url} />
+        <BlogShareButtonAndModal title={title} description={description} url={url} />
       </div>
     </div>
   )

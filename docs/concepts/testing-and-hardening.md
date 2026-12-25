@@ -1,29 +1,46 @@
 # Testing, Overrides, and Hardening
 
-Isolated unit tests without global state, live HTTP harnesses via `createTestServer`, drain-safe streaming, and graceful process shutdown.
+Because LatticeJS keeps module and provider metadata local rather than polluting global singletons, parallel Vitest suites run with zero cross-test leakage while sharing live production hardening guarantees.
 
-**Packages:** `latticejs-core` (`createTestApp`), `latticejs-http` (`createTestServer`), `latticejs-events` (`InMemoryRepository`)
+**Packages:** `latticejs-core` (`createTestApp`), `latticejs-http` (`createTestServer`), `latticejs-events` (`InMemoryRepository`, `InMemoryWorkflowStore`)
 
 ---
 
-## Isolated provider overrides (`createTestApp`)
+## 1. Isolated Test Harnesses (`createTestApp` & `createTestServer`)
 
-Because decorators do not mutate global registries, parallel Vitest suites can override any provider token in complete isolation:
+Override database drivers, external payment APIs, or tenant strategies cleanly per test without altering application source files:
 
 ```ts
+import { afterEach, describe, expect, it } from "vitest"
 import { createTestApp } from "latticejs-core"
+import { createTestServer } from "latticejs-http"
 import { AppModule } from "../src/app.module.js"
+import { BillingGateway } from "../src/billing.service.js"
 
-const app = await createTestApp(AppModule)
-  .override(PaymentGateway)
-  .useValue(fakeGateway)
-  .compile()
+describe("Orders API", () => {
+  it("creates an order with a mocked billing gateway", async () => {
+    const app = await createTestApp(AppModule)
+      .override(BillingGateway)
+      .useValue({ charge: async () => ({ status: "ok" }) })
+      .compile()
+
+    const server = await createTestServer(app)
+    const res = await fetch(`${server.url}/health`)
+    expect(res.status).toBe(200)
+    await server.close()
+  })
+})
 ```
+
+Provider overrides replace every module binding of that token deterministically without global monkey-patching.
 
 ---
 
-## Hardening & graceful shutdown
+## 2. Production Hardening & Graceful Shutdown
 
-- **Drain-safe streaming & abort links:** Disconnected client sockets trigger request `AbortSignal` cleanup cleanly.
-- **Health probes & 503-on-drain:** During `app.close(gracePeriodMs)`, `/ready` flips immediately to `503` so load balancers stop routing new traffic while in-flight requests drain before socket close.
-- **Zero-warning Biome & strict TS:** Every workspace package & adapter enforces no `any` in `src/` and strict downward module boundaries in CI.
+LatticeJS bakes production safety invariants directly into `HttpModule` and `NodeHttpAdapter`:
+
+- **Abort signal linking:** Socket disconnects abort downstream async handlers cleanly via `HttpRequest.signal`.
+- **Drain-safe streams & Keep-Alive draining:** Active response streams wait safely for kernel backpressure drains, preventing silent buffer bloat.
+- **Health probes & `503` on drain:** `/health`, `/live`, and `/ready` reflect registered `onHealthCheck()` probes. As soon as `app.close(gracePeriodMs)` begins shutdown, `/ready` transitions to `503` so load balancers shed traffic cleanly while in-flight requests finish before sockets close.
+- **Lifecycle unwinding:** Any partial failure during multi-module initialization immediately invokes teardown hooks in reverse topological order.

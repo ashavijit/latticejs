@@ -3,10 +3,9 @@
 import { ArrowRight, Boxes, Database, Plug, Radio, Route, Terminal } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-import { DhAppHub } from "@/components/dh/blocks"
 import { DhSegmentedControl } from "@/components/dh/controls"
+import { DhBadge } from "@/components/dh/primitives"
 import { LatticeSankeyChart } from "@/components/kit/charts"
-import { TiltCard } from "@/components/kit/motion-primitives"
 import { cn } from "@/lib/utils"
 
 interface ModuleSpec {
@@ -110,13 +109,14 @@ export function InteractiveArchitecture() {
     cat === "core" ? Boxes : cat === "adapters" ? Plug : Terminal
 
   return (
-    <section className="dh-ruled-band py-16 sm:py-20">
-      <div className="dh-ruled-inner flex flex-col gap-10">
+    <section className="dh-ruled-band">
+      <div className="dh-ruled-inner flex flex-col gap-10 py-14 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <span className="eyebrow">Architecture & Package Boundary</span>
-            <h2 className="mt-2 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-              Strict downward dependencies. Swap any adapter cleanly.
+            <DhBadge tone="emerald">Package Boundary</DhBadge>
+            <h2 className="mt-3 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+              Strict downward <span className="font-pixel text-signal-emerald">dependencies</span>.
+              Swap any adapter cleanly.
             </h2>
           </div>
           <DhSegmentedControl
@@ -135,7 +135,7 @@ export function InteractiveArchitecture() {
           <div className="grid gap-3 sm:grid-cols-2 lg:col-span-7">
             {visible.map((mod) => {
               const Icon = iconForCategory(mod.category)
-              const active = mod.id === selected.id
+              const active = mod.id === selected?.id
               return (
                 <button
                   key={mod.id}
@@ -169,7 +169,7 @@ export function InteractiveArchitecture() {
           </div>
 
           <div className="flex flex-col gap-5 lg:col-span-5">
-            <TiltCard className="p-5">
+            <div className="rounded-2xl border border-line bg-well p-5">
               <div className="mb-3 flex items-center justify-between font-mono text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-signal-emerald">
                   <Route className="size-3.5" />
@@ -191,25 +191,22 @@ export function InteractiveArchitecture() {
                   </div>
                 ))}
               </div>
-            </TiltCard>
+            </div>
 
             <div className="flex items-center justify-between rounded-xl border border-line bg-well px-4 py-3 font-mono text-xs">
               <span className="flex items-center gap-2 text-ink-subtle">
                 <Database className="size-3.5 text-signal-emerald" />
                 <Radio className="size-3.5 text-signal-emerald" />
-                Inspect full Architecture & Sankey flow
+                Full DAG &amp; scope compatibility matrix
               </span>
               <Link href="/architecture" className="text-signal-emerald hover:underline">
-                Open /architecture →
+                /architecture →
               </Link>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <DhAppHub />
-          <LatticeSankeyChart />
-        </div>
+        <LatticeSankeyChart />
       </div>
     </section>
   )

@@ -1,21 +1,36 @@
-# ADR-0008: Unscoped Package Names (`latticejs-*`)
+# ADR-0008: Unscoped `latticejs-*` Package Names
 
-**Status:** Accepted · **Date:** 2026-12-26 · **Supersedes:** Scoped `latticejs-*` naming in [ADR-0001](0001-six-package-boundary.md) and [`CANON.md`](../CANON.md)
+**Status:** Accepted · **Date:** 2026-12-26 · **Applies to:** `v0.1.0`+ releases
+
+---
 
 ## Context
 
-`CANON.md` §2 and ADR-0001 originally specified scoped npm package names under `latticejs-*` (`latticejs-core`, `latticejs-http`, etc.) plus the unscoped `latticejs` meta-package. Publishing under an npm `@scope` requires owning and administering the corresponding npm organization, whereas unscoped names `latticejs-*` are available directly on the public npm registry (`latticejs`, `latticejs-core`, `latticejs-http`, `latticejs-data`, `latticejs-events`, `latticejs-devtools`, `latticejs-cli`, and `latticejs-adapter-*`) and publish under a single maintainer token without org setup friction.
+Earlier pre-release drafts used scoped package names under the `@latticejs/*` npm organization (`@latticejs/core`, `@latticejs/http`, etc.). Preparing the initial public release on npm without coupling publishing to a paid or separate npm organization scope required clean, collision-free, unscoped names starting at `0.1.0`.
+
+---
 
 ## Decision
 
-All public packages and adapters publish under unscoped `latticejs-*` names starting with `v0.1.0`:
+All canonical packages, the convenience umbrella package, and all official infrastructure adapters publish under **unscoped `latticejs` / `latticejs-*` package identifiers** starting at version `0.1.0`, triggered via tag pushes (`v*`) in `.github/workflows/publish.yml`.
 
-- `latticejs-core`, `latticejs-http`, `latticejs-data`, `latticejs-events`, `latticejs-devtools`, `latticejs-cli`, and `latticejs` (meta-package)
-- `latticejs-adapter-bun`, `latticejs-adapter-express`, `latticejs-adapter-fastify`, `latticejs-adapter-kafka`, `latticejs-adapter-nats`, `latticejs-adapter-postgres`, `latticejs-adapter-redis`, `latticejs-adapter-sqs`
+### Complete Name Mapping
 
-The six-package architectural boundary, dependency rules, dual-authoring parity, and Application Graph invariants in [ADR-0001](0001-six-package-boundary.md) remain unchanged.
+| Previous Scoped Name | Unscoped Published Name (`0.1.0`) | Role |
+| --- | --- | --- |
+| `@latticejs/core` | `latticejs-core` | Core runtime, DI, Application Graph IR |
+| `@latticejs/http` | `latticejs-http` | HTTP pipeline, radix router, OpenAPI, WS |
+| `@latticejs/data` | `latticejs-data` | DTOs, cache, transactions |
+| `@latticejs/events` | `latticejs-events` | Events, Outbox, Workflows, JobQueues |
+| `@latticejs/cli` | `latticejs-cli` | CLI binary (`lattice`) + Devtools UI |
+| `@latticejs/devtools` | `latticejs-devtools` | Graph diff, doctor, Mermaid/DOT, AST |
+| `latticejs` | `latticejs` | Umbrella re-exporting `core`, `http`, `data` |
+| `@latticejs/adapter-*` | `latticejs-adapter-{bun,express,fastify,postgres,redis,nats,kafka,sqs}` | Downward infrastructure drivers |
+
+---
 
 ## Consequences
 
-- Zero npm org dependency: all 15 public packages publish cleanly via `NPM_TOKEN` under unscoped names.
-- All imports, Biome `noRestrictedImports` boundary rules, TypeScript `paths`, Vitest aliases, CLI schematics, and documentation use `latticejs-*`.
+- **Simpler installs & discovery:** Users run `pnpm add latticejs` or `pnpm add latticejs-core latticejs-http` with standard npm automation tokens (`NPM_TOKEN`) in GitHub Actions without needing npm org seat configuration.
+- **Internal workspace consistency:** `tsconfig.base.json` paths, `biome.json` package import rules, `package.json` dependencies (`workspace:*`), and all documentation specs align 1:1 to `latticejs-*`.
+- **Reversibility:** Changing public package names again after `v0.1.0` hits npm would constitute a breaking migration and would require publishing deprecation wrappers under `latticejs-*`.

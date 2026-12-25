@@ -1,39 +1,60 @@
-# Messaging & Event Adapters
+# Messaging and Event Adapters
 
-Cross-instance bridges that connect `EventBus` and transactional `Outbox` relays to distributed brokers without changing handler code.
+Cross-instance event bridges and queue relays connecting `latticejs-events` (`EventBus`, transactional `Outbox`, `WorkflowEngine`) to distributed brokers. Event handlers remain 100% unaware of whether an event arrived locally in-process or remotely via NATS, Kafka, or SQS.
+
+**Packages:** `latticejs-adapter-nats`, `latticejs-adapter-kafka`, `latticejs-adapter-sqs` (`v0.1.0`)
 
 ---
 
-## `latticejs-adapter-nats`
+## 1. `latticejs-adapter-nats` (Core NATS + JetStream)
 
-Zero-dependency NATS text-protocol client (`NatsClient`, `NatsEventBridge`) plus durable JetStream streams and pull consumers (`JetStreamClient`, `JetStreamEventBridge`).
+Speaks the NATS text protocol over raw sockets with **zero runtime dependencies**, alongside durable stream and pull-consumer support via **NATS JetStream**.
 
 ```ts
-import { NatsClient, NatsEventBridge } from "latticejs-adapter-nats"
+import {
+  JetStreamClient,
+  JetStreamEventBridge,
+  NatsClient,
+  NatsEventBridge,
+} from "latticejs-adapter-nats"
 
-const client = new NatsClient({ url: process.env["NATS_URL"] })
+const client = new NatsClient({ url: process.env["NATS_URL"] ?? "nats://127.0.0.1:4222" })
 const bridge = new NatsEventBridge({ client, bus })
 await bridge.start()
 ```
 
-For persisted streams, use `JetStreamClient` and `JetStreamEventBridge` with `JetStreamStreamConfig` and `JetStreamConsumerConfig`.
+For durable streams where messages survive subscriber restarts:
+- `JetStreamClient` manages stream creation (`JetStreamStreamConfig`) and durable consumer policies (`JetStreamConsumerConfig`).
+- `JetStreamEventBridge` bridges acknowledged JetStream deliveries back into `EventBus` with at-least-once guarantees.
 
 ---
 
-## `latticejs-adapter-kafka`
+## 2. `latticejs-adapter-kafka` (Kafka Topics + KafkaJS Bridge)
 
-Kafka topic event bridge and outbox relay with KafkaJS compatibility (`KafkaEventBridge`, `createKafkaJsTransport`). Accepts any `KafkaTransport` or wraps a `KafkaJsClientLike` producer/consumer pair.
+Connects LatticeJS events and `Outbox` relays to Apache Kafka topics via `KafkaEventBridge`. Uses a minimal structural `KafkaTransport` contract plus a built-in `createKafkaJsTransport()` wrapper so existing KafkaJS clients plug straight in.
 
 ```ts
-import { KafkaEventBridge, createKafkaJsTransport } from "latticejs-adapter-kafka"
+import { createKafkaJsTransport, KafkaEventBridge } from "latticejs-adapter-kafka"
+
+const transport = createKafkaJsTransport(kafkaJsClient, { topicPrefix: "orders" })
+const bridge = new KafkaEventBridge({ bus, transport })
+await bridge.start()
 ```
 
 ---
 
-## `latticejs-adapter-sqs`
+## 3. `latticejs-adapter-sqs` (AWS SQS + LocalStack)
 
-Queue-backed event delivery over AWS SQS (`SqsEventBridge`) and a lightweight HTTP client (`HttpSqsClient`) supporting AWS SQS and LocalStack endpoints with visibility backoff and FIFO support.
+Provides queue-backed event delivery via `SqsEventBridge` paired with `HttpSqsClient` (supporting both AWS SQS HTTPS endpoints and LocalStack URLs for local integration testing). Supports visibility-timeout backoff and deduplication IDs for `.fifo` queues.
 
 ```ts
 import { HttpSqsClient, SqsEventBridge } from "latticejs-adapter-sqs"
+
+const sqs = new HttpSqsClient({ endpoint: "http://127.0.0.1:4566", region: "us-east-1" })
+const bridge = new SqsEventBridge({
+  client: sqs,
+  queueUrl: "http://127.0.0.1:4566/000000000000/orders-events",
+  bus,
+})
+await bridge.start()
 ```

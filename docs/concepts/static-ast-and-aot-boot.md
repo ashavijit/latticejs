@@ -1,25 +1,39 @@
 # Static AST Analysis and AOT Boot
 
-Inspect applications safely in CI without importing runtime side effects, emit deterministic build artifacts, and boot straight from an AOT manifest in production.
+Inspect modular applications safely in CI without importing side effects, emit deterministic build manifests, and boot production containers directly from checksum-verified AOT metadata.
 
-**Packages:** `latticejs-devtools`, `latticejs-core`, `latticejs-cli`
-
----
-
-## Zero-side-effect AST analysis (`--static`)
-
-Standard `lattice build` calls `Application.inspect()`, whereas `lattice build --static` invokes `analyzeProject()` inside `latticejs-devtools`:
-
-- Parses TypeScript ASTs directly without importing application modules or touching `.env`, DB pools, or network sockets.
-- Extracts modules, providers, scopes, routes, events, workflows, queues, and exact file/line source locations.
-- Uses `reconcileGraphs(staticGraph, runtimeGraph)` when both graphs are available to flag structural divergence.
+**Packages:** `latticejs-devtools` (`analyzeProject`, `reconcileGraphs`, `buildArtifacts`), `latticejs-core` (`bootAot`), `latticejs-cli` (`lattice build --static`, `lattice start`)
 
 ---
 
-## AOT artifacts & `bootAot`
+## 1. Zero-Side-Effect AST Analysis (`--static`)
 
-`buildArtifacts(graph)` emits deterministic, checksummed JSON artifacts into `dist/`:
+Running `lattice build` normally inspects applications through `Application.inspect()`, which loads modules without constructing singletons. When strict CI security gates forbid importing application entrypoints altogether (for instance when runtime `.env` secrets are absent), pass `--static`:
 
-- `dist/graph.json`, `dist/routes.json`, `dist/providers.json`, `dist/schemas.json`, `dist/aot.manifest.json`
-- Root `app.config.metadata.json` (`// AUTO generated dont edit` banner)
-- Starting with `LATTICE_AOT_MANIFEST=dist/aot.manifest.json` lets `lattice start` / `bootAot` bypass repeated graph discovery in production.
+```bash
+lattice build --static --outDir dist
+```
+
+Under the hood, `latticejs-devtools` calls `analyzeProject({ root })`:
+1. Traverses TypeScript source files statically at the AST level — **zero user code runs**.
+2. Extracts modules, imports, exports, providers, DI scopes, controllers, HTTP routes, DTO contracts, events, workflows, and queues along with exact `file:line` coordinates.
+3. Optional verification: `reconcileGraphs(staticGraph, runtimeGraph)` diffs static AST discoveries against runtime inspection results so teams can catch dynamic wiring mismatches early.
+
+---
+
+## 2. Checksummed Artifacts & Production `bootAot()`
+
+`buildArtifacts(graph)` emits deterministic, sorted JSON artifacts plus a SHA-256 integrity manifest:
+
+```text
+dist/
+├── graph.json           # Full Application Graph IR
+├── routes.json          # Compiled route & contract index
+├── providers.json       # Token, module & scope map
+├── schemas.json         # Extracted JSON Schema 2020-12 definitions
+└── aot.manifest.json    # Checksummed boot manifest
+```
+
+Plus root `app.config.metadata.json` (`// AUTO generated dont edit` banner) parsed safely via `parseJsonc`.
+
+Setting `LATTICE_AOT_MANIFEST=dist/aot.manifest.json` (or running `lattice start`) activates `bootAot()` inside `latticejs-core`, verifying manifest checksums before hydrating application startup cleanly.

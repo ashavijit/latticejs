@@ -108,23 +108,21 @@ export function ComponentsShowcaseClient() {
   const show = (section: string) => group === "All" || group === section
 
   return (
-    <section className="dh-ruled-band py-14 sm:py-20">
-      <div className="dh-ruled-inner flex flex-col gap-12">
+    <section className="dh-ruled-band">
+      <div className="dh-ruled-inner flex flex-col gap-12 py-14 sm:py-16">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <DhBadge tone="emerald">
-              designs.here (82 Free Designs) × starc007/ui-components
-            </DhBadge>
-            <DhStatusDot state="live" label="Emerald Green Palette (--dh-accent)" />
+            <DhBadge tone="emerald">LatticeJS Design System · v0.1.0</DhBadge>
+            <DhStatusDot state="live" label="Emerald design tokens active" />
           </div>
           <h1 className="text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            Emerald UI &amp; Devtools Component System
+            Emerald <span className="font-pixel text-signal-emerald">UI</span> &amp; Devtools
+            Component System
           </h1>
           <p className="max-w-3xl text-base leading-relaxed text-ink-muted">
-            Every primitive, block, form control, AI/agent trace card, interactive chart, motion
-            component, and green shader background from{" "}
-            <code className="text-ink">api.designs.here/mcp</code> and{" "}
-            <code className="text-ink">starc007/ui-components</code> unified under LatticeJS.
+            Interactive buttons, <span className="font-pixel text-ink">status</span> islands, form
+            controls, telemetry charts, workflow approvals, and green atmospheric panels unified
+            under LatticeJS.
           </p>
           <MorphingSearchChips
             chips={[

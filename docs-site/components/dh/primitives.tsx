@@ -95,7 +95,7 @@ export function DhKeyChip({ keys }: { keys: readonly string[] }) {
   )
 }
 
-/** Compact rounded pill badge in emerald, pine, neutral, or amber tones. */
+/** Clean refined pill badge with balanced spacing & high readability. */
 export function DhBadge({
   children,
   tone = "emerald",
@@ -107,9 +107,9 @@ export function DhBadge({
 }) {
   const styles =
     tone === "emerald"
-      ? "border-signal-emerald/35 bg-signal-emerald/15 text-signal-emerald"
+      ? "border-signal-emerald/30 bg-signal-emerald/12 text-signal-emerald shadow-[inset_0_1px_0_rgb(255_255_255_/_0.1)]"
       : tone === "pine"
-        ? "border-metric-green/35 bg-metric-green/15 text-metric-green"
+        ? "border-metric-green/30 bg-metric-green/12 text-metric-green"
         : tone === "amber"
           ? "border-amber-400/35 bg-amber-400/10 text-amber-300"
           : "border-line-strong bg-well text-ink-subtle"
@@ -117,7 +117,7 @@ export function DhBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wide",
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium tracking-tight",
         styles,
         className,
       )}
@@ -127,7 +127,7 @@ export function DhBadge({
   )
 }
 
-/** Pulsing live status indicator. */
+/** Pulsing live status badge indicator. */
 export function DhStatusDot({
   state = "live",
   label,
@@ -136,7 +136,10 @@ export function DhStatusDot({
   label: string
 }) {
   return (
-    <span className="dh-status-dot" data-state={state}>
+    <span
+      className="dh-status-dot rounded-full border border-line bg-well/80 px-2.5 py-1"
+      data-state={state}
+    >
       <i aria-hidden="true" />
       <span>{label}</span>
     </span>

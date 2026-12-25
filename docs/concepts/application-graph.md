@@ -1,38 +1,48 @@
 # Application Graph IR
 
-Every subsystem in LatticeJS reads and writes a single intermediate representation: the **Application Graph**.
+Every subsystem in LatticeJS reads and writes a single canonical intermediate representation: the **Application Graph**. Instead of scattering metadata across runtime `Reflect` globals, every decorator and functional definition compiles into a serializable, deterministic JSON graph.
 
 **Package:** `latticejs-core` · **Spec:** [ADR-0003](../adr/0003-application-graph-as-ir.md)
 
 ---
 
-## What is in the graph
+## 1. Anatomy of an Application Graph
 
-Calling `await Application.inspect(AppModule)` or running static AST analysis builds an immutable JSON graph containing:
+Calling `await Application.inspect(AppModule)` or running static AST analysis builds a frozen `ApplicationGraph` containing deterministic collections:
 
-- **`modules`**: Every module, its `imports`, `exports`, and visibility boundary.
-- **`providers`**: Deterministic node IDs (`provider:app/UserService`), DI scope, and per-tenant overrides.
-- **`routes`**: HTTP method, path, controller binding, middleware stages, and attached DTO contracts + WebSocket sockets.
-- **`events`**, **`workflows`**, **`queues`**: Consumers, publishers, step compensations, and workers.
-- **`edges`**: `imports`, `exports`, `depends_on`, `handles`, `emits`, `consumes`, and `processes`.
+| Node Collection | Stable ID Pattern | Key Properties |
+| --- | --- | --- |
+| `modules` | `module:<name>` | `imports`, `exports`, visibility flags, internal status |
+| `providers` | `provider:<module>/<token>` | `scope`, dependencies, tenant variants |
+| `routes` | `route:<METHOD> <path>` | HTTP method, radix path, controller, `@Contract()` DTO refs, WebSocket flags |
+| `events` | `event:<name>` | Payload DTO schema ref, emitters, consumers |
+| `workflows` | `workflow:<name>` | Step ordering, compensation flags, triggers |
+| `queues` | `queue:<name>` | Worker concurrency, retry policy, DLQ bindings |
+
+Edges connect nodes explicitly (`imports`, `exports`, `depends_on`, `handles`, `emits`, `consumes`, `processes`) so structural queries never inspect prototype chains or execute user constructors.
 
 ---
 
-## Inspection without side effects
+## 2. Side-Effect-Free Inspection in Code and CI
 
-`Application.inspect()` executes metadata collection and graph construction without instantiating singleton classes or running lifecycle hooks (`onModuleInit`, database pool connect, socket listen):
+`Application.inspect(RootModule)` collects metadata and runs the eight graph validators without instantiating singletons, opening database pools, or binding network sockets:
 
 ```ts
-import { Application, serializeGraph } from "latticejs-core"
+import { Application, parseGraph, serializeGraph } from "latticejs-core"
+import { diffGraphs, runDoctor } from "latticejs-devtools"
 import { AppModule } from "./app.module.js"
 
 const { graph, diagnostics } = await Application.inspect(AppModule)
-const json = serializeGraph(graph)
+const jsonSnapshot = serializeGraph(graph)
+
+// Later in CI against a baseline checked into git:
+const baseline = parseGraph(previousBaselineJson)
+const diff = diffGraphs(baseline, graph)
+const findings = runDoctor(graph)
 ```
 
 ---
 
-## Portable serialization and diffing
+## 3. Deterministic Snapshots (`app.config.metadata.json`)
 
-- `serializeGraph(graph)` produces deterministically ordered JSON safe for git snapshots (`app.config.metadata.json`, `dist/graph.json`).
-- `parseGraph(raw)` validates and hydrates any serialized graph back into memory so `lattice doctor`, `lattice diff`, `lattice impact`, `lattice openapi`, and `lattice asyncapi` run offline in CI.
+Running `lattice build` writes `dist/graph.json` alongside a root `app.config.metadata.json` (`JSONC` with an auto-generated warning header). Collections are lexicographically sorted by stable node ID so git pull requests highlight real architectural changes rather than map iteration noise.

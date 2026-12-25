@@ -1,33 +1,44 @@
 # HTTP Pipeline and Radix Routing
 
-`latticejs-http` compiles controller routes into a compressed radix tree with bounded backtracking and an 11-stage middleware pipeline decoupled from the underlying server adapter.
+`latticejs-http` compiles controller routes into a compressed radix tree with bounded backtracking and an 11-stage middleware pipeline decoupled from the underlying HTTP server engine. Whether running on Node's `NodeHttpAdapter`, Fastify v5, Express, or `Bun.serve()`, routing precedence and pipeline execution remain identical.
 
-**Package:** `latticejs-http` · **Adapters:** Node (`NodeHttpAdapter`), Fastify, Express, Bun
-
----
-
-## Compressed radix router
-
-Routes attached via `@Controller`, `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` (or functional route builders) are compiled once at startup:
-
-- Static path segments match in direct prefix comparisons.
-- Parametric segments (`:id`) and wildcards share backtracking bounds so malformed paths never trigger catastrophic regex behavior.
-- Route conflicts and duplicate bindings fail deterministically during startup graph compilation.
+**Package:** `latticejs-http` · **Adapters:** `NodeHttpAdapter`, `FastifyHttpAdapter`, `ExpressHttpAdapter`, `BunHttpAdapter`
 
 ---
 
-## Request pipeline stages
+## 1. Compressed Radix Router
 
-Every incoming HTTP request traverses a well-defined pipeline:
+At application bootstrap, all `@Controller()` and functional route definitions compile into an immutable radix trie (`Router`):
 
-1. **Request Context & ID (`requestId`)** — binds correlation & trace IDs via `AsyncLocalStorage`.
-2. **Structured Logger (`requestLogger`)** — emits request/response latency and status metrics.
-3. **CORS & Security Headers (`cors`, security presets)** — configurable origins, methods, and hardening headers.
-4. **Timeout (`timeout`)** — links `AbortSignal` to response lifecycle so clients disconnecting mid-stream clean up work cleanly.
-5. **Body Parser (`bodyParser`)** — streaming payload decoding with explicit byte limits.
-6. **Rate Limit** — memory or `RedisRateLimitStore` token bucket enforcement.
-7. **Tenancy & Auth** — resolves active tenant ID and verifies guards before parameter parsing.
-8. **DTO Binding & Validation** — validates body/query/params using attached `@Contract()` schemas.
-9. **Controller Execution** — invokes thin handler method.
-10. **Compression & ETag** — skips unnecessary hashing via `Context.hasState` fast-path checks.
-11. **Error Filter & Health Probes** — serves default `/health`, `/live`, `/ready` probes (returning `503` while draining on shutdown).
+- Static path prefixes collapse into shared compressed nodes for constant-time comparisons.
+- Dynamic path params (`:id`, `:postId`) and wildcard catch-alls execute with bounded backtracking so adversarial URL inputs cannot trigger regex denial-of-service.
+- Overlapping or ambiguous route patterns across modules fail deterministically during graph compilation rather than unpredictably shadowing handlers at runtime.
+
+---
+
+## 2. Full 11-Stage Middleware Pipeline
+
+```ts
+import { bodyParser, cors, HttpModule, requestId, requestLogger, timeout } from "latticejs-http"
+
+HttpModule.forRoot({
+  port: 3000,
+  security: {},
+  cors: cors({ origin: ["https://latticejs.avijits.in"] }),
+  requestTimeoutMs: 5000,
+  openapi: { path: "/openapi.json", info: { title: "Orders API", version: "0.1.0" } },
+})
+```
+
+Each request traverses these deterministic stages:
+1. **`requestId()`** — propagates or mints `requestId` and `traceId` inside `AsyncLocalStorage`.
+2. **`requestLogger()`** — records structured latency, method, path, status, and correlation IDs.
+3. **Security headers & `cors()`** — enforces origin predicates, preflight caching, and defensive HTTP headers.
+4. **`timeout()` & Abort Signal** — wires socket close and request timeouts directly to `req.signal` (`AbortSignal`) so downstream database/fetch work aborts immediately on disconnect.
+5. **`bodyParser()`** — enforces byte limits during streaming payload reads.
+6. **Rate limiter** — executes in-memory or `RedisRateLimitStore` token-bucket checks.
+7. **Tenancy resolver & auth guards** — populates tenant context prior to DTO extraction.
+8. **DTO binding & validation** — parses params, query, and body against `@Contract()`.
+9. **Controller handler** — runs application logic.
+10. **Compression & ETag fast path** — bypasses response hashing when `Context.hasState` shows untouched static state.
+11. **Health probes & error filter** — exposes default `/health`, `/live`, `/ready` probes (`503` while draining on shutdown).

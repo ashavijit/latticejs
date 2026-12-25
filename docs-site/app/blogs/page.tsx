@@ -47,17 +47,18 @@ export default function BlogsPage() {
 
   return (
     <>
-      <section className="dh-ruled-band py-14 sm:py-20">
-        <div className="dh-ruled-inner flex flex-col gap-12">
+      <section className="dh-ruled-band">
+        <div className="dh-ruled-inner flex flex-col gap-12 py-14 sm:py-16">
           <header className="flex max-w-3xl flex-col gap-4">
             <DhBadge tone="emerald">Engineering Blog · {posts.length} Essays</DhBadge>
             <h1 className="text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-              Complete walkthroughs, including the architecture underneath.
+              Complete walkthroughs, including the{" "}
+              <span className="font-pixel text-signal-emerald">architecture</span> underneath.
             </h1>
             <p className="text-base leading-relaxed text-ink-muted">
-              Deep engineering essays covering how LatticeJS lowers applications into an Application
-              Graph IR, runs static AST analysis for AOT boots, and handles high-throughput HTTP and
-              durable financial workflows.
+              Deep engineering essays covering how LatticeJS compiles applications into a{" "}
+              <span className="font-pixel text-ink">serializable</span> Application Graph, runs
+              static AST analysis, and handles high-throughput HTTP and financial sagas.
             </p>
           </header>
 

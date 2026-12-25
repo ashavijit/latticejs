@@ -1,14 +1,14 @@
 # OpenAPI 3.1 and AsyncAPI 3.0
 
-Because HTTP routes, domain events, job queues, WebSockets, and DTO schemas all inhabit the exact same `ApplicationGraph`, LatticeJS derives both REST and event-driven API specifications from one compiled representation — eliminating manual spec drift.
+Because HTTP routes, domain events, job queues, RFC 6455 WebSocket channels, and DTO contracts all compile into the same `ApplicationGraph`, LatticeJS emits both REST (**OpenAPI 3.1**) and asynchronous/realtime (**AsyncAPI 3.0**) specs from one canonical truth — guaranteeing docs and runtime validators never diverge.
 
 **Packages:** `latticejs-http` (`openApiDocument`), `latticejs-events` (`buildAsyncApiDocument`, `asyncApiDocument`), `latticejs-cli`
 
 ---
 
-## Emitting OpenAPI 3.1 (`openApiDocument`)
+## 1. OpenAPI 3.1 Generation (`openApiDocument`)
 
-Every `@Get`, `@Post`, `@Put`, `@Patch`, and `@Delete` route decorated with `@Contract({ params, query, body, response })` contributes typed schemas into the OpenAPI 3.1 assembler:
+Routes annotated with `@Contract({ params, query, headers, body, response })` register typed JSON Schema 2020-12 references directly on `RouteNode` objects:
 
 ```ts
 import { Application } from "latticejs-core"
@@ -16,30 +16,46 @@ import { openApiDocument } from "latticejs-http"
 import { AppModule } from "./app.module.js"
 
 const { graph } = await Application.inspect(AppModule)
-const spec = openApiDocument(graph, {
-  info: { title: "Orders Service", version: "0.1.0" },
+const document = openApiDocument(graph, {
+  info: { title: "SaaS Billing API", version: "0.1.0" },
 })
 ```
 
-You can also serve the spec live during runtime by passing `openapi: { path: "/openapi.json", info }` to `HttpModule.forRoot()`, or export it offline in CI:
+To expose the spec dynamically while serving traffic, configure `openapi` inside `HttpModule.forRoot()`:
 
-```bash
-lattice openapi --out openapi.json
+```ts
+HttpModule.forRoot({
+  port: 3000,
+  openapi: { path: "/openapi.json", info: { title: "SaaS Billing API", version: "0.1.0" } },
+})
 ```
 
 ---
 
-## Emitting AsyncAPI 3.0 (`buildAsyncApiDocument`)
+## 2. AsyncAPI 3.0 Generation (`buildAsyncApiDocument`)
 
-Parallel to OpenAPI generation for HTTP, `latticejs-events` inspects every `EventNode`, `QueueNode`, and WebSocket channel (`SocketDefinition`) attached to the graph and compiles an **AsyncAPI 3.0** document:
+Parallel to OpenAPI assembly, `latticejs-events` lowers event-driven surfaces into an **AsyncAPI 3.0** specification:
 
-- **`EventNode` channels:** Emits publish/subscribe operations from `event(name, dto)` definitions and `@OnEvent` / `defineHandler()` listeners, preserving correlation and payload JSON Schemas.
-- **`QueueNode` channels:** Maps persistent background worker queues registered via `defineQueue()` and `QueuesModule.forRoot()` into strongly typed message channels.
-- **WebSocket channels:** Converts `defineSocket()` upgrade paths and room message contracts registered on `HttpModule` into bidirectional AsyncAPI operations.
+- **Domain Events (`EventNode`):** Extracts every `event(name, dto)` schema alongside `@OnEvent()` and `defineHandler()` bindings (`publish` / `subscribe` operations).
+- **Persistent Job Queues (`QueueNode`):** Documents `defineQueue()` channels, payload schemas, and worker topology from `QueuesModule`.
+- **WebSocket Channels:** Incorporates `defineSocket()` upgrade routes and room payload structures registered on `HttpModule.forRoot({ sockets })`.
 
-Run statically via the CLI without connecting to Redis, Postgres, NATS, Kafka, or SQS:
+```ts
+import { buildAsyncApiDocument } from "latticejs-events"
+
+const asyncSpec = buildAsyncApiDocument(graph, {
+  info: { title: "Orders Event Fabric", version: "0.1.0" },
+})
+```
+
+---
+
+## 3. Offline CLI Export for CI Pipelines
+
+Generate both artifacts in CI without booting Postgres, Redis, Kafka, or HTTP servers:
 
 ```bash
-lattice asyncapi --out asyncapi.json
-lattice asyncapi --format yaml --out asyncapi.yaml
+lattice openapi --out dist/openapi.json
+lattice asyncapi --out dist/asyncapi.json
+lattice doctor --rules uncontracted-route
 ```

@@ -3,8 +3,7 @@
 import Link from "next/link"
 import { DhCtaBanner, DhStepperAndTimeline } from "@/components/dh/blocks"
 import { DhBadge, DhStatusDot } from "@/components/dh/primitives"
-import { ContextMeter } from "@/components/kit/agents"
-import { LatticeHeatCalendar, LatticeStatusBar } from "@/components/kit/charts"
+import { LatticeStatusBar } from "@/components/kit/charts"
 
 const PACKAGES = [
   {
@@ -85,18 +84,19 @@ const ADAPTERS = [
 export function StatusPageClient() {
   return (
     <>
-      <section className="dh-ruled-band py-14 sm:py-20">
-        <div className="dh-ruled-inner flex flex-col gap-10">
+      <section className="dh-ruled-band">
+        <div className="dh-ruled-inner flex flex-col gap-10 py-14 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <DhBadge tone="emerald">v0.1.0 Unscoped Suite (ADR-0008)</DhBadge>
               <h1 className="mt-4 text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-                Package Status & CI Telemetry
+                Package <span className="font-pixel text-signal-emerald">Status</span> &amp; CI
+                Telemetry
               </h1>
               <p className="mt-3 text-base leading-relaxed text-ink-muted">
-                All 7 canonical packages and 8 adapters build dual ESM/CJS cleanly with 427 passing
-                tests across 40 test files and docs live on{" "}
-                <code className="text-ink">latticejs.avijits.in</code>.
+                All 7 canonical packages and 8 adapters build dual{" "}
+                <span className="font-pixel text-ink">ESM/CJS</span> cleanly with 427 passing tests
+                across 40 test files at <code className="text-ink">latticejs.avijits.in</code>.
               </p>
             </div>
             <DhStatusDot state="live" label="All Core Suites Green" />
@@ -104,11 +104,6 @@ export function StatusPageClient() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <LatticeStatusBar passed={40} total={40} title="40 Vitest Test Suites Passing" />
-            <LatticeHeatCalendar title="Verification & Static Checks Activity" />
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <ContextMeter />
             <DhStepperAndTimeline />
           </div>
 

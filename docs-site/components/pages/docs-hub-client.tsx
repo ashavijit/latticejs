@@ -3,7 +3,6 @@
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-import { DocsAssistantBox } from "@/components/kit/agents"
 import {
   FileTreeExplorer,
   MorphingSearchChips,
@@ -98,7 +97,8 @@ export function DocsHubClient({ sections }: { sections: readonly DocsHubSection[
           Documentation Corpus · {sections.reduce((n, s) => n + s.pages.length, 0)} Pages
         </Eyebrow>
         <h1 className="max-w-2xl text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-          Organized from the repository&apos;s own markdown.
+          Organized from the repository&apos;s own{" "}
+          <span className="font-pixel text-signal-emerald">markdown</span>.
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">
           Every package guide, adapter specification, architecture record, and deep-dive concept
@@ -108,10 +108,7 @@ export function DocsHubClient({ sections }: { sections: readonly DocsHubSection[
         </p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <FileTreeExplorer nodes={DOC_FOLDERS} title="Organized docs/ Hierarchy" />
-        <DocsAssistantBox />
-      </div>
+      <FileTreeExplorer nodes={DOC_FOLDERS} title="Organized docs/ Hierarchy" />
 
       <div className="flex flex-col gap-3">
         <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">

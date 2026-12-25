@@ -100,25 +100,36 @@ export function DhCodeDiff() {
           ]}
         />
       </div>
-      <div className="overflow-x-auto bg-code-well p-4 font-code text-xs leading-6">
-        {filtered.map((line) => (
-          <div
-            key={`${line.kind}-${line.text}`}
-            className={cn(
-              "flex gap-3 rounded px-2",
-              line.kind === "add"
-                ? "bg-signal-emerald/15 text-metric-green"
-                : line.kind === "del"
-                  ? "bg-red-500/12 text-red-300 line-through decoration-red-400/50"
-                  : "text-ink-subtle",
-            )}
-          >
-            <span className="w-4 select-none text-ink-faint">
-              {line.kind === "add" ? "+" : line.kind === "del" ? "-" : " "}
-            </span>
-            <pre className="whitespace-pre">{line.text}</pre>
-          </div>
-        ))}
+      <div className="overflow-x-auto bg-[#070d0a] p-4 font-code text-xs leading-6">
+        {filtered.map((line) => {
+          if (line.kind === "ctx") {
+            return (
+              <div
+                key={`${line.kind}-${line.text}`}
+                className="flex gap-3 rounded px-2 text-[#cbd5e1]"
+              >
+                <span className="w-4 select-none text-[#4d6257]"> </span>
+                <pre className="whitespace-pre text-[#cbd5e1]">{line.text}</pre>
+              </div>
+            )
+          }
+          return (
+            <div
+              key={`${line.kind}-${line.text}`}
+              className={cn(
+                "flex gap-3 rounded px-2",
+                line.kind === "add"
+                  ? "border-l-2 border-signal-emerald bg-signal-emerald/12 text-[#86efac]"
+                  : "border-l-2 border-rose-400/70 bg-rose-500/12 text-rose-300 line-through decoration-rose-400/60",
+              )}
+            >
+              <span className="w-4 select-none font-semibold">
+                {line.kind === "add" ? "+" : "-"}
+              </span>
+              <pre className="whitespace-pre">{line.text}</pre>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -281,8 +292,8 @@ export function DhCtaBanner({
   secondaryLabel?: string
 }) {
   return (
-    <section className="dh-ruled-band py-16">
-      <div className="dh-ruled-inner">
+    <section className="dh-ruled-band">
+      <div className="dh-ruled-inner py-14 sm:py-16">
         <div className="dh-cta-panel flex flex-col items-start justify-between gap-8 p-8 sm:p-12 lg:flex-row lg:items-center">
           <div className="max-w-xl">
             <span className="font-mono text-xs uppercase tracking-widest text-[#d1fae5]">

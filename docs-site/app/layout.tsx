@@ -1,6 +1,8 @@
+import { GeistMono } from "geist/font/mono"
+import { GeistPixelSquare } from "geist/font/pixel"
 import { GeistSans } from "geist/font/sans"
 import type { Metadata } from "next"
-import { IBM_Plex_Mono, JetBrains_Mono } from "next/font/google"
+import { JetBrains_Mono } from "next/font/google"
 import type { ReactNode } from "react"
 import { CommandPalette } from "@/components/site/command-palette"
 import { Footer } from "@/components/site/footer"
@@ -10,23 +12,7 @@ import { getSearchIndex } from "@/lib/content"
 import { site } from "@/lib/site"
 import "./globals.css"
 
-/** The instrument voice: labels, eyebrows, status tags, inline code. */
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-plex-mono",
-  display: "swap",
-})
-
-/**
- * The code-block face.
- *
- * The docs are full of ASCII diagrams drawn with box-drawing characters, and a font that
- * lacks them hands those glyphs to whatever font does have them — usually a CJK face,
- * where box-drawing is full-width. The result is rules at double the advance of the text
- * around them and every diagram torn apart. JetBrains Mono ships the box-drawing range
- * itself, so inside a code block every glyph comes from one font at one width.
- */
+/** Code block font: JetBrains Mono guarantees box-drawing symmetry. */
 const codeMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
@@ -48,12 +34,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       // The boot script rewrites this before paint; dark is the fallback for no-JS.
       data-theme="dark"
       suppressHydrationWarning
-      // Geist is self-hosted by the `geist` package, so the build never depends on a font CDN.
-      className={`${GeistSans.variable} ${plexMono.variable} ${codeMono.variable}`}
+      // Geist Sans, Mono & Pixel are self-hosted by the `geist` package.
+      className={`${GeistSans.variable} ${GeistMono.variable} ${GeistPixelSquare.variable} ${codeMono.variable}`}
       style={
         {
           "--font-geist-sans": "var(--font-geist-sans)",
-          "--font-mono-face": "var(--font-plex-mono)",
+          "--font-mono-face": "var(--font-geist-mono)",
+          "--font-pixel-face": "var(--font-geist-pixel-square)",
           "--font-code-face": "var(--font-code-mono)",
         } as React.CSSProperties
       }

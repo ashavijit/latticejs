@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ReadingProgress } from "@/components/blog/reading-progress"
+import { BlogShareButtonAndModal } from "@/components/blog/share-modal"
 import { DhBreadcrumbs } from "@/components/dh/controls"
 import { DhBadge } from "@/components/dh/primitives"
 import { DocArticleFooterBar } from "@/components/site/doc-article-chrome"
@@ -48,16 +49,23 @@ export default async function BlogPostPage({ params }: PageProps) {
           <header className="mb-8 flex flex-col gap-4 border-b border-line pb-8">
             <DhBreadcrumbs items={[{ label: "Writing", href: "/blogs" }, { label: post.title }]} />
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <DhBadge tone="emerald">
-                {post.series !== undefined && post.part !== undefined
-                  ? `${post.series} · Part ${post.part}`
-                  : "Engineering Note"}
-              </DhBadge>
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted">
-                <Clock className="size-3.5 text-signal-emerald" />
-                {post.dateLabel} · {post.readingMinutes} min read
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <DhBadge tone="emerald">
+                  {post.series !== undefined && post.part !== undefined
+                    ? `${post.series} · Part ${post.part}`
+                    : "Engineering Note"}
+                </DhBadge>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted">
+                  <Clock className="size-3.5 text-signal-emerald" />
+                  {post.dateLabel} · {post.readingMinutes} min read
+                </span>
+              </div>
+              <BlogShareButtonAndModal
+                title={post.title}
+                description={post.description}
+                url={`${site.url}${post.href}`}
+              />
             </div>
 
             <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
@@ -80,7 +88,11 @@ export default async function BlogPostPage({ params }: PageProps) {
 
           <div className="prose">{content}</div>
 
-          <DocArticleFooterBar url={`${site.url}${post.href}`} />
+          <DocArticleFooterBar
+            url={`${site.url}${post.href}`}
+            title={post.title}
+            description={post.description}
+          />
 
           {previous !== undefined || next !== undefined ? (
             <nav className="mt-10 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">

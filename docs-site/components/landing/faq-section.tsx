@@ -41,13 +41,13 @@ export function DhFaqInteractive() {
   const filtered = FAQS.filter((item) => cat === "All" || item.category === cat)
 
   return (
-    <section className="dh-ruled-band py-16 sm:py-20">
-      <div className="dh-ruled-inner flex flex-col gap-8">
+    <section className="dh-ruled-band">
+      <div className="dh-ruled-inner flex flex-col gap-8 py-14 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="eyebrow">Architecture FAQ</span>
             <h2 className="mt-2 text-3xl font-medium tracking-tight text-ink">
-              Questions engineers ask first.
+              Questions engineers ask <span className="font-pixel text-signal-emerald">first</span>.
             </h2>
           </div>
           <DhSegmentedControl

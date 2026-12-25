@@ -23,7 +23,7 @@ export function Footer() {
       <div className="dh-ruled-inner py-14">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="flex flex-col gap-4 lg:col-span-4">
-            <Link href="/" className="font-mono text-base font-bold tracking-[0.12em] text-ink">
+            <Link href="/" className="font-pixel text-2xl leading-none tracking-tight text-ink">
               {site.wordmark}
             </Link>
             <p className="max-w-xs text-xs leading-relaxed text-ink-muted">{site.description}</p>

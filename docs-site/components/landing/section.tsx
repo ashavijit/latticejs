@@ -25,20 +25,22 @@ export function Section({
   pulse?: boolean
 }) {
   return (
-    <section className={cn("mx-auto w-full max-w-[1200px] px-6 py-24", className)}>
-      <Reveal className="flex flex-col gap-4">
-        <Eyebrow pulse={pulse}>{eyebrow}</Eyebrow>
+    <section className={cn("dh-ruled-band", className)}>
+      <div className="dh-ruled-inner py-16 sm:py-20">
+        <Reveal className="flex flex-col gap-4">
+          <Eyebrow pulse={pulse}>{eyebrow}</Eyebrow>
 
-        {title !== undefined ? (
-          <h2 className="max-w-3xl text-heading font-normal tracking-[-1.12px] text-ink">
-            {title}
-          </h2>
-        ) : null}
+          {title !== undefined ? (
+            <h2 className="max-w-3xl text-heading font-normal tracking-[-1.12px] text-ink">
+              {title}
+            </h2>
+          ) : null}
 
-        {lede !== undefined ? <p className="max-w-2xl text-body text-ink-muted">{lede}</p> : null}
-      </Reveal>
+          {lede !== undefined ? <p className="max-w-2xl text-body text-ink-muted">{lede}</p> : null}
+        </Reveal>
 
-      <div className="mt-12">{children}</div>
+        <div className="mt-12">{children}</div>
+      </div>
     </section>
   )
 }

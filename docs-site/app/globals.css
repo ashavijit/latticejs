@@ -36,6 +36,7 @@
   --color-accent: var(--dh-accent);
 
   --font-geist: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-pixel: var(--font-pixel-face), "Geist Pixel", ui-monospace, monospace;
   --font-mono:
     var(--font-mono-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
     "Liberation Mono", monospace;
@@ -356,6 +357,11 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--signal-emerald);
+  }
+
+  .font-pixel {
+    font-family: var(--font-pixel);
+    letter-spacing: -0.02em;
   }
 
   .wash-surface {

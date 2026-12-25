@@ -24,7 +24,12 @@ export default function HomePage() {
       <Section
         eyebrow="Capabilities"
         pulse
-        title="Six packages, one representation."
+        title={
+          <>
+            Six packages, <span className="font-pixel text-signal-emerald">one</span>{" "}
+            representation.
+          </>
+        }
         lede="Each package contributes nodes to the same Application Graph, so the router, container, OpenAPI, AsyncAPI, and doctor never disagree about your application."
       >
         <CapabilityGrid />
@@ -33,7 +38,12 @@ export default function HomePage() {
       <Section
         eyebrow="Mechanisms"
         pulse
-        title="What the runtime is actually doing."
+        title={
+          <>
+            What the <span className="font-pixel text-signal-emerald">runtime</span> is actually
+            doing.
+          </>
+        }
         lede="Six live diagrams grounded in the implementation: resolution order, compressed radix matching, schema validation, saga compensation, event fan-out, and tenant isolation."
       >
         <ShowcaseGrid />
@@ -41,16 +51,20 @@ export default function HomePage() {
 
       <Section
         eyebrow="Measured"
-        title="Numbers the repository can defend."
+        title={
+          <>
+            Numbers the repository can{" "}
+            <span className="font-pixel text-signal-emerald">defend</span>.
+          </>
+        }
         lede="CI benchmarks run against raw node:http with explicit budgets printed on every run."
-        className="pb-0"
       >
         <MetricsBand />
       </Section>
 
       {/* Why LatticeJS · Framework Comparison · Team Behind It Band */}
-      <section className="dh-ruled-band py-16">
-        <div className="dh-ruled-inner grid gap-6 md:grid-cols-2">
+      <section className="dh-ruled-band">
+        <div className="dh-ruled-inner grid gap-6 py-14 sm:py-16 md:grid-cols-2">
           <div className="flex flex-col justify-between rounded-2xl border border-line bg-well p-6">
             <div>
               <div className="flex items-center gap-2 font-mono text-xs text-signal-emerald">
@@ -58,7 +72,8 @@ export default function HomePage() {
                 <span>Why LatticeJS &amp; Comparison</span>
               </div>
               <h3 className="mt-3 text-2xl font-medium tracking-tight text-ink">
-                How LatticeJS compares to NestJS, Fastify, and Hono
+                How LatticeJS <span className="font-pixel text-signal-emerald">compares</span> to
+                NestJS, Fastify, and Hono
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                 Zero third-party core runtime dependencies, 5 DI scopes with bootstrap widening
@@ -85,7 +100,8 @@ export default function HomePage() {
                 <DhBadge tone="pine">Open Source · MIT</DhBadge>
               </div>
               <h3 className="mt-3 text-2xl font-medium tracking-tight text-ink">
-                Engineered by Avijit Sen (@ashavijit)
+                <span className="font-pixel text-signal-emerald">Engineered</span> by Avijit Sen
+                (@ashavijit)
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                 Designed with strict architectural invariants, codified ADRs, live

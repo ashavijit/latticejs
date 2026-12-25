@@ -138,8 +138,8 @@ export function WhyLatticePageClient() {
 
   return (
     <>
-      <section className="dh-ruled-band py-14 sm:py-20">
-        <div className="dh-ruled-inner flex flex-col gap-12">
+      <section className="dh-ruled-band">
+        <div className="dh-ruled-inner flex flex-col gap-12 py-14 sm:py-16">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-3xl">
               <DhBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Why LatticeJS" }]} />
@@ -148,15 +148,17 @@ export function WhyLatticePageClient() {
                 <DhStatusDot state="live" label="Zero Core Dependencies" />
               </div>
               <h1 className="mt-4 text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-                Organize what Fastify leaves ad-hoc and avoid legacy decorator metadata.
+                Organize what Fastify leaves{" "}
+                <span className="font-pixel text-signal-emerald">ad-hoc</span> without decorator
+                metadata.
               </h1>
               <p className="mt-4 text-base leading-relaxed text-ink-muted">
                 Backend TypeScript teams usually face an awkward binary choice: adopt heavy
                 experimental-decorator runtimes tied to{" "}
                 <code className="text-ink">reflect-metadata</code>, or stitch twenty micro-libraries
-                together by hand without structural safety guarantees. LatticeJS compiles your
-                application into one first-class{" "}
-                <strong className="text-ink">Application Graph</strong>.
+                together by hand without structural safety guarantees. LatticeJS compiles every
+                module into one first-class{" "}
+                <span className="font-pixel text-signal-emerald">Application Graph</span>.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/docs/getting-started/quickstart">

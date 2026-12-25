@@ -1,23 +1,55 @@
 # Caching and Database Transactions
 
-`latticejs-data` implements stampede-safe caching and a savepoint transaction engine once against narrow driver interfaces — so in-memory tests and live Postgres/Redis behave identically.
+`latticejs-data` implements stampede-safe caching and a savepoint transaction coordinator once against narrow driver contracts — meaning in-memory unit tests and live Postgres/Redis deployments execute identical ordering, invalidation, and rollback rules.
 
 **Package:** `latticejs-data` · **Adapters:** `latticejs-adapter-postgres`, `latticejs-adapter-redis`
 
 ---
 
-## Stampede-safe caching (`CacheModule`)
+## 1. Stampede-Safe Caching (`CacheModule`)
 
-- **Singleflight deduplication:** Concurrent cache misses for the same key share one upstream loader execution.
-- **Tags & invalidation:** Group keys by logical tag (`users`, `org:acme`) to invalidate cohorts in one call.
-- **Stale-while-revalidate (SWR):** Serve fresh-enough cached payloads immediately while refreshing asynchronously in the background.
-- **Tenant namespacing:** Active tenant IDs automatically partition cache entries to eliminate cross-tenant data leaks.
+High-concurrency endpoints suffer from thundering herds when a popular cache entry expires simultaneously under hundreds of callers. `CacheModule` prevents duplicate upstream work through singleflight request coalescing:
+
+- **Singleflight deduplication:** Concurrent misses for the same key await one shared loader promise rather than slamming Postgres.
+- **Tag-based invalidation:** Associate cached entries with semantic tags (e.g. `["user:42", "org:acme"]`) to invalidate related views atomically after mutations.
+- **Stale-While-Revalidate (SWR):** Serve stale values immediately within a grace window while triggering asynchronous background refresh.
+- **Automatic tenant partitioning:** When `TenancyModule` is active, keys automatically incorporate the active tenant prefix to prevent cross-tenant cache bleed.
+
+```ts
+const profile = await cache.remember(
+  `user:${id}`,
+  () => userRepo.findById(id),
+  { ttlMs: 30_000, swrMs: 10_000, tags: [`user:${id}`] },
+)
+```
 
 ---
 
-## Nested savepoints & hooks (`DatabaseModule`)
+## 2. Savepoint Transactions & Hooks (`DatabaseModule`)
 
-`runTransaction` handles ordering, nested savepoints, `onCommit` / `onRollback` callbacks, and double-settlement guards against `TransactionDriver`:
+Instead of reimplementing transaction semantics in each database adapter, `runTransaction` manages commit/rollback lifecycle, nested savepoints, double-settlement guards, and post-commit callbacks around any `TransactionDriver` (`PostgresDatabase` or memory test driver):
 
-- Runs with `InMemoryRepository` / memory transaction driver in unit tests.
-- Backs onto `PostgresDatabase` (`statement_timeout`, `SAVEPOINT`, `RELEASE SAVEPOINT`) in production, and seamlessly bridges compiled SQL queries from **Drizzle**, **Kysely**, and **Prisma**.
+```ts
+import { runTransaction } from "latticejs-data"
+
+await runTransaction(database, async (tx) => {
+  await tx.execute({
+    text: "INSERT INTO ledger_entries (id, amount) VALUES ($1, $2)",
+    params: [entryId, 5000],
+  })
+
+  tx.onCommit(async () => {
+    await metrics.increment("ledger.committed")
+  })
+
+  // Nested calls safely create PostgreSQL SAVEPOINTs instead of nesting BEGIN:
+  await runTransaction(tx, async (nestedTx) => {
+    await nestedTx.execute({
+      text: "UPDATE accounts SET updated_at = NOW() WHERE id = $1",
+      params: [accountId],
+    })
+  })
+})
+```
+
+ORM query builders (**Drizzle**, **Kysely**, **Prisma**) plug straight into `tx.execute()` via clean helpers under `examples/orm-integrations/`.

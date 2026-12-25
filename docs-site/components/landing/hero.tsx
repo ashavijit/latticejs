@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { DhStatusIsland } from "@/components/dh/controls"
 import { DhBadge, DhDitherButton, DhRimButton, DhStatusDot } from "@/components/dh/primitives"
+import { CodeHighlight } from "@/components/ui/code-highlight"
 import { cn } from "@/lib/utils"
 import { Magnetic, NumberTicker, SplitFlap, TextShimerFallback } from "./hero-helpers"
 
@@ -107,8 +108,8 @@ export function Hero() {
   }
 
   return (
-    <section className="dh-hero-grid border-b border-line py-14 sm:py-20">
-      <div className="dh-ruled-inner">
+    <section className="dh-hero-grid border-b border-line">
+      <div className="dh-ruled-inner py-14 sm:py-20">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-8">
           <div className="flex flex-wrap items-center gap-3">
             <DhStatusIsland
@@ -116,7 +117,7 @@ export function Hero() {
               busy="Running 40 Vitest suites..."
               done="427 tests green"
             />
-            <DhBadge tone="emerald">Green Theme · Dual ESM/CJS</DhBadge>
+            <DhBadge tone="emerald">v0.1.0 · Dual ESM / CJS</DhBadge>
           </div>
           <SplitFlap value="27.6MS COLD" length={11} />
         </div>
@@ -126,16 +127,16 @@ export function Hero() {
           <div className="flex flex-col gap-6 lg:col-span-6">
             <DhStatusDot state="live" label="Application Graph Runtime · Zero Core Deps" />
 
-            <h1 className="text-4xl font-medium tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.05]">
-              Modular TypeScript, <span className="font-mono text-[#34d399]">compiled</span> into
-              one graph.
+            <h1 className="text-4xl font-medium tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.06]">
+              Modular TypeScript, <span className="font-pixel text-[#34d399]">compiled</span> into
+              one <span className="font-pixel text-white">graph</span>.
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#c6d6cd]">
               LatticeJS builds a first-class, serializable{" "}
-              <strong className="text-white">Application Graph</strong> across modules, 5-scope DI,
-              compressed radix HTTP routing, transactional outbox, sagas, queues, and static AST
-              analysis — so the runtime, CLI, OpenAPI, AsyncAPI, and Devtools UI never disagree.
+              <span className="font-pixel text-[#6ee7b7]">Application Graph</span> across modules,{" "}
+              <span className="font-mono text-white">5-scope DI</span>, radix routing, outbox,
+              sagas, queues, and static AST analysis.
             </p>
 
             {/* Primary CTA Buttons (designs.here dither-button & rim-button wrapped in Magnetic) */}
@@ -244,9 +245,7 @@ export function Hero() {
                 </div>
                 <span className="font-mono text-[10px] text-[#84968c]">{activeTab.filename}</span>
               </div>
-              <pre className="max-h-[340px] overflow-auto p-4 font-code text-xs leading-relaxed text-[#d1fae5]">
-                <code>{activeTab.code}</code>
-              </pre>
+              <CodeHighlight code={activeTab.code} className="max-h-[340px]" />
             </div>
 
             {/* Graph Preflight Diagnostics Strip */}

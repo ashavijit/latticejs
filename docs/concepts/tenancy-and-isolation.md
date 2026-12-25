@@ -1,20 +1,27 @@
 # Multi-Tenancy and Isolation
 
-First-class multi-tenancy isolates tenant configuration, DI providers, cache keys, and async event correlation across every request.
+LatticeJS treats multi-tenancy as a first-class runtime primitive rather than an afterthought glued into request middleware. Active tenant identity isolates dependency injection containers, database repositories, cache keys, and async event correlations end to end.
 
-**Packages:** `latticejs-core` (`TenancyModule`), `latticejs-data`, `latticejs-http`
+**Packages:** `latticejs-core` (`TenancyModule`, `createTenant`, `headerResolver`), `latticejs-data` (`CacheModule`), `latticejs-http`
 
 ---
 
-## Configuring TenancyModule
+## 1. Configuring TenancyModule and Resolvers
 
-Register `TenancyModule.forRoot()` in your root module with one of the built-in resolvers (`headerResolver`, subdomain, path, or query resolvers) and a tenant registry:
+Configure `TenancyModule.forRoot()` with any built-in tenant resolver (header, subdomain, path prefix, query param, JWT claim, or custom predicate) and a strict registry:
 
 ```ts
-import { createTenant, headerResolver, Module, TenancyModule } from "latticejs-core"
+import { createTenant, headerResolver, Module, Scope, Injectable, TenancyModule } from "latticejs-core"
+
+@Injectable({ scope: Scope.TENANT })
+export class PricingStrategy {
+  discountPct() {
+    return 0
+  }
+}
 
 @Module({
-  name: "app",
+  name: "saas",
   imports: [
     TenancyModule.forRoot({
       resolver: headerResolver("x-tenant-id"),
@@ -25,16 +32,20 @@ import { createTenant, headerResolver, Module, TenancyModule } from "latticejs-c
       required: true,
     }),
   ],
+  providers: [PricingStrategy],
 })
-export class AppModule {}
+export class SaasModule {}
 ```
+
+When `required: true` is configured, incoming HTTP requests missing a resolvable or registered tenant identifier are rejected automatically before invoking controller handlers.
 
 ---
 
-## Per-tenant providers & fallback advisory
+## 2. Per-Tenant Provider Variants and Advisory Rules
 
-Services bound with tenant variants (`variant-without-fallback` checked by `lattice doctor`) swap behavior cleanly per tenant without polluting business logic with `if (tenant === ...)` branches:
+Because `Scope.TENANT` instances are keyed and lifecycle-managed per tenant ID inside `ScopeManager`, enterprise tenants can resolve specialized providers (`EnterprisePricing`) while standard tenants resolve default implementations cleanly:
 
-- Enterprise tenants can resolve a dedicated `EnterprisePricing` provider while starter tenants receive `StandardPricing`.
-- `lattice doctor` checks every variant provider and warns if any tenant-scoped binding lacks a safe fallback implementation.
-- Cache entries under `CacheModule` automatically namespace keys by tenant ID when a tenant context is active.
+- **Scope widening guard:** Bootstrap graph validation guarantees no `SINGLETON` can accidentally capture a `TENANT`-scoped service (`Singleton -> Tenant` throws immediately at boot).
+- **`variant-without-fallback` check:** `lattice doctor` inspects tenant-scoped variant maps and emits an advisory warning if a provider configures tenant overrides without a safe default fallback binding.
+- **Automatic cache namespacing:** `CacheModule` automatically includes the active tenant prefix inside Redis and memory keys, eliminating accidental cross-tenant reads under shared clusters.
+- **Event correlation propagation:** Events emitted inside a tenant request automatically capture tenant metadata inside `EventInstance.correlation`, carrying isolation seamlessly across async boundaries.

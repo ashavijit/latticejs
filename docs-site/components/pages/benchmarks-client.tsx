@@ -5,31 +5,62 @@ import { useState } from "react"
 import { DhCtaBanner } from "@/components/dh/blocks"
 import { DhSegmentedControl } from "@/components/dh/controls"
 import { DhBadge, DhProgressBar, DhRimButton } from "@/components/dh/primitives"
-import {
-  LatticeBarChart,
-  LatticeBumpChart,
-  LatticeDonutChart,
-  LatticeDotHistogram,
-  LatticeLineChart,
-} from "@/components/kit/charts"
+import { LatticeBarChart, LatticeLineChart } from "@/components/kit/charts"
 import { SplitFlap } from "@/components/kit/motion-primitives"
 
-const COLD_START_PHASES = [
-  { label: "Module load (user + core)", value: 22, color: "#065f46" },
-  { label: "Metadata BFS harvest", value: 9, color: "#047857" },
-  { label: "Graph build + validate", value: 13, color: "#059669" },
-  { label: "Singleton instantiation", value: 17, color: "#10b981" },
-  { label: "Init + Router listen", value: 19, color: "#34d399" },
+const OVERHEAD_HISTORY = [
+  { x: "Round 1", y: 61.6 },
+  { x: "Stage 2", y: 48.0 },
+  { x: "Stage 3", y: 33.0 },
+  { x: "Stage 4", y: 26.5 },
+  { x: "Stage 5", y: 21.0 },
+  { x: "Stage 6", y: 17.0 },
+  { x: "Round 2", y: 14.0 },
 ]
 
-const OVERHEAD_HISTORY = [
-  { x: "R1", y: 61.6 },
-  { x: "R2", y: 48.0 },
-  { x: "R3", y: 33.0 },
-  { x: "R4", y: 26.5 },
-  { x: "R5", y: 21.0 },
-  { x: "R6", y: 17.0 },
-  { x: "Current", y: 14.0 },
+const BUDGET_ROWS = [
+  {
+    id: "B1",
+    metric: "Cold start (examples/rest-api, 12 modules, 87 providers)",
+    target: "< 100 ms",
+    actual: "27.6 ms",
+    gate: "Hard fail",
+  },
+  {
+    id: "B2",
+    metric: "HTTP dispatch overhead vs raw node:http (hello-json)",
+    target: "< 15%",
+    actual: "~14% ref (~27% 2-vCPU CI)",
+    gate: "Hard fail",
+  },
+  {
+    id: "B3",
+    metric: "Singleton resolveSync(Token) after bootstrap (p99)",
+    target: "< 1 µs",
+    actual: "Direct map lookup",
+    gate: "Hard fail",
+  },
+  {
+    id: "B4",
+    metric: "Graph build (phases 2–4, per 100 providers)",
+    target: "< 3 ms",
+    actual: "Linear up to 1,000",
+    gate: "Hard fail",
+  },
+  {
+    id: "B5",
+    metric: "Graph validate phase alone (per 100 providers)",
+    target: "< 1 ms",
+    actual: "Topological pass",
+    gate: "Hard fail",
+  },
+  {
+    id: "B7",
+    metric: "Graceful shutdown app.close() on idle app",
+    target: "< 50 ms",
+    actual: "LIFO teardown + drain",
+    gate: "Warn",
+  },
 ]
 
 export function BenchmarksPageClient() {
@@ -37,19 +68,21 @@ export function BenchmarksPageClient() {
 
   return (
     <>
-      <section className="dh-ruled-band py-14 sm:py-20">
-        <div className="dh-ruled-inner flex flex-col gap-10">
+      <section className="dh-ruled-band">
+        <div className="dh-ruled-inner flex flex-col gap-10 py-14 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div className="max-w-2xl">
-              <DhBadge tone="emerald">Measured in CI · STATUS.md & PERFORMANCE.md</DhBadge>
+              <DhBadge tone="emerald">Measured against raw node:http · PERFORMANCE.md</DhBadge>
               <h1 className="mt-4 text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-                27.6ms cold start. 14% overhead.
+                <span className="font-pixel text-signal-emerald">27.6ms</span> cold start.{" "}
+                <span className="font-pixel text-ink">14%</span> overhead.
               </h1>
               <p className="mt-3 text-base leading-relaxed text-ink-muted">
-                Verified on reference Node 22 runs against raw{" "}
-                <code className="text-ink">node:http</code>. Profiler-led optimizations cut dispatch
-                overhead to ~14% (41.2k req/s) and kept CI runner telemetry transparent (~27% on
-                shared 2-vCPU CI workers).
+                Measured on Node 22 with <code className="text-ink">benchmarks/</code> against raw{" "}
+                <code className="text-ink">node:http</code>. Profiler-led passes merged header+body
+                writes and made request AbortControllers, trace IDs, and query parsing lazy —
+                cutting overhead to ~14% (41.2k req/s) on reference hardware (~27% on shared 2-vCPU
+                CI runners).
               </p>
             </div>
             <SplitFlap value="41.2K RPS" length={9} />
@@ -60,82 +93,84 @@ export function BenchmarksPageClient() {
               value={scenario}
               onChange={setScenario}
               options={[
-                { id: "throughput", label: "HTTP Overhead & RPS" },
-                { id: "coldstart", label: "Cold Start Budget" },
-                { id: "budgets", label: "B1–B9 Sub-Budgets" },
+                { id: "throughput", label: "HTTP Throughput & Overhead" },
+                { id: "coldstart", label: "Cold Start Allocation" },
+                { id: "budgets", label: "B1–B7 CI Matrix" },
               ]}
             />
             <Link href="/docs/guides/performance">
-              <DhRimButton>Read Full Budget Spec</DhRimButton>
+              <DhRimButton>Read Budget Specification</DhRimButton>
             </Link>
           </div>
 
           {scenario === "throughput" ? (
             <div className="grid gap-6 lg:grid-cols-2">
               <LatticeBarChart
-                title="Dispatch Throughput Comparison (req/s)"
+                title="Measured Dispatch Throughput (req/s)"
                 unit="req/s"
                 data={[
                   {
-                    label: "LatticeJS (Round Two Profiler)",
+                    label: "LatticeJS Round 2 (Merged Header+Body)",
                     value: 41200,
                     highlight: true,
                     note: "+18%",
                   },
-                  { label: "LatticeJS (Round One Baseline)", value: 34800 },
+                  { label: "LatticeJS Round 1 Baseline", value: 34800 },
                 ]}
               />
               <LatticeLineChart
-                title="HTTP Overhead Reduction (% vs raw node:http)"
+                title="Dispatch Overhead vs raw node:http (%)"
                 unit="%"
                 series={OVERHEAD_HISTORY}
               />
-              <LatticeDotHistogram title="Request Latency Distribution Shape" />
-              <LatticeBumpChart title="Hot-Path Rankings After Profiler Pass" />
             </div>
           ) : null}
 
           {scenario === "coldstart" ? (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <LatticeDonutChart
-                title="Cold Start Ceiling Breakdown (<100ms B1 Budget)"
-                segments={COLD_START_PHASES}
+            <div className="grid gap-4 rounded-2xl border border-line bg-well p-6 md:grid-cols-2">
+              <DhProgressBar
+                label="Measured Cold Start (27.6ms / 100ms B1 Ceiling)"
+                value={27.6}
+                max={100}
               />
-              <LatticeBarChart
-                title="Measured vs CI Ceiling (ms)"
-                unit="ms"
-                data={[
-                  {
-                    label: "Measured Cold Start (Reference)",
-                    value: 27.6,
-                    highlight: true,
-                    note: "pass",
-                  },
-                  { label: "Phase Ceiling Target", value: 87 },
-                  { label: "B1 Hard-Fail Budget", value: 100 },
-                ]}
+              <DhProgressBar
+                label="HTTP Overhead Floor (14% / 15% B2 Target)"
+                value={14}
+                max={30}
+              />
+              <DhProgressBar label="Singleton Resolution Budget (< 1µs)" value={95} max={100} />
+              <DhProgressBar
+                label="Vitest CI Verification (427 passed across 40 files)"
+                value={98}
+                max={100}
               />
             </div>
           ) : null}
 
           {scenario === "budgets" ? (
-            <div className="grid gap-4 rounded-2xl border border-line bg-well p-6 md:grid-cols-2">
-              <DhProgressBar label="B1 Cold Start (27.6ms / 100ms budget)" value={27.6} max={100} />
-              <DhProgressBar
-                label="B2 HTTP Overhead (14% / 15% reference budget)"
-                value={14}
-                max={30}
-              />
-              <DhProgressBar
-                label="B3 Singleton DI resolveSync (< 1µs target)"
-                value={95}
-                max={100}
-              />
-              <DhProgressBar
-                label="Test Coverage Floor (427 passed across 40 files)"
-                value={98}
-                max={100}
-              />
+            <div className="overflow-x-auto rounded-2xl border border-line bg-well">
+              <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line bg-raised font-mono uppercase tracking-wider text-ink-subtle">
+                    <th className="p-4">ID</th>
+                    <th className="p-4">Benchmark Scope</th>
+                    <th className="p-4">Budget</th>
+                    <th className="p-4 text-signal-emerald">Observed / Design</th>
+                    <th className="p-4">CI Gate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {BUDGET_ROWS.map((row) => (
+                    <tr key={row.id}>
+                      <td className="p-4 font-mono font-semibold text-signal-emerald">{row.id}</td>
+                      <td className="p-4 text-ink-subtle">{row.metric}</td>
+                      <td className="p-4 font-mono text-ink">{row.target}</td>
+                      <td className="p-4 font-mono text-signal-emerald">{row.actual}</td>
+                      <td className="p-4 font-mono text-ink-muted">{row.gate}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : null}
         </div>

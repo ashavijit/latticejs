@@ -4,7 +4,7 @@ import { AlertTriangle, Play, RotateCcw, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { DhCodeDiff } from "@/components/dh/blocks"
 import { DhSegmentedControl } from "@/components/dh/controls"
-import { AgentActivity, ToolApprovalCard } from "@/components/kit/agents"
+import { DhBadge } from "@/components/dh/primitives"
 import { FileTreeExplorer, type TreeNodeData } from "@/components/kit/motion-primitives"
 import { cn } from "@/lib/utils"
 
@@ -22,7 +22,8 @@ const DOCS_TREE: readonly TreeNodeData[] = [
     note: "01",
     children: [
       { id: "quickstart.md", name: "quickstart.md", note: "Install + CLI" },
-      { id: "project-structure.md", name: "project-structure.md", note: "Layouts" },
+      { id: "why-latticejs.md", name: "why-latticejs.md", note: "Manifesto" },
+      { id: "comparison.md", name: "comparison.md", note: "vs Nest/Fastify/Hono" },
       { id: "examples.md", name: "examples.md", note: "4 apps + ORMs" },
     ],
   },
@@ -56,9 +57,13 @@ const DOCS_TREE: readonly TreeNodeData[] = [
     note: "04 · deep dives",
     children: [
       { id: "modules-and-di.md", name: "modules-and-di.md", note: "5 scopes" },
-      { id: "tenancy-isolation.md", name: "tenancy-isolation.md", note: "8 resolvers" },
-      { id: "outbox-and-sagas.md", name: "outbox-and-sagas.md", note: "Compensations" },
-      { id: "static-ast-and-aot.md", name: "static-ast-and-aot.md", note: "Zero side effects" },
+      { id: "tenancy-isolation.md", name: "tenancy-and-isolation.md", note: "8 resolvers" },
+      {
+        id: "outbox-and-sagas.md",
+        name: "transactional-outbox-and-sagas.md",
+        note: "Compensations",
+      },
+      { id: "static-ast-and-aot.md", name: "static-ast-and-aot-boot.md", note: "Static AOT" },
     ],
   },
 ]
@@ -90,7 +95,7 @@ const SCENARIOS = [
   },
 ]
 
-/** Interactive Lifecycle, DI Validator & Organized Docs Tree section inspired by aether-docs. */
+/** Interactive Lifecycle & DI Simulator + Docs Hierarchy Explorer. */
 export function InteractiveSimulators() {
   const [mode, setMode] = useState<"lifecycle" | "di">("lifecycle")
   const [appState, setAppState] = useState<"new" | "starting" | "running" | "rolled-back">("new")
@@ -122,13 +127,14 @@ export function InteractiveSimulators() {
   }
 
   return (
-    <section className="dh-ruled-band py-16 sm:py-20">
-      <div className="dh-ruled-inner flex flex-col gap-10">
+    <section className="dh-ruled-band">
+      <div className="dh-ruled-inner flex flex-col gap-10 py-14 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <span className="eyebrow">Interactive Verification</span>
-            <h2 className="mt-2 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-              Test lifecycle semantics, DI scopes, and clean docs navigation.
+            <DhBadge tone="emerald">Runtime Safety</DhBadge>
+            <h2 className="mt-3 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+              Verify <span className="font-pixel text-signal-emerald">lifecycle</span> hooks, DI
+              scopes, and docs structure.
             </h2>
           </div>
           <DhSegmentedControl
@@ -148,7 +154,7 @@ export function InteractiveSimulators() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                   <div className="flex items-center gap-2 font-mono text-xs">
                     <span className="text-ink-muted">State machine:</span>
-                    <span className="rounded-full border border-signal-emerald/45 bg-signal-emerald/15 px-2.5 py-0.5 text-signal-emerald">
+                    <span className="rounded-full border border-signal-emerald/40 bg-signal-emerald/15 px-2.5 py-0.5 text-signal-emerald">
                       {appState}
                     </span>
                   </div>
@@ -187,7 +193,7 @@ export function InteractiveSimulators() {
                   ))}
                 </div>
 
-                <div className="mt-4 space-y-1.5 rounded-xl border border-line bg-code-well p-3.5 font-code text-xs text-metric-green">
+                <div className="mt-4 space-y-1.5 rounded-xl border border-line bg-[#070d0a] p-3.5 font-code text-xs text-[#c6d6cd]">
                   {trace.map((line) => (
                     <p key={line}>{line}</p>
                   ))}
@@ -212,32 +218,34 @@ export function InteractiveSimulators() {
                     </button>
                   ))}
                 </div>
-                <div
-                  className={cn(
-                    "rounded-xl border p-4",
-                    activeScenario.tone === "emerald"
-                      ? "border-signal-emerald/45 bg-signal-emerald/10"
-                      : "border-red-400/45 bg-red-500/10",
-                  )}
-                >
-                  <div className="flex items-center gap-2 font-mono text-xs font-semibold">
-                    {activeScenario.tone === "emerald" ? (
-                      <ShieldCheck className="size-4 text-signal-emerald" />
-                    ) : (
-                      <AlertTriangle className="size-4 text-red-400" />
+                {activeScenario ? (
+                  <div
+                    className={cn(
+                      "rounded-xl border p-4",
+                      activeScenario.tone === "emerald"
+                        ? "border-signal-emerald/45 bg-signal-emerald/10"
+                        : "border-red-400/45 bg-red-500/10",
                     )}
-                    <span
-                      className={
-                        activeScenario.tone === "emerald" ? "text-signal-emerald" : "text-red-300"
-                      }
-                    >
-                      {activeScenario.verdict}
-                    </span>
+                  >
+                    <div className="flex items-center gap-2 font-mono text-xs font-semibold">
+                      {activeScenario.tone === "emerald" ? (
+                        <ShieldCheck className="size-4 text-signal-emerald" />
+                      ) : (
+                        <AlertTriangle className="size-4 text-red-400" />
+                      )}
+                      <span
+                        className={
+                          activeScenario.tone === "emerald" ? "text-signal-emerald" : "text-red-300"
+                        }
+                      >
+                        {activeScenario.verdict}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-ink-subtle">
+                      {activeScenario.detail}
+                    </p>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-ink-subtle">
-                    {activeScenario.detail}
-                  </p>
-                </div>
+                ) : null}
               </div>
             )}
 
@@ -245,9 +253,7 @@ export function InteractiveSimulators() {
           </div>
 
           <div className="flex flex-col gap-5 lg:col-span-5">
-            <FileTreeExplorer nodes={DOCS_TREE} title="Organized docs/ Hierarchy (56+ pages)" />
-            <AgentActivity />
-            <ToolApprovalCard />
+            <FileTreeExplorer nodes={DOCS_TREE} title="Organized docs/ Hierarchy (57+ pages)" />
           </div>
         </div>
       </div>

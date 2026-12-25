@@ -1,14 +1,14 @@
 # Persistent Job Queues
 
-Background processing with delayed scheduling, idempotency keys, configurable concurrency, automatic retries with exponential backoff, dead-letter isolation, crash recovery, and first-class graph inspection.
+Reliable background execution featuring delayed jobs, idempotency keys, configurable per-worker concurrency, automatic retries with exponential backoff, dead-letter isolation, crash recovery, and native `QueueNode` inspection in the Application Graph.
 
-**Package:** `latticejs-events` · **Exports:** `QueuesModule`, `JOB_QUEUE`, `defineQueue`, `JobQueue`, `InMemoryRepository`
+**Package:** `latticejs-events` · **Exports:** `QueuesModule`, `JOB_QUEUE`, `defineQueue`, `JobQueue`, `InMemoryRepository`, `resolveRetry`
 
 ---
 
-## Registering queues & workers
+## 1. Defining Queues and Registering Workers
 
-Declare strongly typed job queues using `dto()` payload validation and attach worker handlers inside `QueuesModule.forRoot()`:
+Declare strongly typed queues backed by `dto()` runtime payload validation and register concurrent worker processors through `QueuesModule.forRoot()`:
 
 ```ts
 import { dto, string } from "latticejs-data"
@@ -19,14 +19,14 @@ export const SendReceiptQueue = defineQueue(
   dto({ orderId: string(), email: string() }, { name: "SendReceiptJob" }),
 )
 
-export const AppWorkers = QueuesModule.forRoot({
+export const AppWorkersModule = QueuesModule.forRoot({
   pollMs: 15,
   workers: [
     {
       queue: SendReceiptQueue,
       concurrency: 4,
-      handle: async ({ payload }) => {
-        await mailer.send(payload.email, payload.orderId)
+      handle: async ({ payload, job }) => {
+        await mailer.sendOrderReceipt(payload.email, payload.orderId, job.attempt)
       },
     },
   ],
@@ -35,23 +35,36 @@ export const AppWorkers = QueuesModule.forRoot({
 
 ---
 
-## Enqueuing, retries & idempotency
+## 2. Enqueuing with Delays, Retries, and Idempotency Keys
 
-Inject `JOB_QUEUE` (`JobQueue`) into any service or HTTP handler to enqueue background jobs durably:
+Inject the `JOB_QUEUE` token into any controller, event handler, or application service to schedule asynchronous background jobs safely:
 
 ```ts
-await jobQueue.enqueue(SendReceiptQueue, {
-  orderId: "ord_123",
-  email: "ada@example.com",
-}, {
-  idempotencyKey: "receipt:ord_123",
-  delayMs: 500,
-})
+import { Inject } from "latticejs-core"
+import { JOB_QUEUE, type JobQueue } from "latticejs-events"
+
+export class OrderBillingService {
+  static deps = [JOB_QUEUE]
+  constructor(private readonly queue: JobQueue) {}
+
+  async scheduleReceipt(orderId: string, email: string) {
+    await this.queue.enqueue(
+      SendReceiptQueue,
+      { orderId, email },
+      {
+        idempotencyKey: `receipt:${orderId}`,
+        delayMs: 250,
+      },
+    )
+  }
+}
 ```
 
-Key runtime guarantees:
+---
 
-- **Idempotency keys:** Re-enqueuing a job with the same `idempotencyKey` deduplicates duplicate triggers safely.
-- **Retry & Dead-Letter Queue (DLQ):** Failed executions follow `resolveRetry` backoff policies (`DEFAULT_RETRY`) and move terminal failures to DLQ status with error diagnostics preserved.
-- **Graph & Doctor integration:** Every queue registers a `QueueNode` in the `ApplicationGraph`. If a queue has no active worker attached anywhere in the module graph, `lattice doctor` flags `workerless-queue`.
-- **Storage swappability:** Runs against `InMemoryRepository` in Vitest and backed repositories (`PostgresRepository`) in production without changing worker signatures.
+## 3. Reliability & Tooling Guarantees
+
+- **Idempotency protection:** Re-enqueuing a job sharing an active `idempotencyKey` prevents duplicate side effects cleanly.
+- **Retry & Dead-Letter Queue (DLQ):** Transient exceptions retry according to `RetryOptions` (`resolveRetry`, `DEFAULT_RETRY`); exhausted attempts move deterministically to dead-letter status with full error diagnostics.
+- **Graph & Doctor integration:** Every queue registers a `QueueNode` in the `ApplicationGraph`. If any declared queue lacks a registered worker in the application module tree, `lattice doctor` alerts with `workerless-queue`.
+- **Zero-change test parity:** Vitest suites execute against `InMemoryRepository`, while production shares your persistent database `Repository` contract without changing handler signatures.

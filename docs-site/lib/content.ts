@@ -35,8 +35,9 @@ export const SECTIONS: readonly SectionConfig[] = [
   {
     slug: "getting-started",
     label: "Getting Started",
-    blurb: "Install LatticeJS, organize modules cleanly, run examples, and compare frameworks.",
-    order: ["quickstart", "project-structure", "examples", "comparison"],
+    blurb:
+      "Install LatticeJS, understand the philosophy, organize modules cleanly, run examples, and compare frameworks.",
+    order: ["quickstart", "why-latticejs", "comparison", "project-structure", "examples"],
   },
   {
     slug: "packages",
