@@ -24,9 +24,7 @@ export function MetricTile({
 }) {
   return (
     <div className={cn("flex flex-col gap-3 border-line p-5", className)}>
-      <p className="font-mono text-caption uppercase tracking-[-0.24px] text-ink-subtle">
-        {label}
-      </p>
+      <p className="font-mono text-caption uppercase tracking-[-0.24px] text-ink-subtle">{label}</p>
 
       <p className="flex items-baseline gap-2 text-heading font-normal tracking-[-1.12px] text-ink">
         {value}

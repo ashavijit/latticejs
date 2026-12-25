@@ -23,8 +23,8 @@ export default function DocsIndexPage() {
           Everything here is generated from the repository’s own markdown.
         </h1>
         <p className="max-w-2xl text-body text-ink-muted">
-          Package references are written against the implementation, not ahead of it — when the
-          code changes, these pages change with it.
+          Package references are written against the implementation, not ahead of it — when the code
+          changes, these pages change with it.
         </p>
       </header>
 
@@ -48,9 +48,7 @@ export default function DocsIndexPage() {
                         <span className="text-body text-ink">{page.title}</span>
                         <ArrowRight className="ml-auto size-4 shrink-0 text-ink-faint transition-transform duration-150 ease-mechanical group-hover:translate-x-1 group-hover:text-ink" />
                       </div>
-                      <p className="line-clamp-3 text-body-sm text-ink-muted">
-                        {page.description}
-                      </p>
+                      <p className="line-clamp-3 text-body-sm text-ink-muted">{page.description}</p>
                     </div>
                   </Card>
                 </Reveal>

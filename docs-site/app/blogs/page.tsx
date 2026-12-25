@@ -53,9 +53,9 @@ export default function BlogsPage() {
 
         <p className="text-body text-ink-muted">
           Most tutorials stop where the interesting decisions start. These go from an empty
-          directory to systems you would put in front of customers — and spend most of their
-          length on what breaks, what each layer actually buys you, and which trade-offs you
-          are making whether or not you notice.
+          directory to systems you would put in front of customers — and spend most of their length
+          on what breaks, what each layer actually buys you, and which trade-offs you are making
+          whether or not you notice.
         </p>
       </header>
 
@@ -68,9 +68,7 @@ export default function BlogsPage() {
                 <stat.icon className="size-3" />
                 {stat.label}
               </dt>
-              <dd className="text-heading font-normal tracking-[-1.12px] text-ink">
-                {stat.value}
-              </dd>
+              <dd className="text-heading font-normal tracking-[-1.12px] text-ink">{stat.value}</dd>
             </div>
           ))}
         </dl>
@@ -81,9 +79,9 @@ export default function BlogsPage() {
           <div className="flex flex-col gap-3 pb-4">
             <Eyebrow>{name}</Eyebrow>
             <p className="max-w-2xl text-body-sm text-ink-muted">
-              Four parts that build on each other: a working service, then a survivable one,
-              then the same discipline applied to two domains that fail in opposite ways —
-              one that must absorb a spike, one that must never lose a cent.
+              Four parts that build on each other: a working service, then a survivable one, then
+              the same discipline applied to two domains that fail in opposite ways — one that must
+              absorb a spike, one that must never lose a cent.
             </p>
           </div>
 
@@ -118,8 +116,8 @@ export default function BlogsPage() {
           <div className="flex flex-col gap-2">
             <p className="text-body text-ink">Prefer reference material?</p>
             <p className="max-w-lg text-body-sm text-ink-muted">
-              The documentation covers every package against the implementation, plus a
-              glossary of every term and the reasoning behind each load-bearing algorithm.
+              The documentation covers every package against the implementation, plus a glossary of
+              every term and the reasoning behind each load-bearing algorithm.
             </p>
           </div>
 

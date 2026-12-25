@@ -23,12 +23,7 @@ export function WindowFrame({
   bodyClassName?: string
 }) {
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-[10px] border border-line bg-well",
-        className,
-      )}
-    >
+    <div className={cn("overflow-hidden rounded-[10px] border border-line bg-well", className)}>
       <div className="flex items-center gap-3 border-b border-line px-4 py-3">
         <span aria-hidden className="flex gap-[6px]">
           <span className="size-[10px] rounded-full bg-line-strong" />

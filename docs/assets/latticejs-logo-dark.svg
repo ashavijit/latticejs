@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" role="img" aria-label="LatticeJS">
+  <title>LatticeJS</title>
+  <!-- Emblem container -->
+  <rect x="6" y="8" width="80" height="80" rx="18" fill="#1d1a18" stroke="#3d3a39" stroke-width="1.5"/>
+
+  <!-- Isometric Lattice / Application Graph edges -->
+  <g stroke="#8a8380" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- Outer hexagon -->
+    <path d="M46 24 L67 36 L67 60 L46 72 L25 60 L25 36 Z"/>
+    <!-- Inner spokes to root node -->
+    <line x1="46" y1="24" x2="46" y2="48"/>
+    <line x1="67" y1="60" x2="46" y2="48"/>
+    <line x1="25" y1="60" x2="46" y2="48"/>
+  </g>
+  <!-- Highlighted dependency path -->
+  <g stroke="#ee6018" stroke-width="2.2" stroke-linecap="round">
+    <line x1="46" y1="24" x2="67" y2="36"/>
+    <line x1="67" y1="36" x2="46" y2="48"/>
+    <line x1="46" y1="48" x2="25" y2="60"/>
+  </g>
+
+  <!-- Graph nodes -->
+  <circle cx="46" cy="24" r="4.5" fill="#fafafa"/>
+  <circle cx="67" cy="36" r="4" fill="#fafafa"/>
+  <circle cx="67" cy="60" r="4" fill="#b8b3b0"/>
+  <circle cx="46" cy="72" r="4" fill="#b8b3b0"/>
+  <circle cx="25" cy="60" r="4" fill="#fafafa"/>
+  <circle cx="25" cy="36" r="4" fill="#b8b3b0"/>
+  <!-- Root Application Graph node -->
+  <circle cx="46" cy="48" r="6" fill="#ee6018" stroke="#1d1a18" stroke-width="2"/>
+
+  <!-- Wordmark -->
+  <text x="106" y="54" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="42" font-weight="700" letter-spacing="-1.4" fill="#fafafa">Lattice<tspan fill="#ee6018">JS</tspan></text>
+  <text x="108" y="75" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="500" letter-spacing="1.6" fill="#8a8380">APPLICATION GRAPH RUNTIME</text>
+</svg>

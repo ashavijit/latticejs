@@ -60,7 +60,10 @@ export function Mermaid({ chart }: { chart: string }) {
 
     // Re-render on theme change so the diagram follows the rest of the page.
     const observer = new MutationObserver(() => void render())
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    })
 
     return () => {
       cancelled = true
