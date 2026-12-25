@@ -3,11 +3,14 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ReadingProgress } from "@/components/blog/reading-progress"
+import { DhBreadcrumbs } from "@/components/dh/controls"
+import { DhBadge } from "@/components/dh/primitives"
+import { DocArticleFooterBar } from "@/components/site/doc-article-chrome"
 import { Toc } from "@/components/site/toc"
-import { Eyebrow } from "@/components/ui/mono"
 import { findPost, getNeighbours, getPosts } from "@/lib/blog"
 import { getHeadings } from "@/lib/content"
 import { renderDoc } from "@/lib/mdx"
+import { site } from "@/lib/site"
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -37,80 +40,91 @@ export default async function BlogPostPage({ params }: PageProps) {
   const { previous, next, inSeries } = getNeighbours(post)
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] gap-16 px-6 py-16 xl:px-10">
+    <div className="dh-ruled-inner py-12 sm:py-16">
       <ReadingProgress targetId="post-body" />
 
-      <article id="post-body" className="mx-auto min-w-0 max-w-3xl flex-1">
-        <header className="flex flex-col gap-4 pb-10">
-          <div className="flex flex-wrap items-center gap-4">
-            <Eyebrow pulse>
-              {post.series !== undefined && post.part !== undefined
-                ? `${post.series} · Part ${post.part}`
-                : "Writing"}
-            </Eyebrow>
-            <span className="flex items-center gap-[6px] font-mono text-caption uppercase tracking-[-0.24px] text-ink-faint">
-              <Clock className="size-3" />
-              {post.readingMinutes} min read
-            </span>
+      <div className="grid grid-cols-1 gap-10 xl:grid-cols-12">
+        <article id="post-body" className="min-w-0 xl:col-span-9">
+          <header className="mb-8 flex flex-col gap-4 border-b border-line pb-8">
+            <DhBreadcrumbs items={[{ label: "Writing", href: "/blogs" }, { label: post.title }]} />
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <DhBadge tone="emerald">
+                {post.series !== undefined && post.part !== undefined
+                  ? `${post.series} · Part ${post.part}`
+                  : "Engineering Note"}
+              </DhBadge>
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-muted">
+                <Clock className="size-3.5 text-signal-emerald" />
+                {post.dateLabel} · {post.readingMinutes} min read
+              </span>
+            </div>
+
+            <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+              {post.title}
+            </h1>
+            <p className="text-base leading-relaxed text-ink-muted">{post.description}</p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {post.tags.map((tag) => (
+                <Link
+                  key={tag}
+                  href={`/blogs/tags/${tag}`}
+                  className="rounded-full border border-line bg-well px-2.5 py-0.5 font-mono text-[11px] text-ink-subtle hover:border-signal-emerald hover:text-signal-emerald"
+                >
+                  #{tag}
+                </Link>
+              ))}
+            </div>
+          </header>
+
+          <div className="prose">{content}</div>
+
+          <DocArticleFooterBar url={`${site.url}${post.href}`} />
+
+          {previous !== undefined || next !== undefined ? (
+            <nav className="mt-10 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">
+              {previous !== undefined ? (
+                <Link
+                  href={previous.href}
+                  className="group flex flex-col gap-1.5 rounded-xl border border-line bg-well p-4 transition-colors hover:border-signal-emerald"
+                >
+                  <span className="flex items-center gap-1.5 font-mono text-xs text-ink-muted">
+                    <ArrowLeft className="size-3.5 text-signal-emerald" />
+                    {inSeries && previous.part !== undefined ? `Part ${previous.part}` : "Previous"}
+                  </span>
+                  <span className="font-mono text-sm font-medium text-ink group-hover:text-signal-emerald">
+                    {previous.title}
+                  </span>
+                </Link>
+              ) : (
+                <span />
+              )}
+
+              {next !== undefined ? (
+                <Link
+                  href={next.href}
+                  className="group flex flex-col items-end gap-1.5 rounded-xl border border-line bg-well p-4 text-right transition-colors hover:border-signal-emerald sm:col-start-2"
+                >
+                  <span className="flex items-center gap-1.5 font-mono text-xs text-ink-muted">
+                    {inSeries && next.part !== undefined ? `Part ${next.part}` : "Next"}
+                    <ArrowRight className="size-3.5 text-signal-emerald" />
+                  </span>
+                  <span className="font-mono text-sm font-medium text-ink group-hover:text-signal-emerald">
+                    {next.title}
+                  </span>
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
+        </article>
+
+        <aside className="hidden border-l border-line pl-6 xl:col-span-3 xl:block">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+            <Toc headings={headings} />
           </div>
-
-          <h1 className="text-heading font-normal tracking-[-1.12px] text-ink sm:text-heading-lg sm:tracking-[-1.1px]">
-            {post.title}
-          </h1>
-
-          <p className="text-body text-ink-muted">{post.description}</p>
-
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            {post.tags.map((tag) => (
-              <Link
-                key={tag}
-                href={`/blogs/tags/${tag}`}
-                className="rounded-[3px] border border-line px-2 py-px font-mono text-caption uppercase tracking-[-0.24px] text-ink-faint hover:border-line-strong hover:text-ink"
-              >
-                {tag}
-              </Link>
-            ))}
-          </div>
-        </header>
-
-        <div className="prose">{content}</div>
-
-        {previous !== undefined || next !== undefined ? (
-          <nav className="mt-16 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">
-            {previous !== undefined ? (
-              <Link
-                href={previous.href}
-                className="group flex flex-col gap-2 rounded-[10px] border border-line p-5 hover:border-line-strong"
-              >
-                <span className="flex items-center gap-2 font-mono text-caption uppercase tracking-[-0.24px] text-ink-muted">
-                  <ArrowLeft className="size-3" />
-                  {inSeries && previous.part !== undefined ? `Part ${previous.part}` : "Previous"}
-                </span>
-                <span className="text-body text-ink">{previous.title}</span>
-              </Link>
-            ) : (
-              <span />
-            )}
-
-            {next !== undefined ? (
-              <Link
-                href={next.href}
-                className="group flex flex-col items-end gap-2 rounded-[10px] border border-line p-5 text-right hover:border-line-strong sm:col-start-2"
-              >
-                <span className="flex items-center gap-2 font-mono text-caption uppercase tracking-[-0.24px] text-ink-muted">
-                  {inSeries && next.part !== undefined ? `Part ${next.part}` : "Next"}
-                  <ArrowRight className="size-3" />
-                </span>
-                <span className="text-body text-ink">{next.title}</span>
-              </Link>
-            ) : null}
-          </nav>
-        ) : null}
-      </article>
-
-      <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-56 shrink-0 overflow-y-auto py-1 xl:block">
-        <Toc headings={headings} />
-      </aside>
+        </aside>
+      </div>
     </div>
   )
 }

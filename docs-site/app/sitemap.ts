@@ -17,6 +17,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: site.url, changeFrequency: "weekly", priority: 1 },
     { url: `${site.url}/docs`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${site.url}/why-latticejs`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${site.url}/architecture`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${site.url}/benchmarks`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${site.url}/examples`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${site.url}/status`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${site.url}/components`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${site.url}/blogs`, changeFrequency: "weekly", priority: 0.9 },
 
     ...getAllPages().map((page) => ({

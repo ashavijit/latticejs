@@ -16,9 +16,9 @@
 
 <p align="center">
   <a href="https://latticejs.avijits.in">Docs</a> ·
-  <a href="docs/guides/QUICKSTART.md">Quickstart</a> ·
-  <a href="docs/packages/adapters.md">Adapters</a> ·
-  <a href="docs/guides/EXAMPLES.md">Examples</a> ·
+  <a href="docs/getting-started/quickstart.md">Quickstart</a> ·
+  <a href="docs/adapters/README.md">Adapters</a> ·
+  <a href="docs/getting-started/examples.md">Examples</a> ·
   <a href="docs/plan/STATUS.md">Status</a>
 </p>
 
@@ -126,7 +126,7 @@ Workers at [`https://latticejs.avijits.in`](https://latticejs.avijits.in). See
 
 ### Official Adapters
 
-See [`docs/packages/adapters.md`](docs/packages/adapters.md) for full API and configuration examples.
+See [`docs/adapters/README.md`](docs/adapters/README.md) for full API and configuration examples.
 
 | Adapter | Description |
 | --- | --- |
@@ -175,9 +175,9 @@ lattice build --static    # AST-only static analysis + AOT manifest build
 ## Documentation & Examples
 
 - **Live docs site:** [`https://latticejs.avijits.in`](https://latticejs.avijits.in) (deployed from `docs/` + `docs-site/`)
-- **Quickstart:** [`docs/guides/QUICKSTART.md`](docs/guides/QUICKSTART.md)
-- **Packages & adapters:** [`docs/packages/`](docs/packages/) & [`docs/packages/adapters.md`](docs/packages/adapters.md)
-- **Examples & ORMs:** [`docs/guides/EXAMPLES.md`](docs/guides/EXAMPLES.md) (`examples/rest-api`, `examples/saas`, `examples/event-driven`, `examples/orm-integrations`)
+- **Quickstart & Project Structure:** [`docs/getting-started/quickstart.md`](docs/getting-started/quickstart.md) & [`docs/getting-started/project-structure.md`](docs/getting-started/project-structure.md)
+- **Core Packages & Official Adapters:** [`docs/packages/`](docs/packages/) & [`docs/adapters/`](docs/adapters/README.md)
+- **Examples & ORMs:** [`docs/getting-started/examples.md`](docs/getting-started/examples.md) (`examples/rest-api`, `examples/saas`, `examples/event-driven`, `examples/orm-integrations`)
 - **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (see [ADR-0008](docs/adr/0008-unscoped-package-names.md) on unscoped `latticejs-*` package names)
 
 ---

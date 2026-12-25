@@ -19,7 +19,7 @@ export function MetricTile({
   value: string
   unit?: string
   trend?: readonly number[]
-  tone?: "orange" | "green"
+  tone?: "emerald" | "green" | "orange"
   className?: string
 }) {
   return (

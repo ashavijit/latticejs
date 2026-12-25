@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils"
  * means a healthy metric.
  */
 export function StatusPulse({
-  tone = "orange",
+  tone = "emerald",
   className,
 }: {
-  tone?: "orange" | "green"
+  tone?: "emerald" | "green" | "orange"
   className?: string
 }) {
   return (
@@ -19,7 +19,7 @@ export function StatusPulse({
       aria-hidden
       className={cn(
         "inline-block size-[6px] shrink-0 rounded-full",
-        tone === "orange" ? "bg-signal-orange" : "bg-metric-green",
+        tone === "emerald" || tone === "orange" ? "bg-signal-emerald" : "bg-metric-green",
         className,
       )}
     />
@@ -35,12 +35,12 @@ export function StatusPulse({
 export function Eyebrow({
   children,
   pulse,
-  tone = "orange",
+  tone = "emerald",
   className,
 }: {
   children: ReactNode
   pulse?: boolean
-  tone?: "orange" | "green"
+  tone?: "emerald" | "green" | "orange"
   className?: string
 }) {
   return (

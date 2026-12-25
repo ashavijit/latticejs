@@ -13,7 +13,7 @@ export function Sparkline({
 }: {
   /** Raw values; scaled to fit the viewbox, so callers pass real numbers. */
   points: readonly number[]
-  tone?: "orange" | "green"
+  tone?: "emerald" | "green" | "orange"
   className?: string
 }) {
   const width = 120
@@ -43,7 +43,9 @@ export function Sparkline({
         strokeWidth="1"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={tone === "orange" ? "stroke-signal-orange" : "stroke-metric-green"}
+        className={
+          tone === "emerald" || tone === "orange" ? "stroke-signal-emerald" : "stroke-metric-green"
+        }
         style={{
           strokeDasharray: 240,
           animation: "draw-line 1.2s cubic-bezier(0.4, 0, 0.2, 1) both",

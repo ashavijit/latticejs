@@ -2,19 +2,22 @@ import { ArrowRight, BookOpen, Clock, Hash, Layers } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ReadingPath } from "@/components/blog/reading-path"
+import { DhCtaBanner } from "@/components/dh/blocks"
+import { DhBadge } from "@/components/dh/primitives"
 import { Card } from "@/components/ui/card"
 import { Eyebrow } from "@/components/ui/mono"
 import { Reveal } from "@/components/ui/reveal"
-import { type BlogPost, getPosts } from "@/lib/blog"
+import { type BlogPost, getPosts, getTags } from "@/lib/blog"
 
 export const metadata: Metadata = {
-  title: "Writing",
+  title: "Writing & Engineering Blog",
   description:
-    "Long-form walkthroughs: building an HTTP server, taking it to production, and shipping real streaming and financial systems on LatticeJS.",
+    "Long-form architectural walkthroughs: Application Graph IR, static AOT builds, productionizing HTTP services, and distributed event systems on LatticeJS.",
 }
 
 export default function BlogsPage() {
   const posts = getPosts()
+  const tags = getTags()
 
   const series = new Map<string, BlogPost[]>()
   const standalone: BlogPost[] = []
@@ -38,98 +41,92 @@ export default function BlogsPage() {
   const stats = [
     { icon: BookOpen, value: String(posts.length), label: "posts" },
     { icon: Hash, value: String(totals.sections), label: "sections" },
-    { icon: Clock, value: `${totals.minutes}`, label: "minutes end to end" },
-    { icon: Layers, value: String(series.size), label: "series" },
+    { icon: Clock, value: `${totals.minutes}m`, label: "total reading time" },
+    { icon: Layers, value: String(series.size), label: "multi-part series" },
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-6 py-16">
-      <header className="flex max-w-3xl flex-col gap-5">
-        <Eyebrow pulse>Writing</Eyebrow>
-
-        <h1 className="text-heading font-normal tracking-[-1.12px] text-ink sm:text-heading-lg sm:tracking-[-1.1px]">
-          Complete walkthroughs, including the parts usually left out.
-        </h1>
-
-        <p className="text-body text-ink-muted">
-          Most tutorials stop where the interesting decisions start. These go from an empty
-          directory to systems you would put in front of customers — and spend most of their length
-          on what breaks, what each layer actually buys you, and which trade-offs you are making
-          whether or not you notice.
-        </p>
-      </header>
-
-      {/* Measured facts about the writing itself, in the instrument voice. */}
-      <Reveal delay={60}>
-        <dl className="mt-12 grid grid-cols-2 divide-line border-y border-line sm:grid-cols-4 sm:divide-x">
-          {stats.map((stat) => (
-            <div key={stat.label} className="flex flex-col gap-2 p-5">
-              <dt className="flex items-center gap-2 font-mono text-caption uppercase tracking-[-0.24px] text-ink-faint">
-                <stat.icon className="size-3" />
-                {stat.label}
-              </dt>
-              <dd className="text-heading font-normal tracking-[-1.12px] text-ink">{stat.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Reveal>
-
-      {[...series.entries()].map(([name, entries]) => (
-        <section key={name} className="mt-20 flex flex-col gap-2">
-          <div className="flex flex-col gap-3 pb-4">
-            <Eyebrow>{name}</Eyebrow>
-            <p className="max-w-2xl text-body-sm text-ink-muted">
-              Four parts that build on each other: a working service, then a survivable one, then
-              the same discipline applied to two domains that fail in opposite ways — one that must
-              absorb a spike, one that must never lose a cent.
+    <>
+      <section className="dh-ruled-band py-14 sm:py-20">
+        <div className="dh-ruled-inner flex flex-col gap-12">
+          <header className="flex max-w-3xl flex-col gap-4">
+            <DhBadge tone="emerald">Engineering Blog · {posts.length} Essays</DhBadge>
+            <h1 className="text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+              Complete walkthroughs, including the architecture underneath.
+            </h1>
+            <p className="text-base leading-relaxed text-ink-muted">
+              Deep engineering essays covering how LatticeJS lowers applications into an Application
+              Graph IR, runs static AST analysis for AOT boots, and handles high-throughput HTTP and
+              durable financial workflows.
             </p>
-          </div>
+          </header>
 
-          <ReadingPath posts={[...entries].sort((a, b) => (a.part ?? 0) - (b.part ?? 0))} />
-        </section>
-      ))}
-
-      {standalone.length > 0 ? (
-        <section className="mt-20 flex flex-col gap-6">
-          <Eyebrow>Standalone</Eyebrow>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            {standalone.map((post, index) => (
-              <Reveal key={post.slug} delay={index * 60} className="h-full">
-                <Card href={post.href} variant="wash" className="h-full">
-                  <article className="flex h-full flex-col gap-3">
-                    <span className="font-mono text-caption uppercase tracking-[-0.24px] text-ink-faint">
-                      {post.dateLabel} · {post.readingMinutes} min
-                    </span>
-                    <h2 className="text-body text-ink">{post.title}</h2>
-                    <p className="text-body-sm text-ink-muted">{post.description}</p>
-                  </article>
-                </Card>
-              </Reveal>
+          <dl className="grid grid-cols-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-well sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            {stats.map((stat) => (
+              <div key={stat.label} className="flex flex-col gap-1.5 p-5">
+                <dt className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                  <stat.icon className="size-3.5 text-signal-emerald" />
+                  {stat.label}
+                </dt>
+                <dd className="font-mono text-2xl font-semibold text-ink">{stat.value}</dd>
+              </div>
             ))}
-          </div>
-        </section>
-      ) : null}
+          </dl>
 
-      <Reveal delay={80}>
-        <div className="mt-20 flex flex-col gap-4 rounded-[10px] border border-line p-8 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2">
-            <p className="text-body text-ink">Prefer reference material?</p>
-            <p className="max-w-lg text-body-sm text-ink-muted">
-              The documentation covers every package against the implementation, plus a glossary of
-              every term and the reasoning behind each load-bearing algorithm.
-            </p>
-          </div>
+          {tags.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 font-mono text-xs text-ink-muted">Topics:</span>
+              {tags.map((entry) => (
+                <Link
+                  key={entry.tag}
+                  href={`/blogs/tags/${entry.tag}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-well px-3 py-1 font-mono text-xs text-ink-subtle transition-colors hover:border-signal-emerald hover:text-signal-emerald"
+                >
+                  <span>{entry.tag}</span>
+                  <span className="text-[10px] text-ink-faint">{entry.count}</span>
+                </Link>
+              ))}
+            </div>
+          ) : null}
 
-          <Link
-            href="/docs"
-            className="flex shrink-0 items-center gap-2 rounded-[3px] border border-line-strong px-4 py-[10px] text-body-sm text-ink hover:border-ink"
-          >
-            Read the docs
-            <ArrowRight className="size-4" />
-          </Link>
+          {[...series.entries()].map(([name, entries]) => (
+            <section key={name} className="flex flex-col gap-4 border-t border-line pt-10">
+              <div className="flex flex-col gap-2">
+                <Eyebrow>{name}</Eyebrow>
+                <p className="max-w-2xl text-sm text-ink-muted">
+                  Step-by-step essays connecting theory to running code in the LatticeJS repository.
+                </p>
+              </div>
+              <ReadingPath posts={[...entries].sort((a, b) => (a.part ?? 0) - (b.part ?? 0))} />
+            </section>
+          ))}
+
+          {standalone.length > 0 ? (
+            <section className="flex flex-col gap-6 border-t border-line pt-10">
+              <Eyebrow>Standalone Essays</Eyebrow>
+              <div className="grid gap-6 md:grid-cols-2">
+                {standalone.map((post, index) => (
+                  <Reveal key={post.slug} delay={index * 60} className="h-full">
+                    <Card href={post.href} variant="wash" className="h-full">
+                      <article className="flex h-full flex-col gap-3">
+                        <span className="font-mono text-caption uppercase text-signal-emerald">
+                          {post.dateLabel} · {post.readingMinutes} min
+                        </span>
+                        <h2 className="text-lg font-medium text-ink">{post.title}</h2>
+                        <p className="text-sm text-ink-muted">{post.description}</p>
+                        <span className="mt-auto inline-flex items-center gap-1 font-mono text-xs text-signal-emerald">
+                          Read essay <ArrowRight className="size-3.5" />
+                        </span>
+                      </article>
+                    </Card>
+                  </Reveal>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
-      </Reveal>
-    </div>
+      </section>
+      <DhCtaBanner />
+    </>
   )
 }

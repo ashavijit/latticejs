@@ -1,8 +1,13 @@
 import {
+  Activity,
   BookOpen,
   Boxes,
+  Compass,
+  Cpu,
+  Database,
   FileCode2,
   GitBranch,
+  Layers,
   type LucideIcon,
   Network,
   Plug,
@@ -10,16 +15,12 @@ import {
   Rocket,
   Route,
   ScrollText,
+  ShieldCheck,
   Stethoscope,
   Terminal,
+  Workflow,
 } from "lucide-react"
 
-/**
- * The one place a documentation section or package is associated with an icon.
- *
- * Keyed by route slug, so adding a package to `docs/packages/` picks up an icon here and
- * nowhere else; anything unmapped falls back rather than breaking the page.
- */
 const ICONS: Record<string, LucideIcon> = {
   core: Boxes,
   http: Route,
@@ -28,13 +29,21 @@ const ICONS: Record<string, LucideIcon> = {
   cli: Terminal,
   devtools: Stethoscope,
   adapters: Plug,
+  "getting-started": Rocket,
+  concepts: Cpu,
   quickstart: Rocket,
   examples: BookOpen,
+  "project-structure": Layers,
   packages: Boxes,
   guides: ScrollText,
   plan: GitBranch,
   adr: FileCode2,
-  reference: FileCode2,
+  reference: Compass,
+  status: Activity,
+  "http-adapters": Route,
+  "data-adapters": Database,
+  "messaging-adapters": Workflow,
+  security: ShieldCheck,
 }
 
 export function iconFor(slug: string, fallback: LucideIcon = FileCode2): LucideIcon {

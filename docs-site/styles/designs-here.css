@@ -1,0 +1,480 @@
+/*
+ * designs.here component suite + Aether-inspired ruled architectural layout,
+ * unified around LatticeJS emerald green (--dh-accent) in both dark & light themes.
+ */
+
+@property --dh-dbutton-at {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 25%;
+}
+
+/* Ruled architectural containers matching aether-docs */
+.dh-ruled-band {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--dh-edge);
+}
+
+.dh-ruled-inner {
+  position: relative;
+  margin: 0 max(64px, calc(50% - 570px));
+}
+
+.dh-ruled-inner::before,
+.dh-ruled-inner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--dh-edge);
+  pointer-events: none;
+}
+
+.dh-ruled-inner::before {
+  left: -32px;
+}
+
+.dh-ruled-inner::after {
+  right: -32px;
+}
+
+@media (max-width: 1180px) {
+  .dh-ruled-inner {
+    margin: 0 clamp(24px, 4vw, 48px);
+  }
+  .dh-ruled-inner::before {
+    left: -16px;
+  }
+  .dh-ruled-inner::after {
+    right: -16px;
+  }
+}
+
+@media (max-width: 960px) {
+  .dh-ruled-inner {
+    margin: 0 clamp(16px, 4vw, 24px);
+  }
+  .dh-ruled-inner::before,
+  .dh-ruled-inner::after {
+    display: none;
+  }
+}
+
+/* Emerald Hero Grid (inspired by aether-docs + designs.here/designs/hero-grid) */
+.dh-hero-grid {
+  position: relative;
+  overflow: hidden;
+  background: #040706;
+  color: #ecfdf5;
+}
+
+:root[data-theme="light"] .dh-hero-grid {
+  background: #06130e;
+  color: #ecfdf5;
+}
+
+.dh-hero-grid::before,
+.dh-hero-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dh-hero-grid::before {
+  background:
+    radial-gradient(ellipse 760px 440px at 18% 92%, rgb(4 120 87 / 0.56), transparent),
+    radial-gradient(ellipse 680px 420px at 54% 96%, rgb(16 185 129 / 0.52), transparent),
+    radial-gradient(ellipse 520px 360px at 88% 90%, rgb(52 211 153 / 0.42), transparent),
+    radial-gradient(ellipse 360px 220px at 72% 72%, rgb(110 231 183 / 0.16), transparent),
+    linear-gradient(180deg, rgb(4 7 6 / 0.94) 0%, rgb(6 12 9 / 0.86) 50%, rgb(4 7 6 / 0.72) 100%);
+}
+
+.dh-hero-grid::after {
+  background: url("/blocks/grid-hero-noise.png") 0 0 / 256px 256px;
+  opacity: 0.36;
+}
+
+.dh-hero-grid > .dh-ruled-inner {
+  z-index: 1;
+}
+
+.dh-hero-grid > .dh-ruled-inner::before,
+.dh-hero-grid > .dh-ruled-inner::after {
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* Primary & Rim & Dither Buttons */
+.dh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--dh-accent);
+  color: var(--dh-on-accent);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    filter 0.16s ease,
+    box-shadow 0.2s ease;
+  box-shadow:
+    0 1px 0 inset rgb(255 255 255 / 0.24),
+    0 10px 28px -8px rgb(16 185 129 / 0.5);
+}
+
+.dh-btn:hover {
+  filter: brightness(1.06);
+}
+
+.dh-btn:active {
+  transform: scale(0.97);
+}
+
+.dh-rim-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--dh-fg);
+  background: linear-gradient(180deg, var(--dh-raised), var(--dh-well));
+  border: 1px solid var(--dh-edge-strong);
+  box-shadow:
+    0 1px 0 inset rgb(255 255 255 / 0.12),
+    0 6px 18px -8px rgb(0 0 0 / 0.45);
+  transition:
+    border-color 0.2s ease,
+    transform 0.14s ease;
+}
+
+.dh-rim-btn:hover {
+  border-color: var(--dh-accent);
+}
+
+.dh-rim-btn:hover .dh-rim-arrow {
+  transform: translateX(3px);
+}
+
+.dh-rim-arrow {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dh-dbutton {
+  --dh-dbutton-at: 52%;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 8px;
+  border: 1px solid rgb(52 211 153 / 0.5);
+  color: #022c22;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  background:
+    radial-gradient(circle, #022c22 1px, transparent 1.2px) 0 0 / 6px 6px,
+    linear-gradient(90deg, var(--dh-accent) var(--dh-dbutton-at), #6ee7b7 100%);
+  box-shadow: 0 12px 30px -10px rgb(16 185 129 / 0.65);
+  transition:
+    --dh-dbutton-at 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.14s ease;
+}
+
+.dh-dbutton[data-quiet="true"] {
+  color: var(--dh-fg);
+  border-color: var(--dh-edge-strong);
+  background:
+    radial-gradient(circle, rgb(16 185 129 / 0.22) 1px, transparent 1.2px) 0 0 / 6px 6px,
+    linear-gradient(90deg, var(--dh-raised) var(--dh-dbutton-at), var(--dh-well) 100%);
+  box-shadow: none;
+}
+
+.dh-dbutton:hover {
+  --dh-dbutton-at: 96%;
+}
+
+.dh-dbutton:active {
+  transform: scale(0.98);
+}
+
+.dh-dbutton svg {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dh-dbutton:hover svg {
+  transform: translateX(3px);
+}
+
+/* Key chip */
+.dh-keychip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--dh-well);
+  border: 1px solid var(--dh-edge-strong);
+  box-shadow: 0 2px 0 var(--dh-edge);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--dh-muted);
+}
+
+/* Status island pill */
+.dh-island {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: #08120e;
+  border: 1px solid rgb(16 185 129 / 0.35);
+  color: #ecfdf5;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.25s ease;
+}
+
+.dh-island[data-state="busy"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(16 185 129 / 0.28), rgb(52 211 153 / 0.08));
+  animation: dh-island-sweep var(--dh-island-time, 2400ms) linear infinite;
+}
+
+@keyframes dh-island-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.dh-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgb(16 185 129 / 0.25);
+  border-top-color: var(--dh-accent);
+  border-radius: 9999px;
+  animation: dh-spin 0.7s linear infinite;
+}
+
+@keyframes dh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Status dot */
+.dh-status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--dh-muted);
+}
+
+.dh-status-dot > i {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.dh-status-dot[data-state="live"] > i {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.2);
+}
+
+.dh-status-dot[data-state="live"] > i::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 1px solid #22c55e;
+  animation: dh-pulse-ring 2s ease-out infinite;
+}
+
+.dh-status-dot[data-state="waiting"] > i {
+  background: #eab308;
+}
+
+.dh-status-dot[data-state="down"] > i {
+  background: #ef4444;
+}
+
+.dh-status-dot[data-state="off"] > i {
+  background: var(--dh-faint);
+}
+
+@keyframes dh-pulse-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+/* Toggle & Checkbox & Slider */
+.dh-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--dh-well);
+  border: 1px solid var(--dh-edge-strong);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.dh-toggle[aria-checked="true"] {
+  background: var(--dh-accent);
+  border-color: var(--dh-accent);
+}
+
+.dh-toggle > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dh-toggle[aria-checked="true"] > span {
+  transform: translateX(20px);
+}
+
+/* Dither wave band / CTA panel */
+.dh-cta-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgb(52 211 153 / 0.35);
+  background:
+    radial-gradient(circle, rgb(2 44 34 / 0.28) 1px, transparent 1.25px) 0 0 / 7px 7px,
+    linear-gradient(135deg, #065f46 0%, #059669 48%, #10b981 100%);
+  color: #ecfdf5;
+}
+
+/* Dot matrix 5x5 loader */
+.dh-dot-matrix {
+  display: grid;
+  grid-template-columns: repeat(5, 5px);
+  gap: 3px;
+}
+
+.dh-dot-matrix > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: var(--dh-accent);
+  animation: dh-matrix 1.2s ease-in-out infinite;
+}
+
+@keyframes dh-matrix {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* Skeleton shimmer */
+.dh-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--dh-well);
+  border-radius: 6px;
+}
+
+.dh-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(16 185 129 / 0.12), transparent);
+  animation: dh-shimmer 1.6s infinite;
+}
+
+@keyframes dh-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Grid beams background */
+.dh-grid-beams {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(to right, rgb(16 185 129 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(16 185 129 / 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Error pages dither figure */
+.dh-oops-code {
+  font-family: var(--font-code);
+  font-size: clamp(64px, 14vw, 128px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  background-image:
+    radial-gradient(circle, var(--canvas) 1.1px, transparent 1.2px),
+    linear-gradient(180deg, var(--dh-accent) 30%, transparent 100%);
+  background-size:
+    5px 5px,
+    100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

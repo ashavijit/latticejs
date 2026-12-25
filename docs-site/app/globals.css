@@ -1,29 +1,21 @@
 @import "tailwindcss";
+@import "../styles/designs-here.css";
 
 /*
- * The Factory design system, defined once.
- *
- * Two layers:
- *   1. The palette — the literal colors the design system names. These never change.
- *   2. Semantic roles — canvas, ink, line, panel. Components only ever reference these,
- *      which is what lets the whole site invert for light mode without a single component
- *      knowing that light mode exists.
- *
- * The signature figure/ground move survives the inversion: a bone card on a black canvas
- * becomes an obsidian card on a bone canvas.
+ * LatticeJS Emerald Design System
+ * Pure monochrome charcoal/alabaster surfaces paired with emerald/forest green accent tokens
+ * mapped seamlessly across Tailwind utilities and designs.here CSS variables (--dh-*).
  */
 @theme {
-  /* Palette — fixed reference values. */
-  --color-obsidian-canvas: #101010;
-  --color-carbon-lift: #1d1a18;
-  --color-ash-stroke: #3d3a39;
-  --color-graphite-mid: #4d4947;
-  --color-warm-granite: #8a8380;
-  --color-pale-stone: #b8b3b0;
-  --color-bone: #eeeeee;
-  --color-chalk: #fafafa;
+  --color-obsidian-canvas: #050706;
+  --color-carbon-lift: #0d1410;
+  --color-ash-stroke: #1f3328;
+  --color-graphite-mid: #3a5245;
+  --color-warm-granite: #7f9789;
+  --color-pale-stone: #b8c9bf;
+  --color-bone: #ecfdf5;
+  --color-chalk: #f6faf7;
 
-  /* Semantic roles — resolved per theme below. */
   --color-canvas: var(--canvas);
   --color-well: var(--well);
   --color-raised: var(--raised);
@@ -36,14 +28,17 @@
   --color-panel: var(--panel);
   --color-panel-ink: var(--panel-ink);
   --color-panel-line: var(--panel-line);
-  --color-signal-orange: var(--signal-orange);
+
+  /* Unified emerald accent across legacy class hooks & new tokens */
+  --color-signal-emerald: var(--signal-emerald);
+  --color-signal-orange: var(--signal-emerald);
   --color-metric-green: var(--metric-green);
+  --color-accent: var(--dh-accent);
 
   --font-geist: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono:
     var(--font-mono-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
     "Liberation Mono", monospace;
-  /* Code blocks: one font that covers ASCII and box-drawing alike. */
   --font-code:
     var(--font-code-face), "Mono Box Drawing", ui-monospace, SFMono-Regular, Menlo,
     "Liberation Mono", monospace;
@@ -65,33 +60,16 @@
   --text-display--line-height: 1;
   --text-display--letter-spacing: -2.88px;
 
-  /*
-   * Spacing stays on Tailwind's 4px base: every step the design system names is an exact
-   * multiple of it (8=2, 16=4, 24=6, 32=8, 40=10, 56=14, 80=20, 96=24, 120=30), so the
-   * 8px rhythm is expressible without shadowing the numeric scale.
-   */
   --radius-sm: 3px;
   --radius-lg: 10px;
   --radius-2xl: 20px;
 
-  --ease-mechanical: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-mechanical: cubic-bezier(0.16, 1, 0.3, 1);
 
   --animate-marquee: marquee-scroll 42s linear infinite;
   --animate-frame-in: frame-in 0.5s var(--ease-mechanical) both;
 }
 
-/*
- * Box-drawing glyphs, pinned to a Latin monospace.
- *
- * IBM Plex Mono does not cover U+2500–257F, so the browser substitutes those characters
- * from whatever font does — and on most systems that is a CJK font, where box-drawing is
- * **full-width**. The result is horizontal rules at twice the advance of everything around
- * them, which tears every ASCII diagram in the docs apart.
- *
- * This face contributes nothing but a fallback order for those ranges, so the glyphs come
- * from a half-width monospace with matching metrics. If none of them exist locally the
- * declaration is skipped and the normal stack applies.
- */
 @font-face {
   font-family: "Mono Box Drawing";
   src:
@@ -101,33 +79,44 @@
     U+2190-21FF, U+2200-22FF, U+2500-257F, U+2580-259F, U+25A0-25FF, U+2600-26FF, U+2713-271F;
 }
 
-/* Dark is the default and the design's home key. */
+/* Dark theme (default): Obsidian forest base + emerald accent */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #101010;
-  --well: #0d0d0d;
-  --raised: #1d1a18;
-  --line: #1d1a18;
-  --line-strong: #3d3a39;
-  --ink: #eeeeee;
-  --ink-subtle: #b8b3b0;
-  --ink-muted: #8a8380;
-  --ink-faint: #4d4947;
-  --panel: #eeeeee;
-  --panel-ink: #101010;
-  --panel-line: #c9c4c1;
-  --signal-orange: #ee6018;
-  --metric-green: #a0ca92;
-  --code-well: #0d0d0d;
-  --chip: #1a1817;
+  --canvas: #050706;
+  --well: #090e0b;
+  --raised: #0f1813;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(52 211 153 / 0.28);
+  --ink: #ecfdf5;
+  --ink-subtle: #c6d6cd;
+  --ink-muted: #84968c;
+  --ink-faint: #46574e;
+  --panel: #ecfdf5;
+  --panel-ink: #05130d;
+  --panel-line: #a7f3d0;
+  --signal-emerald: #10b981;
+  --metric-green: #34d399;
+  --code-well: #080d0a;
+  --chip: #111c16;
 
-  /* Grainy card wash — a warm bloom lifting off the canvas. */
-  --wash-base: #131110;
-  --wash-tint: rgba(238, 96, 24, 0.2);
-  --wash-tint-alt: rgba(238, 96, 24, 0.07);
-  --wash-grain: 0.32;
+  /* designs.here CSS variable contract (green instead of blue) */
+  --dh-accent: #10b981;
+  --dh-on-accent: #022c22;
+  --dh-fg: #ecfdf5;
+  --dh-bg: #050706;
+  --dh-muted: #84968c;
+  --dh-faint: #46574e;
+  --dh-well: #090e0b;
+  --dh-raised: #0f1813;
+  --dh-edge: rgb(255 255 255 / 0.1);
+  --dh-edge-strong: rgb(52 211 153 / 0.28);
+
+  --wash-base: #0a120d;
+  --wash-tint: rgba(16, 185, 129, 0.2);
+  --wash-tint-alt: rgba(52, 211, 153, 0.08);
+  --wash-grain: 0.28;
 
   --spacing-8: 8px;
   --spacing-16: 16px;
@@ -141,35 +130,42 @@
   --page-max-width: 1200px;
 }
 
-/*
- * Light mode is the same instrument in daylight, not a different design: warm neutrals
- * rather than blue-grays, the accents darkened just enough to hold contrast on white.
- */
+/* Light theme: Crisp botanical off-white + deep emerald accent */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --canvas: #fafafa;
-  --well: #f2efed;
-  --raised: #f0ecea;
-  --line: #e4dfdc;
-  --line-strong: #c9c4c1;
-  --ink: #101010;
-  --ink-subtle: #4d4947;
-  --ink-muted: #6f6866;
-  --ink-faint: #a49d9a;
-  --panel: #101010;
-  --panel-ink: #eeeeee;
-  --panel-line: #3d3a39;
-  --signal-orange: #c14a0c;
-  --metric-green: #4a7a3a;
-  /* Code stays on a panel of its own, one step off the canvas rather than inverted. */
-  --code-well: #f5f2f0;
-  --chip: #ebe6e3;
+  --canvas: #f6faf7;
+  --well: #ebf3ee;
+  --raised: #ffffff;
+  --line: rgb(6 78 59 / 0.12);
+  --line-strong: rgb(5 150 105 / 0.3);
+  --ink: #07130d;
+  --ink-subtle: #1f3329;
+  --ink-muted: #4b6156;
+  --ink-faint: #8aa094;
+  --panel: #07130d;
+  --panel-ink: #ecfdf5;
+  --panel-line: #1f3329;
+  --signal-emerald: #059669;
+  --metric-green: #047857;
+  --code-well: #eef5f0;
+  --chip: #e2ede6;
 
-  /* The same bloom, dialled back: on a light canvas the grain reads much louder. */
-  --wash-base: #f4f1ee;
-  --wash-tint: rgba(238, 96, 24, 0.16);
-  --wash-tint-alt: rgba(193, 74, 12, 0.05);
+  /* designs.here CSS variable contract (light green) */
+  --dh-accent: #059669;
+  --dh-on-accent: #ffffff;
+  --dh-fg: #07130d;
+  --dh-bg: #f6faf7;
+  --dh-muted: #4b6156;
+  --dh-faint: #8aa094;
+  --dh-well: #ebf3ee;
+  --dh-raised: #ffffff;
+  --dh-edge: rgb(6 78 59 / 0.12);
+  --dh-edge-strong: rgb(5 150 105 / 0.3);
+
+  --wash-base: #eef5f0;
+  --wash-tint: rgba(5, 150, 105, 0.14);
+  --wash-tint-alt: rgba(16, 185, 129, 0.06);
   --wash-grain: 0.14;
 }
 
@@ -202,13 +198,6 @@
   }
 }
 
-/*
- * Feature illustration motion.
- *
- * Every loop below runs on the same slow, mechanical cadence as the rest of the site and
- * depicts something the framework actually does — a graph resolving, a path matching, a
- * saga unwinding. Decoration that means nothing would be noise.
- */
 @keyframes viz-trace {
   0% {
     stroke-dashoffset: var(--viz-dash, 120);
@@ -293,6 +282,7 @@
     scroll-behavior: smooth;
     scroll-padding-top: 96px;
     background-color: var(--canvas);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -300,463 +290,164 @@
     background-color: var(--canvas);
     color: var(--ink);
     font-family: var(--font-geist);
-    font-weight: 400;
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
-  }
-
-  ::selection {
-    background-color: var(--signal-orange);
-    color: var(--canvas);
-  }
-
-  /* One mechanical transition contract for every interactive surface. */
-  a,
-  button,
-  summary,
-  [data-interactive] {
-    transition:
-      color 0.15s var(--ease-mechanical),
-      background-color 0.15s var(--ease-mechanical),
-      border-color 0.15s var(--ease-mechanical),
-      opacity 0.15s var(--ease-mechanical),
-      stroke 0.15s var(--ease-mechanical);
-  }
-
-  /* Thin scrollbars: the chrome should stay out of the way of the content. */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
-
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--line-strong);
-    border-radius: 999px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--ink-faint);
-  }
-}
-
-/*
- * Gradient washes.
- *
- * Both are built from radial gradients rather than a bitmap: sharp at any size, no extra
- * request, and self-contained. Each is always dark regardless of theme, so the content
- * placed on one uses fixed light foreground colors instead of themed ones.
- *
- * `aurora` is the house wash — signal orange bloom over obsidian, with a whisper of
- * metric green, so the closing card stays inside the site's own palette.
- * `aurora-dusk` is the warmer orange-into-teal variant; swap the variant name on the card
- * to compare them.
- */
-@utility aurora {
-  position: relative;
-  isolation: isolate;
-  background-color: #0d0d0d;
-  background-image:
-    linear-gradient(to top, rgba(10, 10, 10, 0.55) 0%, rgba(10, 10, 10, 0.04) 62%),
-    radial-gradient(
-      115% 95% at 6% -14%,
-      rgba(238, 96, 24, 0.95) 0%,
-      rgba(238, 96, 24, 0.42) 24%,
-      rgba(238, 96, 24, 0) 58%
-    ),
-    radial-gradient(85% 70% at 92% 6%, rgba(160, 202, 146, 0.2) 0%, rgba(160, 202, 146, 0) 62%),
-    radial-gradient(130% 115% at 50% 122%, #24201d 0%, #16130f 52%, #0d0d0d 100%);
-  background-size: cover;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    opacity: 0.5;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
-  }
-}
-
-@utility aurora-dusk {
-  position: relative;
-  isolation: isolate;
-  background-color: #0b1c22;
-  background-image:
-    linear-gradient(to top, rgba(6, 12, 15, 0.62) 0%, rgba(6, 12, 15, 0.12) 55%),
-    radial-gradient(120% 95% at 10% -12%, #ffc074 0%, #f08423 20%, rgba(240, 132, 35, 0) 56%),
-    radial-gradient(90% 70% at 74% 2%, rgba(214, 120, 32, 0.7) 0%, rgba(214, 120, 32, 0) 62%),
-    radial-gradient(130% 110% at 55% 115%, #16505b 0%, #0e3038 46%, #0b1c22 100%);
-  background-size: cover;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    opacity: 0.5;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
-  }
-}
-
-@utility noise-card {
-  /*
-   * A grainy warm bloom for content cards: base surface, two soft radial tints, and a
-   * film-grain overlay. Every value is themed, so the same utility gives a near-black
-   * card with a strong ember glow in dark mode and a warm off-white card with a whisper
-   * of it in light mode — the grain opacity drops because noise reads far louder on a
-   * light surface.
-   */
-  position: relative;
-  isolation: isolate;
-  background-color: var(--wash-base);
-  background-image:
-    radial-gradient(125% 105% at 10% -22%, var(--wash-tint) 0%, transparent 58%),
-    radial-gradient(95% 85% at 98% -6%, var(--wash-tint-alt) 0%, transparent 62%);
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    opacity: var(--wash-grain);
-    mix-blend-mode: soft-light;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-}
-
-@utility grain {
-  /* Film-grain overlay for panel cards — texture, never illustration. */
-  position: relative;
-  isolation: isolate;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    opacity: 0.35;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E");
-  }
-}
-
-/*
- * Documentation typography.
- *
- * Declared once and applied by the single MDX element map, so every rendered page gets
- * identical rhythm. Coverage is deliberately exhaustive — CommonMark, GFM (tables, task
- * lists, strikethrough, footnotes) and embedded HTML all have a home here, because a
- * construct that renders unstyled reads as a bug in the docs it appears in.
- */
-@layer components {
-  .prose {
-    color: var(--ink-subtle);
     font-size: var(--text-body);
     line-height: 1.5;
   }
 
-  /* Block rhythm sits at the design system's element gap so dense prose can breathe. */
+  :focus-visible {
+    outline: 1.5px solid var(--signal-emerald);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 var(--spacing-24);
+    height: 44px;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-radius: 6px;
+    transition:
+      background-color 150ms var(--ease-mechanical),
+      color 150ms var(--ease-mechanical),
+      border-color 150ms var(--ease-mechanical);
+    white-space: nowrap;
+  }
+
+  .btn-light {
+    background-color: var(--dh-accent);
+    color: var(--dh-on-accent);
+    border: 1px solid var(--dh-accent);
+  }
+  .btn-light:hover {
+    filter: brightness(1.08);
+  }
+
+  .btn-dark {
+    background-color: var(--raised);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+  }
+  .btn-dark:hover {
+    border-color: var(--signal-emerald);
+  }
+
+  .btn-ghost {
+    background-color: transparent;
+    color: var(--ink-subtle);
+    border: 1px solid var(--line);
+  }
+  .btn-ghost:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--signal-emerald);
+  }
+
+  .wash-surface {
+    position: relative;
+    background:
+      radial-gradient(ellipse 90% 100% at 88% 12%, var(--wash-tint), transparent 64%),
+      radial-gradient(ellipse 75% 85% at 12% 100%, var(--wash-tint-alt), transparent 62%),
+      var(--well);
+  }
+
+  .mermaid {
+    display: flex;
+    justify-content: center;
+    padding: var(--spacing-24);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--well);
+    overflow-x: auto;
+  }
+
+  .prose {
+    color: var(--ink-subtle);
+    font-size: var(--text-body);
+    line-height: 1.7;
+    max-width: 72ch;
+    min-width: 0;
+  }
+
   .prose > * + * {
+    margin-top: var(--spacing-16);
+  }
+
+  .prose > :where(h2, h3, h4, pre, table, blockquote, hr, figure, details, .mermaid) {
     margin-top: var(--spacing-24);
   }
 
-  .prose p {
-    text-wrap: pretty;
-  }
-
-  /*
-   * Inside a list item only block children get separation — matching `* + *` here would
-   * also target inline elements like `code` and `strong`, which is meaningless at best.
-   */
-  .prose li > p + p,
-  .prose li > ul,
-  .prose li > ol,
-  .prose li > pre,
-  .prose li > blockquote,
-  .prose li > table {
-    margin-top: var(--spacing-8);
-  }
-
-  /* Long identifiers must wrap rather than push the column into the sidebar. */
-  .prose {
-    overflow-wrap: break-word;
-  }
-
-  .prose h2,
-  .prose h3,
-  .prose h4,
-  .prose h5,
-  .prose h6 {
-    color: var(--ink);
-    font-weight: 400;
-    scroll-margin-top: 96px;
-  }
-
-  .prose h2 {
+  .prose > h2 {
     margin-top: var(--spacing-56);
     padding-top: var(--spacing-24);
     border-top: 1px solid var(--line);
-    font-size: 28px;
-    line-height: 1.2;
-    letter-spacing: -0.7px;
+  }
+
+  .prose h2 {
+    color: var(--ink);
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
   }
 
   .prose h3 {
-    margin-top: var(--spacing-40);
-    font-size: 20px;
-    line-height: 1.3;
-    letter-spacing: -0.4px;
-  }
-
-  .prose h4 {
-    margin-top: var(--spacing-32);
-    font-size: 16px;
-    letter-spacing: -0.2px;
-  }
-
-  .prose h5,
-  .prose h6 {
-    margin-top: var(--spacing-24);
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    text-transform: uppercase;
-    letter-spacing: -0.24px;
-    color: var(--ink-subtle);
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.35;
   }
 
   .prose a {
-    color: var(--ink);
+    color: var(--signal-emerald);
+    text-underline-offset: 3px;
     text-decoration: underline;
     text-decoration-color: var(--line-strong);
-    text-underline-offset: 4px;
   }
-
-  /* Heading links carry the copy affordance, not an underline. */
-  .prose :is(h2, h3, h4) > a {
-    color: inherit;
-    text-decoration: none;
-  }
-
   .prose a:hover {
-    text-decoration-color: var(--signal-orange);
+    text-decoration-color: var(--signal-emerald);
   }
 
   .prose strong {
     color: var(--ink);
-    font-weight: 500;
-  }
-
-  .prose em {
-    font-style: italic;
-  }
-
-  .prose del {
-    color: var(--ink-faint);
-    text-decoration-color: var(--ink-faint);
-  }
-
-  .prose mark {
-    background: color-mix(in srgb, var(--signal-orange) 22%, transparent);
-    color: var(--ink);
-    padding: 0 3px;
-    border-radius: 2px;
-  }
-
-  .prose abbr[title] {
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
-    cursor: help;
-  }
-
-  .prose kbd {
-    font-family: var(--font-mono);
-    font-size: 0.8em;
-    color: var(--ink);
-    background: var(--raised);
-    border: 1px solid var(--line-strong);
-    border-bottom-width: 2px;
-    border-radius: var(--radius-sm);
-    padding: 1px 5px;
-  }
-
-  .prose sup,
-  .prose sub {
-    font-size: 0.72em;
-    line-height: 0;
-  }
-
-  .prose ul,
-  .prose ol {
-    padding-left: var(--spacing-24);
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-8);
+    font-weight: 600;
   }
 
   .prose ul {
-    list-style: none;
-  }
-
-  .prose ul > li {
-    position: relative;
-  }
-
-  .prose ul > li::before {
-    content: "";
-    position: absolute;
-    left: -16px;
-    top: 10px;
-    width: 4px;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--ink-faint);
+    list-style: disc;
+    padding-left: var(--spacing-24);
   }
 
   .prose ol {
     list-style: decimal;
+    padding-left: var(--spacing-24);
   }
 
-  .prose ol > li::marker {
-    color: var(--ink-muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-  }
-
-  .prose li > ul,
-  .prose li > ol {
+  .prose li + li {
     margin-top: var(--spacing-8);
-  }
-
-  /*
-   * GFM task lists: the checkbox replaces the bullet.
-   *
-   * The checkbox is positioned out of flow rather than laid out with flex — a flex
-   * container would promote every inline child of the item (the label, each code span,
-   * each run of text) to a flex item, breaking a sentence into columns.
-   */
-  .prose ul.contains-task-list {
-    padding-left: 0;
-  }
-
-  .prose li.task-list-item {
-    position: relative;
-    padding-left: 26px;
-  }
-
-  .prose li.task-list-item::before {
-    display: none;
-  }
-
-  .prose li.task-list-item > input[type="checkbox"] {
-    position: absolute;
-    left: 0;
-    top: 5px;
-    margin: 0;
-  }
-
-  .prose input[type="checkbox"] {
-    appearance: none;
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    background: transparent;
-  }
-
-  .prose input[type="checkbox"]:checked {
-    border-color: var(--metric-green);
-  }
-
-  .prose input[type="checkbox"]:checked::after {
-    content: "";
-    position: absolute;
-    left: 4px;
-    top: 1px;
-    width: 4px;
-    height: 8px;
-    border: solid var(--metric-green);
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(45deg);
-  }
-
-  /* Definition lists — rare, but they appear in embedded HTML. */
-  .prose dl {
-    display: grid;
-    gap: var(--spacing-8);
-  }
-
-  .prose dt {
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    text-transform: uppercase;
-    letter-spacing: -0.24px;
-  }
-
-  .prose dd {
-    margin-left: var(--spacing-16);
   }
 
   .prose blockquote {
-    border-left: 1px solid var(--signal-orange);
-    padding-left: var(--spacing-16);
-    color: var(--ink-muted);
-  }
-
-  .prose blockquote blockquote {
-    border-left-color: var(--line-strong);
-    margin-top: var(--spacing-8);
-  }
-
-  /*
-   * Callouts.
-   *
-   * A blockquote that opens with **Note:**, **Warning:** and friends becomes a panel
-   * instead of a quote — the docs already write asides that way, so the marker is the
-   * existing convention rather than new syntax.
-   */
-  .prose blockquote[data-callout] {
-    border-left: 0;
-    border-radius: var(--radius-lg);
-    padding: var(--spacing-16);
-    background: color-mix(in srgb, var(--callout-tone) 8%, transparent);
-    box-shadow: inset 2px 0 0 var(--callout-tone);
+    border-left: 2px solid var(--signal-emerald);
+    padding: var(--spacing-8) var(--spacing-16);
+    background: var(--well);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
     color: var(--ink-subtle);
-  }
-
-  .prose blockquote[data-callout] strong:first-child {
-    color: var(--callout-tone);
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    text-transform: uppercase;
-    letter-spacing: -0.24px;
-    font-weight: 400;
-  }
-
-  .prose blockquote[data-callout="note"],
-  .prose blockquote[data-callout="important"] {
-    --callout-tone: var(--ink-subtle);
-  }
-
-  .prose blockquote[data-callout="tip"] {
-    --callout-tone: var(--metric-green);
-  }
-
-  .prose blockquote[data-callout="warning"],
-  .prose blockquote[data-callout="caution"] {
-    --callout-tone: var(--signal-orange);
   }
 
   .prose hr {
@@ -765,12 +456,6 @@
     margin-block: var(--spacing-40);
   }
 
-  /*
-   * Inline code appears in runs of six or seven per sentence in these docs. Bordered,
-   * non-wrapping chips turn that into a ragged wall, so the treatment is deliberately
-   * quiet: no border, a low-contrast fill, and normal wrapping that lets a line break
-   * where it should instead of pushing a long identifier onto the next one.
-   */
   .prose :not(pre) > code {
     font-family: var(--font-mono);
     font-size: 0.875em;
@@ -778,20 +463,13 @@
     background: var(--chip);
     border-radius: var(--radius-sm);
     padding: 1px 5px;
-    white-space: normal;
-    overflow-wrap: break-word;
   }
 
-  /*
-   * Fenced code uses JetBrains Mono rather than the UI mono, because it ships the
-   * box-drawing range the docs' diagrams are made of. See the note on the font in
-   * `app/layout.tsx`.
-   */
   .prose pre {
     font-family: var(--font-code);
     font-size: 13px;
     line-height: 1.6;
-    background: var(--code-well) !important;
+    background: var(--code-well);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     padding: var(--spacing-16);
@@ -802,46 +480,18 @@
   .prose pre code {
     display: grid;
     background: transparent;
-    border: 0;
     padding: 0;
     white-space: pre;
-    font-size: inherit;
-    color: inherit;
-    font-family: inherit;
-    /* Diagrams rely on exact column alignment, so no glyph may be substituted-and-scaled. */
     font-variant-ligatures: none;
     tab-size: 2;
   }
 
-  .prose pre code [data-line] {
-    padding-inline: 2px;
-  }
-
-  /*
-   * Dual-theme highlighting. Every token carries both palettes as custom properties;
-   * these two rules decide which one is painted.
-   */
   :root[data-theme="dark"] .prose pre span {
     color: var(--shiki-dark, inherit);
   }
 
   :root[data-theme="light"] .prose pre span {
     color: var(--shiki-light, inherit);
-  }
-
-  .prose figure {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-8);
-  }
-
-  .prose figcaption,
-  .prose [data-rehype-pretty-code-title] {
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    text-transform: uppercase;
-    letter-spacing: -0.24px;
-    color: var(--ink-muted);
   }
 
   .prose table {
@@ -854,12 +504,10 @@
 
   .prose thead th {
     text-align: left;
-    color: var(--ink-subtle);
+    color: var(--ink);
     font-family: var(--font-mono);
     font-size: var(--text-caption);
-    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: -0.24px;
     padding: 0 var(--spacing-16) var(--spacing-8) 0;
     border-bottom: 1px solid var(--line-strong);
     white-space: nowrap;
@@ -869,74 +517,6 @@
     padding: var(--spacing-8) var(--spacing-16) var(--spacing-8) 0;
     border-bottom: 1px solid var(--line);
     vertical-align: top;
-  }
-
-  .prose tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
-  .prose img {
-    border-radius: var(--radius-lg);
-    max-width: 100%;
-    height: auto;
-  }
-
-  .prose details {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    padding: var(--spacing-16);
-  }
-
-  .prose details[open] > summary {
-    margin-bottom: var(--spacing-16);
-  }
-
-  .prose summary {
-    cursor: pointer;
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    text-transform: uppercase;
-    letter-spacing: -0.24px;
-  }
-
-  .prose summary:hover {
-    color: var(--signal-orange);
-  }
-
-  /* GFM footnotes render as a trailing section; it gets a divider and quieter type. */
-  .prose section[data-footnotes] {
-    margin-top: var(--spacing-56);
-    padding-top: var(--spacing-24);
-    border-top: 1px solid var(--line);
-    font-size: var(--text-body-sm);
-    color: var(--ink-muted);
-  }
-
-  .prose section[data-footnotes] h2 {
-    margin: 0 0 var(--spacing-16);
-    padding: 0;
-    border: 0;
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    text-transform: uppercase;
-    letter-spacing: -0.24px;
-    color: var(--ink-subtle);
-  }
-
-  .prose a[data-footnote-ref],
-  .prose a[data-footnote-backref] {
-    text-decoration: none;
-    color: var(--signal-orange);
-  }
-
-  .prose .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
   }
 }
 

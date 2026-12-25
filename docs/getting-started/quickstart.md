@@ -118,7 +118,8 @@ lattice ui                       # launch standalone visual explorer on port 410
 
 ## Next steps
 
-- [Official Adapters](../packages/adapters.md) — swap in Redis, Postgres, Fastify, Express, Bun, NATS (+ JetStream), Kafka, or SQS without touching business logic.
-- [Reference Examples & ORMs](./EXAMPLES.md) — explore full multi-tenant SaaS, transactional outbox + saga workflow, and Drizzle / Kysely / Prisma examples.
-- [Framework Guide](./FRAMEWORK-GUIDE.md) — deep walkthrough of modules, five DI scopes, pipelines, tenancy, events, and workflows.
+- [Project Structure](./project-structure.md) — module layout, workspace structure, and dependency rules.
+- [Reference Examples & ORMs](./examples.md) — explore full multi-tenant SaaS, transactional outbox + saga workflow, and Drizzle / Kysely / Prisma examples.
+- [Official Adapters](../adapters/README.md) — swap in Redis, Postgres, Fastify, Express, Bun, NATS (+ JetStream), Kafka, or SQS without touching business logic.
+- [Framework Guide](../guides/FRAMEWORK-GUIDE.md) — deep walkthrough of modules, five DI scopes, pipelines, tenancy, events, and workflows.
 - [Architecture & Package Boundary](../reference/PACKAGES.md) — understand the strict dependency DAG across the six core packages.
