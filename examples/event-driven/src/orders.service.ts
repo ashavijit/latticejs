@@ -118,10 +118,12 @@ export class OrdersService implements OnApplicationBootstrap, OnApplicationShutd
   readonly #db: Database
   readonly #ordersRepo: Repository<OrderRecord>
   readonly #outboxRepo: Repository<OutboxRecord>
+  readonly #ledger: OrdersLedger
   readonly #outbox: Outbox
 
-  constructor(db: Database, bus: EventBus, _ledger: OrdersLedger) {
+  constructor(db: Database, bus: EventBus, ledger: OrdersLedger) {
     this.#db = db
+    this.#ledger = ledger
     const mem = db instanceof MemoryDatabase ? db : new MemoryDatabase()
     this.#ordersRepo = new MemoryRepository<OrderRecord>(mem, "orders")
     this.#outboxRepo = new MemoryRepository<OutboxRecord>(mem, "lattice_outbox")
@@ -180,6 +182,20 @@ export class OrdersService implements OnApplicationBootstrap, OnApplicationShutd
 
   findById(id: string): Promise<OrderRecord | undefined> {
     return this.#ordersRepo.findById(id)
+  }
+
+  listAll(): Promise<readonly OrderRecord[]> {
+    return this.#ordersRepo.findMany()
+  }
+
+  getStats() {
+    return {
+      skuStock: this.#ledger.inventory.get("sku-pro") ?? 0,
+      chargedCount: this.#ledger.charged.size,
+      refundedCount: this.#ledger.refunded.size,
+      receiptsSent: this.#ledger.receiptsSent.length,
+      liveBroadcasts: this.#ledger.liveMessages.length,
+    }
   }
 
   async updateStatus(id: string, status: OrderRecord["status"]): Promise<OrderRecord | undefined> {

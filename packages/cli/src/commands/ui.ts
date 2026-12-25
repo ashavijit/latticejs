@@ -1,8 +1,20 @@
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { createServer } from "node:http"
+import { join } from "node:path"
 import { createDevtoolsHandler } from "latticejs-devtools"
 import { defineCommand, ExitCode } from "../command.js"
+import { METADATA_FILE } from "../metadata/app-metadata.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"
+
+function readJsonIfExists(file: string): unknown {
+  if (!existsSync(file)) return null
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as unknown
+  } catch {
+    return null
+  }
+}
 
 /** Launches the interactive local Devtools web explorer over the Application Graph. */
 export const uiCommand = defineCommand({
@@ -24,12 +36,46 @@ export const uiCommand = defineCommand({
     const handler = createDevtoolsHandler({
       title: `LatticeJS Devtools — ${project.packageJson.name}`,
       getGraph: async () => (await inspectProject(project, { allowInvalid: true })).graph,
-      getState: () => ({
-        project: project.packageJson.name,
-        version: project.packageJson.version,
-        root: project.root,
-        timestamp: new Date().toISOString(),
-      }),
+      getState: () => {
+        const mem = process.memoryUsage()
+        const artifactFiles = [
+          "graph.json",
+          "routes.json",
+          "providers.json",
+          "schemas.json",
+          "aot.manifest.json",
+        ]
+        const artifacts = artifactFiles
+          .map((file) => {
+            const abs = join(project.outDir, file)
+            if (!existsSync(abs)) return null
+            return { file: `dist/${file}`, bytes: statSync(abs).size }
+          })
+          .filter((entry): entry is { file: string; bytes: number } => entry !== null)
+
+        const metadataAbs = join(project.root, METADATA_FILE)
+        if (existsSync(metadataAbs)) {
+          artifacts.push({ file: METADATA_FILE, bytes: statSync(metadataAbs).size })
+        }
+
+        return {
+          project: project.packageJson.name,
+          version: project.packageJson.version,
+          root: project.root,
+          timestamp: new Date().toISOString(),
+          process: {
+            pid: process.pid,
+            uptimeSec: Math.round(process.uptime()),
+            nodeVersion: process.version,
+            platform: process.platform,
+            arch: process.arch,
+            rssMb: +(mem.rss / 1024 / 1024).toFixed(1),
+            heapUsedMb: +(mem.heapUsed / 1024 / 1024).toFixed(1),
+          },
+          aotManifest: readJsonIfExists(join(project.outDir, "aot.manifest.json")),
+          artifacts,
+        }
+      },
     })
 
     const server = createServer((req, res) => {
