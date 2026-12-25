@@ -278,6 +278,12 @@
   }
 }
 
+@property --sb-thumb {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -285,6 +291,192 @@
     background-color: var(--canvas);
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(16 185 129 / 0.24) transparent;
+  }
+
+  :root[data-theme="light"] {
+    scrollbar-color: rgb(5 150 105 / 0.24) transparent;
+  }
+
+  html::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background-color: rgb(16 185 129 / 0.24);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+  }
+
+  :root[data-theme="light"] html::-webkit-scrollbar-thumb {
+    background-color: rgb(5 150 105 / 0.22);
+  }
+
+  html::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(16 185 129 / 0.56);
+  }
+
+  :root[data-theme="light"] html::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(5 150 105 / 0.54);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Minimal 5px inner scrollbars: hidden at rest, revealed cleanly on hover / focus */
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  ) {
+    --sb-thumb: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition:
+      --sb-thumb 180ms ease,
+      scrollbar-color 180ms ease;
+  }
+
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  )::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  )::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  )::-webkit-scrollbar-thumb {
+    background-color: var(--sb-thumb);
+    border-radius: 9999px;
+  }
+
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  ):hover,
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  ):focus-within {
+    --sb-thumb: rgb(16 185 129 / 0.34);
+    scrollbar-color: rgb(16 185 129 / 0.38) transparent;
+  }
+
+  :root[data-theme="light"]
+    :is(
+      .dh-scroll-hover,
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-auto"],
+      [cmdk-list],
+      .prose pre,
+      .prose table
+    ):hover,
+  :root[data-theme="light"]
+    :is(
+      .dh-scroll-hover,
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-auto"],
+      [cmdk-list],
+      .prose pre,
+      .prose table
+    ):focus-within {
+    --sb-thumb: rgb(5 150 105 / 0.32);
+    scrollbar-color: rgb(5 150 105 / 0.36) transparent;
+  }
+
+  :is(
+    .dh-scroll-hover,
+    [class*="overflow-y-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-auto"],
+    [cmdk-list],
+    .prose pre,
+    .prose table
+  )::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(16 185 129 / 0.62);
+  }
+
+  :root[data-theme="light"]
+    :is(
+      .dh-scroll-hover,
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-auto"],
+      [cmdk-list],
+      .prose pre,
+      .prose table
+    )::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(5 150 105 / 0.58);
+  }
+
+  @media (hover: none) {
+    :is(
+        .dh-scroll-hover,
+        [class*="overflow-y-auto"],
+        [class*="overflow-x-auto"],
+        [class*="overflow-auto"],
+        [cmdk-list],
+        .prose pre,
+        .prose table
+      ) {
+      --sb-thumb: rgb(16 185 129 / 0.24);
+      scrollbar-color: rgb(16 185 129 / 0.28) transparent;
+    }
   }
 
   body {

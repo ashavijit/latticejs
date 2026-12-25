@@ -1,10 +1,12 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { JsonLd } from "@/components/seo/json-ld"
 import { DocArticleFooterBar, DocArticleHeader } from "@/components/site/doc-article-chrome"
 import { Pager } from "@/components/site/pager"
 import { Toc } from "@/components/site/toc"
 import { findPage, getAllPages, getHeadings, getPager, SECTIONS } from "@/lib/content"
 import { renderDoc } from "@/lib/mdx"
+import { buildDocSchema, pageMetadata } from "@/lib/seo"
 import { site } from "@/lib/site"
 
 interface PageProps {
@@ -18,7 +20,12 @@ export function generateStaticParams(): { slug: string[] }[] {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const page = findPage((await params).slug)
   if (page === undefined) return {}
-  return { title: page.title, description: page.description }
+  return pageMetadata({
+    title: page.title,
+    description: page.description,
+    path: page.href,
+    type: "article",
+  })
 }
 
 export default async function DocPage({ params }: PageProps) {
@@ -35,6 +42,14 @@ export default async function DocPage({ params }: PageProps) {
 
   return (
     <div className="grid grid-cols-1 gap-10 xl:grid-cols-9">
+      <JsonLd
+        data={buildDocSchema({
+          title: page.title,
+          description: page.description,
+          href: page.href,
+          sectionLabel: section?.label ?? page.section,
+        })}
+      />
       <article className="min-w-0 xl:col-span-7">
         <DocArticleHeader
           title={page.title}
@@ -51,7 +66,7 @@ export default async function DocPage({ params }: PageProps) {
       </article>
 
       <aside className="hidden border-l border-line pl-6 xl:col-span-2 xl:block">
-        <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+        <div className="dh-scroll-hover sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
           <Toc headings={headings} />
         </div>
       </aside>

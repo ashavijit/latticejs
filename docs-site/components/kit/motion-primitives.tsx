@@ -765,24 +765,24 @@ export function BouncyAccordion({
               <span>{item.q}</span>
               <ChevronDown
                 className={cn(
-                  "size-4 text-signal-emerald transition-transform",
+                  "size-4 text-signal-emerald transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                   open ? "rotate-180" : "",
                 )}
               />
             </button>
-            <AnimatePresence initial={false}>
-              {open ? (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={SPRING_PRESS}
-                  className="border-t border-line px-4 py-3 text-xs leading-relaxed text-ink-muted"
-                >
+            <div
+              className={cn(
+                "grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+              )}
+              aria-hidden={!open}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <div className="border-t border-line px-4 py-3 text-xs leading-relaxed text-ink-muted">
                   {item.a}
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
+                </div>
+              </div>
+            </div>
           </div>
         )
       })}

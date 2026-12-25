@@ -5,7 +5,6 @@ import { useState } from "react"
 import { DhCodeDiff } from "@/components/dh/blocks"
 import { DhSegmentedControl } from "@/components/dh/controls"
 import { DhBadge } from "@/components/dh/primitives"
-import { FileTreeExplorer, type TreeNodeData } from "@/components/kit/motion-primitives"
 import { cn } from "@/lib/utils"
 
 const LIFECYCLE_RESOURCES = [
@@ -13,59 +12,6 @@ const LIFECYCLE_RESOURCES = [
   { name: "PostgresDatabase", role: "Pool & savepoint driver", hook: "onModuleReady" },
   { name: "RedisCacheAdapter", role: "RESP connection & tags", hook: "onModuleReady" },
   { name: "HttpAdapter", role: "Radix router + /ready", hook: "onListen" },
-]
-
-const DOCS_TREE: readonly TreeNodeData[] = [
-  {
-    id: "getting-started",
-    name: "getting-started/",
-    note: "01",
-    children: [
-      { id: "quickstart.md", name: "quickstart.md", note: "Install + CLI" },
-      { id: "why-latticejs.md", name: "why-latticejs.md", note: "Manifesto" },
-      { id: "comparison.md", name: "comparison.md", note: "vs Nest/Fastify/Hono" },
-      { id: "examples.md", name: "examples.md", note: "4 apps + ORMs" },
-    ],
-  },
-  {
-    id: "packages",
-    name: "packages/",
-    note: "02 · core",
-    children: [
-      { id: "core.md", name: "core.md", note: "DI + Graph IR" },
-      { id: "http.md", name: "http.md", note: "Radix + WS" },
-      { id: "data.md", name: "data.md", note: "dto + Tx" },
-      { id: "events.md", name: "events.md", note: "Outbox + Saga" },
-      { id: "cli.md", name: "cli.md", note: "15 commands" },
-      { id: "devtools.md", name: "devtools.md", note: "Doctor + AST" },
-    ],
-  },
-  {
-    id: "adapters",
-    name: "adapters/",
-    note: "03 · 8 drivers",
-    children: [
-      { id: "adapters-readme.md", name: "README.md", note: "Matrix" },
-      { id: "http-adapters.md", name: "http-adapters.md", note: "bun · express · fastify" },
-      { id: "data-adapters.md", name: "data-adapters.md", note: "postgres · redis" },
-      { id: "messaging-adapters.md", name: "messaging-adapters.md", note: "nats · kafka · sqs" },
-    ],
-  },
-  {
-    id: "concepts",
-    name: "concepts/",
-    note: "04 · deep dives",
-    children: [
-      { id: "modules-and-di.md", name: "modules-and-di.md", note: "5 scopes" },
-      { id: "tenancy-isolation.md", name: "tenancy-and-isolation.md", note: "8 resolvers" },
-      {
-        id: "outbox-and-sagas.md",
-        name: "transactional-outbox-and-sagas.md",
-        note: "Compensations",
-      },
-      { id: "static-ast-and-aot.md", name: "static-ast-and-aot-boot.md", note: "Static AOT" },
-    ],
-  },
 ]
 
 const SCENARIOS = [
@@ -95,7 +41,7 @@ const SCENARIOS = [
   },
 ]
 
-/** Interactive Lifecycle & DI Simulator + Docs Hierarchy Explorer. */
+/** Interactive Lifecycle & DI Simulator + Static AOT Diff. */
 export function InteractiveSimulators() {
   const [mode, setMode] = useState<"lifecycle" | "di">("lifecycle")
   const [appState, setAppState] = useState<"new" | "starting" | "running" | "rolled-back">("new")
@@ -133,8 +79,8 @@ export function InteractiveSimulators() {
           <div className="max-w-2xl">
             <DhBadge tone="emerald">Runtime Safety</DhBadge>
             <h2 className="mt-3 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-              Verify <span className="font-pixel text-signal-emerald">lifecycle</span> hooks, DI
-              scopes, and docs structure.
+              Verify <span className="font-pixel text-signal-emerald">lifecycle</span> hooks and DI
+              scopes before traffic.
             </h2>
           </div>
           <DhSegmentedControl
@@ -248,12 +194,10 @@ export function InteractiveSimulators() {
                 ) : null}
               </div>
             )}
-
-            <DhCodeDiff />
           </div>
 
           <div className="flex flex-col gap-5 lg:col-span-5">
-            <FileTreeExplorer nodes={DOCS_TREE} title="Organized docs/ Hierarchy (57+ pages)" />
+            <DhCodeDiff />
           </div>
         </div>
       </div>

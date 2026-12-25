@@ -4,11 +4,13 @@ import { GeistSans } from "geist/font/sans"
 import type { Metadata } from "next"
 import { JetBrains_Mono } from "next/font/google"
 import type { ReactNode } from "react"
+import { JsonLd } from "@/components/seo/json-ld"
 import { CommandPalette } from "@/components/site/command-palette"
 import { Footer } from "@/components/site/footer"
 import { TopNav } from "@/components/site/top-nav"
 import { getBlogSearchIndex } from "@/lib/blog"
 import { getSearchIndex } from "@/lib/content"
+import { buildSiteSchema } from "@/lib/seo"
 import { site } from "@/lib/site"
 import "./globals.css"
 
@@ -24,7 +26,67 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: `${site.name} — ${site.tagline}`, template: `%s · ${site.name}` },
   description: site.description,
-  openGraph: { title: site.name, description: site.description, type: "website" },
+  keywords: [
+    "LatticeJS",
+    "TypeScript backend framework",
+    "Application Graph IR",
+    "dependency injection",
+    "OpenAPI 3.1",
+    "AsyncAPI 3.0",
+    "transactional outbox",
+    "saga workflow",
+    "multi-tenancy",
+    "Node.js",
+    "Bun",
+  ],
+  authors: [{ name: "Avijit Sen", url: "https://github.com/ashavijit" }],
+  creator: "Avijit Sen",
+  publisher: site.name,
+  manifest: "/manifest.webmanifest",
+  alternates: { canonical: site.url },
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: "/favicon.ico",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  openGraph: {
+    title: `${site.name} — ${site.tagline}`,
+    description: site.description,
+    url: site.url,
+    siteName: site.name,
+    locale: "en_US",
+    type: "website",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "LatticeJS — Modular TypeScript Application Graph Runtime",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${site.name} — ${site.tagline}`,
+    description: site.description,
+    images: ["/og-image.png"],
+  },
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -46,6 +108,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       }
     >
       <head>
+        <JsonLd data={buildSiteSchema()} />
         {/* Resolves the theme before first paint: a stored choice wins, otherwise the OS
             preference. Running here rather than in an effect is what avoids the flash. */}
         <script

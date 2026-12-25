@@ -1,12 +1,14 @@
 import type { Metadata } from "next"
 import { DocsHubClient } from "@/components/pages/docs-hub-client"
 import { getSections } from "@/lib/content"
+import { pageMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Documentation",
   description:
-    "Organized LatticeJS documentation: getting started, core packages, adapters, deep-dive concepts, guides, ADRs, and live status.",
-}
+    "LatticeJS documentation: getting started, core packages, adapters, deep-dive concepts, guides, ADRs, and live status.",
+  path: "/docs",
+})
 
 export default function DocsIndexPage() {
   const sections = getSections().map((section) => ({

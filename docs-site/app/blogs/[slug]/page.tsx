@@ -6,11 +6,13 @@ import { ReadingProgress } from "@/components/blog/reading-progress"
 import { BlogShareButtonAndModal } from "@/components/blog/share-modal"
 import { DhBreadcrumbs } from "@/components/dh/controls"
 import { DhBadge } from "@/components/dh/primitives"
+import { JsonLd } from "@/components/seo/json-ld"
 import { DocArticleFooterBar } from "@/components/site/doc-article-chrome"
 import { Toc } from "@/components/site/toc"
 import { findPost, getNeighbours, getPosts } from "@/lib/blog"
 import { getHeadings } from "@/lib/content"
 import { renderDoc } from "@/lib/mdx"
+import { buildBlogSchema, pageMetadata } from "@/lib/seo"
 import { site } from "@/lib/site"
 
 interface PageProps {
@@ -25,11 +27,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const post = findPost((await params).slug)
   if (post === undefined) return {}
 
-  return {
+  return pageMetadata({
     title: post.title,
     description: post.description,
-    openGraph: { title: post.title, description: post.description, type: "article" },
-  }
+    path: post.href,
+    type: "article",
+    publishedTime: `${post.date}T00:00:00Z`,
+    keywords: post.tags,
+  })
 }
 
 export default async function BlogPostPage({ params }: PageProps) {
@@ -42,6 +47,16 @@ export default async function BlogPostPage({ params }: PageProps) {
 
   return (
     <div className="dh-ruled-inner py-12 sm:py-16">
+      <JsonLd
+        data={buildBlogSchema({
+          title: post.title,
+          description: post.description,
+          href: post.href,
+          date: post.date,
+          readingMinutes: post.readingMinutes,
+          tags: post.tags,
+        })}
+      />
       <ReadingProgress targetId="post-body" />
 
       <div className="grid grid-cols-1 gap-10 xl:grid-cols-12">
@@ -132,7 +147,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         </article>
 
         <aside className="hidden border-l border-line pl-6 xl:col-span-3 xl:block">
-          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+          <div className="dh-scroll-hover sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
             <Toc headings={headings} />
           </div>
         </aside>

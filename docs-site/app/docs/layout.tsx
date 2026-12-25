@@ -14,7 +14,7 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
     <div className="dh-ruled-inner py-10">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <aside className="lg:col-span-3 lg:border-r lg:border-line lg:pr-6">
-          <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+          <div className="dh-scroll-hover pr-2 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
             <DocsSidebar sections={sections} />
           </div>
         </aside>

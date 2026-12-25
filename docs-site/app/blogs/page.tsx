@@ -8,12 +8,14 @@ import { Card } from "@/components/ui/card"
 import { Eyebrow } from "@/components/ui/mono"
 import { Reveal } from "@/components/ui/reveal"
 import { type BlogPost, getPosts, getTags } from "@/lib/blog"
+import { pageMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Writing & Engineering Blog",
   description:
     "Long-form architectural walkthroughs: Application Graph IR, static AOT builds, productionizing HTTP services, and distributed event systems on LatticeJS.",
-}
+  path: "/blogs",
+})
 
 export default function BlogsPage() {
   const posts = getPosts()

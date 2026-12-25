@@ -1,10 +1,8 @@
 "use client"
 
 import { ChevronDown } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
 import { useState } from "react"
 import { DhSegmentedControl } from "@/components/dh/controls"
-import { SPRING_PRESS } from "@/lib/ease"
 import { cn } from "@/lib/utils"
 
 const FAQS = [
@@ -52,7 +50,11 @@ export function DhFaqInteractive() {
           </div>
           <DhSegmentedControl
             value={cat}
-            onChange={setCat}
+            onChange={(nextCat) => {
+              setCat(nextCat)
+              const firstMatch = FAQS.find((item) => nextCat === "All" || item.category === nextCat)
+              if (firstMatch) setOpenId(firstMatch.id)
+            }}
             options={[
               { id: "All", label: "All" },
               { id: "Architecture", label: "Architecture" },
@@ -62,11 +64,14 @@ export function DhFaqInteractive() {
           />
         </div>
 
-        <div className="grid gap-3">
+        <div className="flex flex-col gap-3">
           {filtered.map((item) => {
             const isOpen = openId === item.id
             return (
-              <div key={item.id} className="overflow-hidden rounded-2xl border border-line bg-well">
+              <div
+                key={item.id}
+                className="overflow-hidden rounded-2xl border border-line bg-well transition-colors hover:border-line-strong"
+              >
                 <button
                   type="button"
                   onClick={() => setOpenId(isOpen ? "" : item.id)}
@@ -81,24 +86,25 @@ export function DhFaqInteractive() {
                   </div>
                   <ChevronDown
                     className={cn(
-                      "size-4 shrink-0 text-signal-emerald transition-transform",
+                      "size-4 shrink-0 text-signal-emerald transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
                       isOpen ? "rotate-180" : "",
                     )}
                   />
                 </button>
-                <AnimatePresence initial={false}>
-                  {isOpen ? (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={SPRING_PRESS}
-                      className="border-t border-line bg-raised/50 px-5 py-4 text-sm leading-relaxed text-ink-muted"
-                    >
+                {/* CSS grid-template-rows animates height cleanly with inner padding isolated from 0fr collapse. */}
+                <div
+                  className={cn(
+                    "grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                  )}
+                  aria-hidden={!isOpen}
+                >
+                  <div className="min-h-0 overflow-hidden">
+                    <div className="border-t border-line bg-raised/50 px-5 py-4 text-sm leading-relaxed text-ink-muted">
                       {item.a}
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
+                    </div>
+                  </div>
+                </div>
               </div>
             )
           })}
