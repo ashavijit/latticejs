@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/adapter-express",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Express server adapter for @latticejs/http: run the Lattice pipeline on Express and its middleware ecosystem.",
   "type": "module",
   "license": "MIT",

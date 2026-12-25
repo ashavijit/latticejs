@@ -1,5 +1,13 @@
 # @latticejs/adapter-fastify
 
+## 2.0.0
+
+### Patch Changes
+
+- Updated dependencies [a5b173d]
+  - @latticejs/core@0.3.0
+  - @latticejs/http@0.3.0
+
 ## 1.0.0
 
 ### Patch Changes

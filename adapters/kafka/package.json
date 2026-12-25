@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/adapter-kafka",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Kafka adapter for @latticejs/events: topic event bridge and outbox relay with KafkaJS compatibility.",
   "type": "module",
   "license": "MIT",
