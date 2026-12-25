@@ -28,10 +28,15 @@ export const startCommand = defineCommand({
       return ExitCode.Usage
     }
 
+    const aotManifest = join(project.outDir, "aot.manifest.json")
     const child = spawn(process.execPath, [entryPath, ...args.passthrough], {
       cwd: project.root,
       stdio: "inherit",
-      env: { ...process.env, NODE_ENV: process.env["NODE_ENV"] ?? "production" },
+      env: {
+        ...process.env,
+        NODE_ENV: process.env["NODE_ENV"] ?? "production",
+        ...(existsSync(aotManifest) ? { LATTICE_AOT_MANIFEST: aotManifest } : {}),
+      },
     })
 
     const onSigint = (): void => {

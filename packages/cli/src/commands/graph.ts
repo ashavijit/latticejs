@@ -1,8 +1,15 @@
-import type { ApplicationGraph, ProviderNode } from "@latticejs/core"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { dirname, isAbsolute, join } from "node:path"
 import { serializeGraph } from "@latticejs/core"
+import {
+  filterGraphForDisplay,
+  renderDevtoolsHtml,
+  renderGraphDot,
+  renderGraphMermaid,
+} from "@latticejs/devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
-import { color } from "../ui/color.js"
+import { color, symbol } from "../ui/color.js"
 import { type TreeNode, tree } from "../ui/table.js"
 
 /** Renders the dependency graph in one of several formats. */
@@ -15,66 +22,64 @@ export const graphCommand = defineCommand({
     format: {
       type: "enum",
       short: "f",
-      choices: ["tree", "mermaid", "json", "dot"],
+      choices: ["tree", "mermaid", "json", "dot", "html"],
       default: "tree",
       description: "Output format.",
+    },
+    out: {
+      type: "string",
+      short: "o",
+      placeholder: "file",
+      description: "Write output to a file instead of stdout (useful with --format=html).",
     },
     internal: { type: "boolean", description: "Include framework-internal modules." },
   },
   examples: [
     "lattice graph",
     "lattice graph --format=mermaid",
+    "lattice graph --format=html --out=graph.html",
     "lattice graph -f json > graph.json",
   ],
 
-  async run({ args, cwd, out }) {
+  async run({ args, cwd, out, err }) {
     const project = await loadProject(cwd)
     const { graph } = await inspectProject(project)
     const format = args.flags["format"] as string
     const includeInternal = args.flags["internal"] === true
 
+    const filtered = filterGraphForDisplay(graph, includeInternal)
+
+    let rendered: string
     if (format === "json" || args.flags["json"] === true) {
-      out(serializeGraph(filter(graph, includeInternal)))
+      rendered = serializeGraph(filtered)
+    } else if (format === "mermaid") {
+      rendered = renderGraphMermaid(graph, { includeInternal })
+    } else if (format === "dot") {
+      rendered = renderGraphDot(graph, { includeInternal })
+    } else if (format === "html") {
+      rendered = renderDevtoolsHtml(graph, {
+        title: `LatticeJS Graph — ${project.packageJson.name}`,
+      })
+    } else {
+      rendered = toTree(filtered)
+    }
+
+    const target = args.flags["out"] as string | undefined
+    if (target !== undefined) {
+      const resolved = isAbsolute(target) ? target : join(project.root, target)
+      mkdirSync(dirname(resolved), { recursive: true })
+      writeFileSync(resolved, `${rendered}\n`)
+      err(`  ${symbol.success()} Wrote ${color.bold(resolved)}`)
       return ExitCode.Ok
     }
 
-    const filtered = filter(graph, includeInternal)
-    out(
-      format === "mermaid"
-        ? toMermaid(filtered)
-        : format === "dot"
-          ? toDot(filtered)
-          : toTree(filtered),
-    )
+    out(rendered)
     return ExitCode.Ok
   },
 })
 
-function filter(graph: ApplicationGraph, includeInternal: boolean): ApplicationGraph {
-  if (includeInternal) return graph
-
-  const modules = graph.modules.filter((node) => !node.internal)
-  const kept = new Set(modules.map((node) => node.id))
-  const providers = graph.providers.filter((node) => kept.has(node.module))
-  const providerIds = new Set(providers.map((node) => node.id))
-
-  return {
-    ...graph,
-    modules,
-    providers,
-    // Routes stay regardless of the owning module: a functional route registered by the
-    // internal http module is still the application's public surface.
-    routes: graph.routes,
-    dependencies: graph.dependencies.filter(
-      (edge) =>
-        (kept.has(edge.from) || providerIds.has(edge.from)) &&
-        (kept.has(edge.to) || providerIds.has(edge.to)),
-    ),
-  }
-}
-
-function toTree(graph: ApplicationGraph): string {
-  const byModule = new Map<string, ProviderNode[]>()
+function toTree(graph: ReturnType<typeof filterGraphForDisplay>): string {
+  const byModule = new Map<string, (typeof graph.providers)[number][]>()
   for (const node of graph.providers) {
     const bucket = byModule.get(node.module) ?? []
     bucket.push(node)
@@ -98,60 +103,4 @@ function toTree(graph: ApplicationGraph): string {
   }))
 
   return `\n${tree(nodes)}\n`
-}
-
-function toMermaid(graph: ApplicationGraph): string {
-  const id = createIdMapper()
-  const lines = ["graph TD"]
-
-  for (const module of graph.modules) {
-    lines.push(`  ${id(module.id)}["${escapeLabel(module.name)}"]`)
-  }
-
-  for (const edge of graph.dependencies) {
-    if (edge.kind !== "imports") continue
-    lines.push(`  ${id(edge.from)} --> ${id(edge.to)}`)
-  }
-
-  return lines.join("\n")
-}
-
-function toDot(graph: ApplicationGraph): string {
-  const id = createIdMapper()
-  const lines = ["digraph application {", '  rankdir="LR";', "  node [shape=box];"]
-
-  for (const provider of graph.providers) {
-    lines.push(`  ${id(provider.id)} [label="${escapeLabel(provider.name)}"];`)
-  }
-
-  for (const edge of graph.dependencies) {
-    if (edge.kind !== "provides") continue
-    lines.push(`  ${id(edge.from)} -> ${id(edge.to)};`)
-  }
-
-  lines.push("}")
-  return lines.join("\n")
-}
-
-function escapeLabel(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-}
-
-function createIdMapper(): (raw: string) => string {
-  const assigned = new Map<string, string>()
-  const used = new Set<string>()
-  return (raw: string): string => {
-    const existing = assigned.get(raw)
-    if (existing !== undefined) return existing
-    const base = raw.replace(/[^A-Za-z0-9_]/g, "_")
-    let candidate = base
-    let suffix = 2
-    while (used.has(candidate)) {
-      candidate = `${base}_${suffix}`
-      suffix += 1
-    }
-    assigned.set(raw, candidate)
-    used.add(candidate)
-    return candidate
-  }
 }

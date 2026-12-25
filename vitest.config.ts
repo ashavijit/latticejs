@@ -26,6 +26,18 @@ export default defineConfig({
       "@latticejs/adapter-nats": fileURLToPath(
         new URL("./adapters/nats/src/index.ts", import.meta.url),
       ),
+      "@latticejs/adapter-bun": fileURLToPath(
+        new URL("./adapters/bun/src/index.ts", import.meta.url),
+      ),
+      "@latticejs/adapter-express": fileURLToPath(
+        new URL("./adapters/express/src/index.ts", import.meta.url),
+      ),
+      "@latticejs/adapter-kafka": fileURLToPath(
+        new URL("./adapters/kafka/src/index.ts", import.meta.url),
+      ),
+      "@latticejs/adapter-sqs": fileURLToPath(
+        new URL("./adapters/sqs/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
@@ -33,6 +45,7 @@ export default defineConfig({
       "packages/*/tests/**/*.test.ts",
       "packages/*/src/**/*.test.ts",
       "adapters/*/tests/**/*.test.ts",
+      "examples/*/tests/**/*.test.ts",
     ],
     environment: "node",
     coverage: {

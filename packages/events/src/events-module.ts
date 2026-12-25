@@ -10,6 +10,12 @@ import {
   runInContext,
   token,
 } from "@latticejs/core"
+import {
+  type AsyncApiSchemaContribution,
+  buildAsyncApiDocument,
+  registerAsyncApiContributions,
+  storeAsyncApiDocument,
+} from "./asyncapi.js"
 import { EventBus } from "./bus.js"
 import type { AnyEventDefinition, EventInstance } from "./event.js"
 import { type HandlerBinding, readDefinitionHandlers, readEventHandlers } from "./handler.js"
@@ -125,6 +131,20 @@ function createEventsPlugin(options: EventsModuleOptions): Plugin {
           kind: "consumes" as const,
         })),
       )
+    },
+
+    finalize(graph) {
+      const contributions: AsyncApiSchemaContribution[] = (options.events ?? []).map(
+        (definition) => ({
+          kind: "event",
+          name: definition.eventName,
+          address: definition.eventName,
+          schemaName: definition.contract.name,
+          jsonSchema: definition.contract.jsonSchema(),
+        }),
+      )
+      registerAsyncApiContributions(graph, contributions)
+      storeAsyncApiDocument(graph, buildAsyncApiDocument(graph))
     },
 
     async start({ container, logger, addLifecycleListener }) {

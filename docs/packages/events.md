@@ -180,3 +180,7 @@ Semantics: **at-least-once**, `jobId` as the idempotency key. The claim is read-
 atomic claims (`FOR UPDATE SKIP LOCKED`) and are out of scope for the built-in engine.
 
 In the graph: each queue is a `queue:<name>` node with its worker count.
+
+## AsyncAPI 3.0
+
+`EventsModule.forRoot()` and `QueuesModule.forRoot()` automatically assemble an AsyncAPI 3.0.0 specification from declared events, queues, and WebSocket endpoints (`HttpModule.forRoot({ sockets })`). Read it programmatically via `asyncApiDocument(app.graph)` or `buildAsyncApiDocument(graph)`, or emit it via `lattice asyncapi`.

@@ -1,8 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, type FSWatcher, watch } from "node:fs"
+import { createServer, type Server } from "node:http"
 import { isAbsolute, join } from "node:path"
+import { createDevtoolsHandler } from "@latticejs/devtools"
 import { defineCommand, ExitCode } from "../command.js"
-import { loadProject } from "../project/project.js"
+import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"
 
 /** Runs the application, restarting it when source changes. */
@@ -29,6 +31,15 @@ export const devCommand = defineCommand({
       default: "tsx",
       placeholder: "cmd",
       description: "Command used to run TypeScript.",
+    },
+    ui: {
+      type: "boolean",
+      description: "Mount the local Devtools UI server alongside the dev runner.",
+    },
+    uiPort: {
+      type: "number",
+      default: 4100,
+      description: "Port for the Devtools UI when --ui is enabled.",
     },
   },
   examples: ["lattice dev", "lattice dev --entry=src/main.ts"],
@@ -75,6 +86,24 @@ export const devCommand = defineCommand({
     let waitingForExit = false
     let timer: NodeJS.Timeout | undefined
     const watchers: FSWatcher[] = []
+    let uiServer: Server | undefined
+
+    if (args.flags["ui"] === true) {
+      const uiPort = args.flags["uiPort"] as number
+      const handler = createDevtoolsHandler({
+        title: `LatticeJS Devtools — ${project.packageJson.name}`,
+        getGraph: async () => (await inspectProject(project, { allowInvalid: true })).graph,
+        getState: () => ({ mode: "development", entry, timestamp: new Date().toISOString() }),
+      })
+      uiServer = createServer((req, res) => {
+        void handler(req, res)
+      })
+      await new Promise<void>((resolve, reject) => {
+        uiServer?.once("error", reject)
+        uiServer?.listen(uiPort, "127.0.0.1", resolve)
+      })
+      out(`  ${color.gray("ui     ")} ${color.cyan(`http://127.0.0.1:${uiPort}/__lattice`)}`)
+    }
 
     const start = (): void => {
       child = spawn(runner, [entryPath, ...args.passthrough], {
@@ -135,6 +164,7 @@ export const devCommand = defineCommand({
       restarting = true
       if (timer !== undefined) clearTimeout(timer)
       for (const watcher of watchers) watcher.close()
+      uiServer?.close()
       child?.kill("SIGTERM")
     }
 

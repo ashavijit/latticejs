@@ -9,6 +9,12 @@ import {
   token,
 } from "@latticejs/core"
 import type { Repository } from "@latticejs/data"
+import {
+  type AsyncApiSchemaContribution,
+  buildAsyncApiDocument,
+  registerAsyncApiContributions,
+  storeAsyncApiDocument,
+} from "./asyncapi.js"
 import { JobQueue, type JobQueueOptions, type JobRecord, type WorkerOptions } from "./job-queue.js"
 import { InMemoryRepository } from "./memory-repository.js"
 import type { AnyQueueDefinition } from "./queue.js"
@@ -124,6 +130,29 @@ function createQueuesPlugin(options: QueuesModuleOptions): Plugin {
             workers: workerCount,
           })),
       )
+    },
+
+    finalize(graph) {
+      const seen = new Map<string, AnyQueueDefinition>()
+      for (const definition of options.queues ?? []) {
+        seen.set(definition.queueName, definition)
+      }
+      for (const worker of options.workers ?? []) {
+        seen.set(worker.queue.queueName, worker.queue)
+      }
+      const contributions: AsyncApiSchemaContribution[] = [...seen.values()].map((definition) => ({
+        kind: "queue",
+        name: definition.queueName,
+        address: `queue:${definition.queueName}`,
+        ...(definition.contract === undefined
+          ? {}
+          : {
+              schemaName: definition.contract.name,
+              jsonSchema: definition.contract.jsonSchema(),
+            }),
+      }))
+      registerAsyncApiContributions(graph, contributions)
+      storeAsyncApiDocument(graph, buildAsyncApiDocument(graph))
     },
 
     async start({ container, logger, addLifecycleListener }) {

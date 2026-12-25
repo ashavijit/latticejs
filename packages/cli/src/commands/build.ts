@@ -1,6 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, relative } from "node:path"
-import { normalizeGraph, serializeGraph } from "@latticejs/core"
+import {
+  type ApplicationGraph,
+  type GraphIssue,
+  serializeGraph,
+  validateGraph,
+} from "@latticejs/core"
+import { analyzeProject, buildArtifacts } from "@latticejs/devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { buildMetadata, METADATA_FILE, renderMetadata } from "../metadata/app-metadata.js"
 import { inspectProject, loadProject } from "../project/project.js"
@@ -19,7 +25,7 @@ export const CLI_VERSION = "0.1.0"
 export const buildCommand = defineCommand({
   name: "build",
   summary: "Build the application graph and emit its artifacts.",
-  description: `Writes graph.json, routes.json, providers.json and schemas.json into the output directory, and ${METADATA_FILE} into the project root.`,
+  description: `Writes graph.json, routes.json, providers.json, schemas.json, aot.manifest.json and ${METADATA_FILE} into the output directory.`,
   flags: {
     outDir: {
       type: "string",
@@ -28,14 +34,39 @@ export const buildCommand = defineCommand({
       description: "Where artifacts are written.",
     },
     strict: { type: "boolean", description: "Fail the build on any graph warning." },
+    static: {
+      type: "boolean",
+      description: "Analyze TypeScript AST statically without importing or executing app files.",
+    },
     metadata: { type: "boolean", default: true, description: `Write ${METADATA_FILE}.` },
   },
-  examples: ["lattice build", "lattice build --strict", "lattice build --out-dir=build"],
+  examples: [
+    "lattice build",
+    "lattice build --static",
+    "lattice build --strict",
+    "lattice build --out-dir=build",
+  ],
 
   async run({ args, cwd, out, err }) {
     const project = await loadProject(cwd)
     const started = Date.now()
-    const { graph, issues } = await inspectProject(project)
+    const useStatic = args.flags["static"] === true
+
+    let graph: ApplicationGraph
+    let issues: readonly GraphIssue[]
+
+    if (useStatic) {
+      const analyzed = analyzeProject({
+        root: project.root,
+        ...(project.config.sourceDir === undefined ? {} : { sourceDir: project.config.sourceDir }),
+      })
+      graph = analyzed.graph
+      issues = validateGraph(graph, [])
+    } else {
+      const inspected = await inspectProject(project)
+      graph = inspected.graph
+      issues = inspected.issues
+    }
 
     const warnings = issues.filter((issue) => issue.severity === "warning")
     const strict = args.flags["strict"] === true || project.config.strict === true
@@ -60,11 +91,12 @@ export const buildCommand = defineCommand({
       artifacts.push({ file: relative(project.root, path), bytes: Buffer.byteLength(contents) })
     }
 
-    const normalized = normalizeGraph(graph)
-    write("graph.json", `${serializeGraph(normalized)}\n`)
-    write("routes.json", `${JSON.stringify(normalized.routes, null, 2)}\n`)
-    write("providers.json", `${JSON.stringify(normalized.providers, null, 2)}\n`)
-    write("schemas.json", `${JSON.stringify(collectSchemas(normalized), null, 2)}\n`)
+    const built = buildArtifacts(graph)
+    write("graph.json", `${serializeGraph(built.graph)}\n`)
+    write("routes.json", `${JSON.stringify(built.routes, null, 2)}\n`)
+    write("providers.json", `${JSON.stringify(built.providers, null, 2)}\n`)
+    write("schemas.json", `${JSON.stringify(built.schemas, null, 2)}\n`)
+    write("aot.manifest.json", `${JSON.stringify(built.manifest, null, 2)}\n`)
 
     if (args.flags["metadata"] !== false) {
       const metadata = buildMetadata({
@@ -86,7 +118,9 @@ export const buildCommand = defineCommand({
     }
 
     out()
-    out(`  ${symbol.success()} Built in ${color.bold(`${Date.now() - started}ms`)}`)
+    out(
+      `  ${symbol.success()} Built in ${color.bold(`${Date.now() - started}ms`)} ${color.dim(`(${built.checksum.slice(0, 18)})`)}`,
+    )
     out()
     for (const artifact of artifacts) {
       out(`    ${color.gray(artifact.file.padEnd(32))}${color.dim(formatBytes(artifact.bytes))}`)
@@ -101,35 +135,6 @@ export const buildCommand = defineCommand({
     return ExitCode.Ok
   },
 })
-
-/** Contract names referenced by routes, grouped by where they are used. */
-function collectSchemas(graph: {
-  routes: readonly { id: string; contracts: Readonly<Record<string, string | undefined>> }[]
-}): Record<string, unknown> {
-  const byName = new Map<string, { usedBy: string[]; positions: string[] }>()
-
-  for (const route of graph.routes) {
-    for (const [position, name] of Object.entries(route.contracts)) {
-      if (name === undefined) continue
-      const entry = byName.get(name) ?? { usedBy: [], positions: [] }
-      if (!entry.usedBy.includes(route.id)) entry.usedBy.push(route.id)
-      if (!entry.positions.includes(position)) entry.positions.push(position)
-      byName.set(name, entry)
-    }
-  }
-
-  return Object.fromEntries(
-    [...byName.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([name, entry]) => [
-        name,
-        {
-          usedBy: [...entry.usedBy].sort(),
-          positions: [...entry.positions].sort(),
-        },
-      ]),
-  )
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

@@ -8,5 +8,8 @@ The **Unreleased** section below is automatically synced from `.changeset/*.md` 
 <!-- changesets:unreleased:start -->
 ## Unreleased
 
-_No unreleased changes._
+### Minor
+
+- Phase 4 graph tooling, adapters, ORM recipes, and full reference examples: (`@latticejs/core`, `@latticejs/events`, `@latticejs/http`, `@latticejs/devtools`, `@latticejs/cli`, `@latticejs/adapter-nats`, `@latticejs/adapter-bun`, `@latticejs/adapter-express`, `@latticejs/adapter-kafka`, `@latticejs/adapter-sqs`)
+
 <!-- changesets:unreleased:end -->

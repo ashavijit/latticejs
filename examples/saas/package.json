@@ -1,0 +1,20 @@
+{
+  "name": "@latticejs/example-saas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@latticejs/adapter-postgres": "workspace:*",
+    "@latticejs/adapter-redis": "workspace:*",
+    "@latticejs/core": "workspace:*",
+    "@latticejs/data": "workspace:*",
+    "@latticejs/http": "workspace:*"
+  },
+  "devDependencies": {
+    "@latticejs/cli": "workspace:*",
+    "@latticejs/devtools": "workspace:*"
+  }
+}

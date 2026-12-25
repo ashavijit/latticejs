@@ -14,14 +14,18 @@ are all in-package.
 | --- | --- | --- |
 | `new <name>` | `n` | Scaffold a project (`minimal`, `rest-api`, `saas` templates) that runs immediately |
 | `generate <kind> <name>` | `g` | Schematics: `module service controller dto resource plugin middleware` — conventional files, `--dry-run`, never overwrites without `--force` |
-| `dev` | `d` | Run the entry file, watch sources, debounce, restart after the previous process exits |
-| `build` | `b` | Emit `dist/{graph,routes,providers,schemas}.json` + **`app.config.metadata.json`** |
-| `start` | | Run the compiled entry with `NODE_ENV=production`, signals forwarded for graceful shutdown |
-| `graph` | | Render the Application Graph: `--format=tree\|mermaid\|json\|dot`, `--internal` |
+| `dev` | `d` | Run the entry file, watch sources, debounce, restart after the previous process exits; `--ui` mounts Devtools |
+| `build` | `b` | Emit `dist/{graph,routes,providers,schemas,aot.manifest}.json` + **`app.config.metadata.json`** (`--static` skips runtime imports) |
+| `start` | | Run the compiled entry with `NODE_ENV=production` and `LATTICE_AOT_MANIFEST` when present |
+| `graph` | | Render the Application Graph: `--format=tree\|mermaid\|json\|dot\|html`, `--out`, `--internal` |
 | `routes` | `r` | The routing table exactly as the runtime matches it, contracts included; `--method`, `--filter` |
 | `openapi` | | Emit the OpenAPI 3.1 document (stdout or `--out`) |
+| `asyncapi` | | Emit the AsyncAPI 3.0 document for events, queues, and WebSockets (stdout or `--out`) |
 | `modules` | `m` | Modules with provider/controller/export/import counts and flags |
 | `doctor` | | Every validation finding with its fix; exit 3 on warnings, `--strict` escalates to 1 |
+| `diff` | | Compare two Application Graphs (`diffGraphs`) |
+| `impact` | | Query dependents, dependencies, and module surface (`dependentsOf`, `dependenciesOf`, `moduleSurface`) |
+| `ui` | | Launch the interactive Devtools web explorer on `http://127.0.0.1:4100/__lattice` |
 | `info` | | Environment + project details for a bug report |
 
 Every command accepts `--json`, `--no-color`, `--cwd`, `--help`. Flags work in kebab- and

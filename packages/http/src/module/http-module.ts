@@ -293,6 +293,20 @@ function createHttpPlugin(options: HttpModuleOptions): Plugin {
 
     finalize(graph) {
       if (documentBox.document !== undefined) storeOpenApiDocument(graph, documentBox.document)
+      if ((options.sockets ?? []).length > 0) {
+        const key = Symbol.for("latticejs.asyncapi.contributions")
+        const scope = globalThis as { [key]?: WeakMap<object, unknown[]> }
+        scope[key] ??= new WeakMap()
+        const existing = scope[key].get(graph) ?? []
+        scope[key].set(graph, [
+          ...existing,
+          ...(options.sockets ?? []).map((socket) => ({
+            kind: "websocket",
+            name: socket.path,
+            address: socket.path,
+          })),
+        ])
+      }
     },
 
     async start({ container, graph, logger, addTransport, addLifecycleListener }) {

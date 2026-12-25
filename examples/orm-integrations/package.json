@@ -1,0 +1,13 @@
+{
+  "name": "@latticejs/example-orm-integrations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@latticejs/core": "workspace:*",
+    "@latticejs/data": "workspace:*",
+    "@latticejs/events": "workspace:*",
+    "drizzle-orm": "^0.44.0",
+    "kysely": "^0.28.0"
+  }
+}
