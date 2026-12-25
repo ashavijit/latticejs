@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og"
 import { findPost, getPosts } from "@/lib/blog"
 
+export const dynamic = "force-static"
 export const alt = "LatticeJS"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"

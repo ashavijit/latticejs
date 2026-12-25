@@ -6,17 +6,17 @@ export const site = {
   description:
     "LatticeJS is a modular TypeScript application runtime: NestJS-class capability, built around a first-class Application Graph instead of scattered decorator metadata.",
   repo: "https://github.com/ashavijit/latticejs",
-  url: "https://latticejs.dev",
+  url: "https://latticejs.avijits.in",
 } as const
 
 /** Top navigation. The docs entry is resolved at render time to the first doc page. */
 export const navLinks: readonly { label: string; href: string }[] = [
+  { label: "Quickstart", href: "/docs/guides/quickstart" },
   { label: "Docs", href: "/docs" },
-  { label: "Writing", href: "/blogs" },
   { label: "Packages", href: "/docs/packages/core" },
-  { label: "Guides", href: "/docs/guides/framework-guide" },
-  { label: "Status", href: "/docs/plan/status" },
-  { label: "Decisions", href: "/docs/adr/readme" },
+  { label: "Adapters", href: "/docs/packages/adapters" },
+  { label: "Examples", href: "/docs/guides/examples" },
+  { label: "Writing", href: "/blogs" },
 ]
 
 /** Footer columns, rendered by mapping — no hand-built column markup. */
@@ -33,16 +33,18 @@ export const footerColumns: readonly {
       { label: "events", href: "/docs/packages/events" },
       { label: "cli", href: "/docs/packages/cli" },
       { label: "devtools", href: "/docs/packages/devtools" },
+      { label: "adapters", href: "/docs/packages/adapters" },
     ],
   },
   {
     heading: "Guides",
     links: [
+      { label: "Quickstart", href: "/docs/guides/quickstart" },
+      { label: "Examples & ORMs", href: "/docs/guides/examples" },
       { label: "Framework guide", href: "/docs/guides/framework-guide" },
       { label: "API design", href: "/docs/guides/api-design" },
-      { label: "Code guide", href: "/docs/guides/codeguide" },
       { label: "Testing", href: "/docs/guides/testing" },
-      { label: "Performance", href: "/docs/guides/performance" },
+      { label: "Release process", href: "/docs/guides/release" },
     ],
   },
   {
@@ -95,9 +97,9 @@ export const metrics: readonly {
   },
   {
     label: "Tests",
-    value: "302",
+    value: "427",
     unit: "green in CI",
-    trend: [104, 168, 212, 236, 254, 287, 302],
+    trend: [104, 168, 236, 302, 369, 408, 427],
     tone: "green",
   },
   {

@@ -2,7 +2,7 @@
 
 One page of truth about implementation state, written against the code rather than the plan.
 
-**Status:** Living document · **Last updated:** 2026-08-24 (A5 perf budget met; four adapters shipped)
+**Status:** Living document · **Last updated:** 2026-12-26 (`v0.1.0` unscoped release prep; Cloudflare docs deployment; manual CI triggers)
 
 > The numbered plan files (`03-phase-1-mvp.md` and siblings) were generated before
 > implementation and describe an API that changed while being built (see `CLAUDE.md`).
@@ -22,8 +22,8 @@ One page of truth about implementation state, written against the code rather th
 | `latticejs-devtools` | `runDoctor` advisory rules (god-module, orphan-event, workerless-queue, uncontracted-route, variant-without-fallback, unused-export, deep-import-chain), `diffGraphs`, blast-radius queries, full Mermaid/DOT graph rendering, self-contained HTML/live Devtools UI (`renderDevtoolsHtml`, `createDevtoolsHandler`), static TypeScript AST analyzer (`analyzeProject`, `reconcileGraphs`, `buildArtifacts`) — core-only dependency |
 | `latticejs` | Meta-package (core+http+data) with a CI-enforced no-collision barrel |
 
-Quality floor: **236 tests, coverage above the CANON bars, Biome clean, strict TS, dual
-ESM+CJS builds, live-server smoke-tested, CI + changesets + benchmarks in place.**
+Quality floor: **427 passing tests (433 total), coverage above the CANON bars, Biome clean, strict TS, dual
+ESM+CJS builds, live-server smoke-tested, CI + changesets + tag publishing + benchmarks in place.**
 
 Also landed: health probes on by default (`/health`, `/live`, `/ready` off `onHealthCheck`,
 per-check timeouts, 503-on-drain), OpenAPI 3.1 assembled from live contracts (served opt-in,
@@ -43,7 +43,7 @@ cache/database (phase 2), graph tooling (phase 4's first slice).
 | **Adapters** | Eight shipped: `adapter-redis` (cache, distributed rate-limit, event fan-out; zero-dep RESP client), `adapter-postgres` (`pg` pooling, savepoint transactions, repository, outbox), `adapter-fastify`, `adapter-express`, `adapter-bun`, `adapter-nats` (core NATS + JetStream streams/durable pull consumers), `adapter-kafka` (topic event bridge + KafkaJS transport), `adapter-sqs` (HTTP JSON SQS client + event bridge with FIFO & visibility backoff). |
 | **Examples** | Four shipped under `examples/`: `rest-api` (CRUD + contracts + OpenAPI), `saas` (multi-tenancy + per-tenant providers + tenant-namespaced cache + Postgres/Redis hooks), `event-driven` (transactional outbox + compensating saga workflow + background job queue + WebSocket notifications + AsyncAPI 3.0), and `orm-integrations` (Drizzle, Kysely, and Prisma transaction + outbox recipes). |
 | **Phase 3 remainder** | **Complete 2026-08-24.** Workflows (`defineWorkflow` + saga compensation + durable resume + event triggers), queues (`defineQueue`/`JobQueue` with delays, retries, dead-letter, crash recovery), and WebSockets (zero-dep RFC 6455 `defineSocket` with rooms/hubs/authorize) all landed with graph nodes. Outbox and tenant DI landed earlier. |
-| **Docs site** | Built under `docs-site/` — Next.js App Router + MDX, standalone npm project so the toolchain never weighs down the framework install. Renders `docs/` directly as the single source of truth (no copying), with full CommonMark + GFM + embedded HTML, dual-themed syntax highlighting, dark/light mode, a landing page on the Factory design system, and animated mechanism illustrations. Not yet deployed — hosting target is an open decision. |
+| **Docs site** | Built under `docs-site/` — Next.js App Router + MDX with static export (`output: "export"`), standalone npm project so the toolchain never weighs down the framework install. Renders `docs/` directly as the single source of truth (no copying), covering reference canon, all core packages & adapters, guides, ADRs, roadmap/status, and blog writing. Deployed via `.github/workflows/deploy-docs.yml` to Cloudflare Workers (`docs-site/wrangler.jsonc`) at [`https://latticejs.avijits.in`](https://latticejs.avijits.in). |
 
 ## 3. The plan
 
