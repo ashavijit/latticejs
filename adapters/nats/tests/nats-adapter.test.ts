@@ -1,5 +1,10 @@
 import { createServer, type Server, type Socket } from "node:net"
-import { NatsClient, NatsEventBridge } from "@latticejs/adapter-nats"
+import {
+  JetStreamClient,
+  JetStreamEventBridge,
+  NatsClient,
+  NatsEventBridge,
+} from "@latticejs/adapter-nats"
 import { string, uuid } from "@latticejs/data"
 import { EventBus, event } from "@latticejs/events"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -293,5 +298,194 @@ describe("event bridge", () => {
     await bridge.stop()
     expect(shared.connected).toBe(true)
     await shared.close()
+  })
+})
+
+describe("JetStream client and bridge", () => {
+  it("creates streams, publishes with PubAck, pulls with +ACK, and fans events across bridges", async () => {
+    const streams = new Map<
+      string,
+      { subjects: string[]; messages: { seq: number; subject: string; payload: Buffer }[] }
+    >()
+    const consumers = new Map<string, { stream: string; cursor: number; acked: number[] }>()
+    const subs = new Map<Socket, Map<number, string>>()
+
+    const fanOut = (subject: string, payload: Buffer, replyTo?: string): void => {
+      for (const [sock, map] of subs) {
+        for (const [sid, sub] of map) {
+          if (sub !== subject) continue
+          const head =
+            replyTo === undefined
+              ? `MSG ${subject} ${sid} ${payload.byteLength}\r\n`
+              : `MSG ${subject} ${sid} ${replyTo} ${payload.byteLength}\r\n`
+          sock.write(Buffer.concat([Buffer.from(head), payload, Buffer.from("\r\n")]))
+        }
+      }
+    }
+
+    const server = createServer((socket) => {
+      subs.set(socket, new Map())
+      socket.write('INFO {"server_id":"fake-js","version":"2.10.0","jetstream":true}\r\n')
+      let buf = Buffer.alloc(0)
+      let pending: { subject: string; replyTo?: string; size: number } | undefined
+
+      socket.on("data", (chunk) => {
+        buf = Buffer.concat([buf, chunk])
+        for (;;) {
+          if (pending !== undefined) {
+            if (buf.byteLength < pending.size + 2) return
+            const payload = Buffer.from(buf.subarray(0, pending.size))
+            buf = Buffer.from(buf.subarray(pending.size + 2))
+            const current = pending
+            pending = undefined
+
+            if (current.subject.startsWith("$JS.API.STREAM.CREATE.")) {
+              const name = current.subject.slice("$JS.API.STREAM.CREATE.".length)
+              const body = JSON.parse(payload.toString("utf8")) as { subjects: string[] }
+              if (!streams.has(name)) {
+                streams.set(name, { subjects: body.subjects, messages: [] })
+              }
+              if (current.replyTo !== undefined) {
+                fanOut(current.replyTo, Buffer.from(JSON.stringify({ config: { name } })))
+              }
+            } else if (current.subject.startsWith("$JS.API.CONSUMER.DURABLE.CREATE.")) {
+              const rest = current.subject.slice("$JS.API.CONSUMER.DURABLE.CREATE.".length)
+              const [streamName = "", durable = ""] = rest.split(".")
+              const key = `${streamName}:${durable}`
+              if (!consumers.has(key)) {
+                consumers.set(key, { stream: streamName, cursor: 0, acked: [] })
+              }
+              if (current.replyTo !== undefined) {
+                fanOut(current.replyTo, Buffer.from(JSON.stringify({ name: durable })))
+              }
+            } else if (current.subject.startsWith("$JS.API.CONSUMER.MSG.NEXT.")) {
+              const rest = current.subject.slice("$JS.API.CONSUMER.MSG.NEXT.".length)
+              const [streamName = "", durable = ""] = rest.split(".")
+              const stream = streams.get(streamName)
+              const consumer = consumers.get(`${streamName}:${durable}`)
+              if (stream !== undefined && consumer !== undefined && current.replyTo !== undefined) {
+                while (consumer.cursor < stream.messages.length) {
+                  const msg = stream.messages[consumer.cursor] as {
+                    seq: number
+                    subject: string
+                    payload: Buffer
+                  }
+                  consumer.cursor += 1
+                  fanOut(
+                    current.replyTo,
+                    msg.payload,
+                    `$JS.ACK.${streamName}.${durable}.1.${msg.seq}`,
+                  )
+                }
+              }
+            } else if (current.subject.startsWith("$JS.ACK.")) {
+              const parts = current.subject.split(".")
+              const streamName = parts[2] ?? ""
+              const durable = parts[3] ?? ""
+              const seq = Number(parts[5] ?? 0)
+              if (payload.toString("utf8") === "+ACK") {
+                consumers.get(`${streamName}:${durable}`)?.acked.push(seq)
+              }
+            } else {
+              for (const [streamName, stream] of streams) {
+                if (stream.subjects.includes(current.subject)) {
+                  const seq = stream.messages.length + 1
+                  stream.messages.push({ seq, subject: current.subject, payload })
+                  if (current.replyTo !== undefined) {
+                    fanOut(
+                      current.replyTo,
+                      Buffer.from(JSON.stringify({ stream: streamName, seq })),
+                    )
+                  }
+                }
+              }
+              fanOut(current.subject, payload, current.replyTo)
+            }
+            continue
+          }
+
+          const idx = buf.indexOf("\r\n")
+          if (idx === -1) return
+          const line = buf.toString("utf8", 0, idx)
+          buf = Buffer.from(buf.subarray(idx + 2))
+          if (line.startsWith("PUB ")) {
+            const parts = line.split(" ")
+            pending =
+              parts.length === 4
+                ? { subject: parts[1] ?? "", replyTo: parts[2] ?? "", size: Number(parts[3]) }
+                : { subject: parts[1] ?? "", size: Number(parts[2]) }
+          } else if (line.startsWith("SUB ")) {
+            const [, subject = "", sid = "0"] = line.split(" ")
+            subs.get(socket)?.set(Number(sid), subject)
+          } else if (line === "PING") {
+            socket.write("PONG\r\n")
+          }
+        }
+      })
+      socket.on("close", () => subs.delete(socket))
+    })
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const port = (server.address() as { port: number }).port
+
+    try {
+      const js = new JetStreamClient({ host: "127.0.0.1", port })
+      await js.ensureStream({ name: "ORDERS", subjects: ["orders.created"] })
+      await js.ensureConsumer({ stream: "ORDERS", durable: "billing" })
+      const ack = await js.publish("orders.created", "hello-js")
+      expect(ack).toEqual({ stream: "ORDERS", seq: 1 })
+      const pulled = await js.pull("ORDERS", "billing", { batch: 5, expiresMs: 25 })
+      expect(pulled).toHaveLength(1)
+      expect(pulled[0]?.payload.toString("utf8")).toBe("hello-js")
+      await pulled[0]?.ack()
+      await vi.waitFor(() => {
+        expect(consumers.get("ORDERS:billing")?.acked).toEqual([1])
+      })
+      await js.close()
+
+      // Bridge test: busB starts AFTER busA emits and still receives durable replay
+      const OrderCreated = event("JsOrderCreated", { id: uuid(), note: string() })
+      const busA = new EventBus()
+      const busB = new EventBus()
+      busB.registerDefinition(OrderCreated)
+      const receivedB: string[] = []
+      busB.subscribe({
+        eventName: OrderCreated.eventName,
+        handlerName: "b",
+        dispatch: async (inst) => {
+          receivedB.push(inst.id)
+        },
+      })
+      await busA.start()
+      await busB.start()
+
+      const bridgeA = new JetStreamEventBridge(busA, {
+        host: "127.0.0.1",
+        port,
+        stream: "EVENTS",
+        subject: "events.all",
+        durable: "svc-a",
+      })
+      const bridgeB = new JetStreamEventBridge(busB, {
+        host: "127.0.0.1",
+        port,
+        stream: "EVENTS",
+        subject: "events.all",
+        durable: "svc-b",
+      })
+      await bridgeA.start()
+      const evt = OrderCreated({ id: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", note: "durable" })
+      await busA.emit(evt)
+
+      await bridgeB.start()
+      await vi.waitFor(() => {
+        expect(receivedB).toEqual([evt.id])
+      })
+
+      await bridgeA.stop()
+      await bridgeB.stop()
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })

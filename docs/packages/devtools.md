@@ -58,3 +58,9 @@ dependentsOf(graph, "provider:billing/InvoiceService")   // transitive blast rad
 dependenciesOf(graph, "provider:api/CheckoutController") // everything it is built from
 moduleSurface(graph, "module:billing")                   // every node the module owns
 ```
+
+## Visualization, Devtools UI & Static Analysis
+
+- **Full graph rendering**: `renderGraphMermaid(graph)` and `renderGraphDot(graph)` emit modules, providers (with scopes and tenant variants), routes (HTTP + WS), events, workflows, queues, and all edge kinds.
+- **Interactive UI**: `renderDevtoolsHtml(graph)` generates a self-contained single-file explorer (`lattice graph --format=html`), and `createDevtoolsHandler({ getGraph, getState })` serves it alongside `/__lattice/api/{graph,doctor,state,mermaid,dot}` (`lattice ui`, `lattice dev --ui`).
+- **Static AST analysis & AOT artifacts**: `analyzeProject({ root })` extracts modules, providers, routes, events, workflows, queues, and source locations straight from TypeScript ASTs with zero side effects; `reconcileGraphs(staticGraph, runtimeGraph)` diffs static vs runtime origins; `buildArtifacts(graph)` produces checksummed `graph.json`, `routes.json`, `providers.json`, `schemas.json`, and `aot.manifest.json`.

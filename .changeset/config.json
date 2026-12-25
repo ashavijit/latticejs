@@ -17,5 +17,11 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@latticejs/example-rest-api", "@latticejs/benchmarks"]
+  "ignore": [
+    "@latticejs/example-rest-api",
+    "@latticejs/example-saas",
+    "@latticejs/example-event-driven",
+    "@latticejs/example-orm-integrations",
+    "@latticejs/benchmarks"
+  ]
 }

@@ -1,4 +1,13 @@
 export {
+  type AsyncApiDocument,
+  type AsyncApiInfo,
+  type AsyncApiSchemaContribution,
+  asyncApiDocument,
+  buildAsyncApiDocument,
+  registerAsyncApiContributions,
+  storeAsyncApiDocument,
+} from "./asyncapi.js"
+export {
   type DeadLetter,
   EventBus,
   type EventBusOptions,

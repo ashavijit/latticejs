@@ -96,19 +96,55 @@ export class NatsClient {
     }
   }
 
-  /** Publishes a payload. Connects lazily on first use. */
-  async publish(subject: string, payload: Buffer | string): Promise<void> {
+  /** Publishes a payload, optionally attaching a `replyTo` subject. Connects lazily on first use. */
+  async publish(subject: string, payload: Buffer | string, replyTo?: string): Promise<void> {
     assertValidSubject(subject)
+    if (replyTo !== undefined) assertValidSubject(replyTo)
     if (this.#socket === undefined) await this.connect()
     const raw = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, "utf8")
+    const header =
+      replyTo === undefined
+        ? `PUB ${subject} ${raw.byteLength}\r\n`
+        : `PUB ${subject} ${replyTo} ${raw.byteLength}\r\n`
 
-    this.#write(
-      Buffer.concat([
-        Buffer.from(`PUB ${subject} ${raw.byteLength}\r\n`),
-        raw,
-        Buffer.from("\r\n"),
-      ]),
-    )
+    this.#write(Buffer.concat([Buffer.from(header), raw, Buffer.from("\r\n")]))
+  }
+
+  /** Sends a request with an ephemeral inbox `replyTo` and awaits the first reply. */
+  async request(
+    subject: string,
+    payload: Buffer | string,
+    timeoutMs = 3_000,
+  ): Promise<{ payload: Buffer; subject: string; replyTo?: string }> {
+    const inbox = `_INBOX.${crypto.randomUUID().replace(/-/g, "")}`
+    let sid = 0
+    try {
+      return await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error(`NATS request to "${subject}" timed out after ${timeoutMs}ms.`))
+        }, timeoutMs)
+        timer.unref?.()
+
+        void this.subscribe(inbox, (data, replySubject, replyTo) => {
+          clearTimeout(timer)
+          resolve({
+            payload: data,
+            subject: replySubject,
+            ...(replyTo === undefined ? {} : { replyTo }),
+          })
+        })
+          .then((assigned) => {
+            sid = assigned
+            return this.publish(subject, payload, inbox)
+          })
+          .catch((error: unknown) => {
+            clearTimeout(timer)
+            reject(error instanceof Error ? error : new Error(String(error)))
+          })
+      })
+    } finally {
+      if (sid !== 0) await this.unsubscribe(sid).catch(() => undefined)
+    }
   }
 
   /** Subscribes; the listener fires for every message on the subject. */

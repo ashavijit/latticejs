@@ -154,3 +154,7 @@ Resolvers: `headerResolver`, `headersResolver([...])` (first match wins, ordered
 one DI scope per tenant — reference-counted, LRU-bounded (`maxTenants`), idle-evicted —
 so per-tenant pools exist once per tenant and never die under an in-flight request.
 `requireTenant()` / `currentTenant()` read the ambient tenant.
+
+## AOT Runtime
+
+`bootAot(AppModule, manifest)` and `verifyAotManifest(graph, manifest)` validate the precomputed `aot.manifest.json` emitted by `lattice build`, failing loudly with `LATTICE_AOT_STALE_ARTIFACT` if the graph checksum (`computeGraphChecksum`) drifts from source.

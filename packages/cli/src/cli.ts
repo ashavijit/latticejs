@@ -1,5 +1,6 @@
 import { ArgError, type FlagSpecs, parseArgs, suggest } from "./args/parser.js"
 import { type Command, type CommandContext, ExitCode, GLOBAL_FLAGS } from "./command.js"
+import { asyncapiCommand } from "./commands/asyncapi.js"
 import { buildCommand, CLI_VERSION } from "./commands/build.js"
 import { devCommand } from "./commands/dev.js"
 import { diffCommand } from "./commands/diff.js"
@@ -13,6 +14,7 @@ import { newCommand } from "./commands/new.js"
 import { openapiCommand } from "./commands/openapi.js"
 import { routesCommand } from "./commands/routes.js"
 import { startCommand } from "./commands/start.js"
+import { uiCommand } from "./commands/ui.js"
 import { ProjectError } from "./project/project.js"
 import { color, setColorEnabled, supportsColor, symbol } from "./ui/color.js"
 
@@ -26,10 +28,12 @@ export const COMMANDS: readonly Command[] = [
   graphCommand,
   routesCommand,
   openapiCommand,
+  asyncapiCommand,
   modulesCommand,
   doctorCommand,
   diffCommand,
   impactCommand,
+  uiCommand,
   infoCommand,
 ]
 

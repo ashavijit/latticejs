@@ -167,6 +167,14 @@ export {
   type LogLevel,
 } from "./observability/logger.js"
 export {
+  type AotManifest,
+  type AotProviderPlan,
+  type BootAotOptions,
+  bootAot,
+  computeGraphChecksum,
+  verifyAotManifest,
+} from "./runtime/aot.js"
+export {
   APPLICATION_GRAPH,
   CONTAINER,
   createRuntimeModule,
