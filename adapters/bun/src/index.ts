@@ -81,11 +81,10 @@ export class BunHttpAdapter implements HttpAdapter {
 
     const boundHost =
       options.host === "0.0.0.0" || options.host === "::" ? "localhost" : this.#server.hostname
+    const formattedHost =
+      boundHost.includes(":") && !boundHost.startsWith("[") ? `[${boundHost}]` : boundHost
     const port = this.#server.port
-    const url =
-      port === 80
-        ? `http://${boundHost}`
-        : `http://${boundHost.includes(":") && !boundHost.startsWith("[") ? `[${boundHost}]` : boundHost}:${port}`
+    const url = port === 80 ? `http://${formattedHost}` : `http://${formattedHost}:${port}`
 
     return {
       protocol: "http",
@@ -99,7 +98,26 @@ export class BunHttpAdapter implements HttpAdapter {
     if (this.#server === undefined) return
     const server = this.#server
     this.#server = undefined
-    await server.stop(gracePeriodMs === 0)
+
+    if (gracePeriodMs <= 0) {
+      await server.stop(true)
+      return
+    }
+
+    let timer: NodeJS.Timeout | undefined
+    try {
+      await Promise.race([
+        Promise.resolve(server.stop(false)),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(() => {
+            void Promise.resolve(server.stop(true)).finally(resolve)
+          }, gracePeriodMs)
+          timer.unref?.()
+        }),
+      ])
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
 }
 

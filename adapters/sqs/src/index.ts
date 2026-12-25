@@ -174,7 +174,7 @@ export class SqsEventBridge {
   #originalEmit: ((instance: EventInstance) => Promise<void>) | undefined
   #timer: NodeJS.Timeout | undefined
   #running = false
-  #polling = false
+  #inFlightPoll: Promise<number> | undefined
 
   constructor(bus: EventBus, client: SqsClient, options: SqsEventBridgeOptions) {
     this.#bus = bus
@@ -199,7 +199,7 @@ export class SqsEventBridge {
     }
 
     this.#timer = setInterval(() => {
-      void this.pollOnce()
+      void this.pollOnce().catch(() => undefined)
     }, this.#options.pollMs ?? 25)
     this.#timer.unref?.()
   }
@@ -230,38 +230,49 @@ export class SqsEventBridge {
   }
 
   async pollOnce(): Promise<number> {
-    if (!this.#running || this.#polling) return 0
-    this.#polling = true
-    const consumeUrl = this.#options.consumeQueueUrl ?? this.#options.queueUrl
+    if (!this.#running || this.#inFlightPoll !== undefined) return 0
+    const run = this.#pollBatch()
+    this.#inFlightPoll = run
     try {
-      const messages = await this.#client.receiveMessages({
+      return await run
+    } finally {
+      this.#inFlightPoll = undefined
+    }
+  }
+
+  async #pollBatch(): Promise<number> {
+    const consumeUrl = this.#options.consumeQueueUrl ?? this.#options.queueUrl
+    let messages: readonly SqsReceivedMessage[]
+    try {
+      messages = await this.#client.receiveMessages({
         queueUrl: consumeUrl,
         maxNumberOfMessages: 10,
         waitTimeSeconds: this.#options.waitTimeSeconds ?? 0,
       })
+    } catch {
+      return 0
+    }
 
-      let processed = 0
-      for (const msg of messages) {
-        try {
-          await this.#deliverRemote(msg.body)
-          await this.#client.deleteMessage(consumeUrl, msg.receiptHandle)
-          processed += 1
-        } catch {
-          if (this.#client.changeMessageVisibility !== undefined) {
-            await this.#client
-              .changeMessageVisibility(
-                consumeUrl,
-                msg.receiptHandle,
-                this.#options.retryVisibilitySeconds ?? 0,
-              )
-              .catch(() => undefined)
-          }
+    let processed = 0
+    for (const msg of messages) {
+      if (!this.#running) break
+      try {
+        await this.#deliverRemote(msg.body)
+        await this.#client.deleteMessage(consumeUrl, msg.receiptHandle)
+        processed += 1
+      } catch {
+        if (this.#client.changeMessageVisibility !== undefined) {
+          await this.#client
+            .changeMessageVisibility(
+              consumeUrl,
+              msg.receiptHandle,
+              this.#options.retryVisibilitySeconds ?? 0,
+            )
+            .catch(() => undefined)
         }
       }
-      return processed
-    } finally {
-      this.#polling = false
     }
+    return processed
   }
 
   async stop(): Promise<void> {
@@ -269,6 +280,9 @@ export class SqsEventBridge {
     if (this.#timer !== undefined) {
       clearInterval(this.#timer)
       this.#timer = undefined
+    }
+    if (this.#inFlightPoll !== undefined) {
+      await this.#inFlightPoll.catch(() => undefined)
     }
     if (this.#originalEmit !== undefined) {
       ;(this.#bus as { emit: unknown }).emit = this.#originalEmit

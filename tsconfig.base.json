@@ -19,6 +19,10 @@
       "@latticejs/adapter-postgres": ["./adapters/postgres/src/index.ts"],
       "@latticejs/adapter-fastify": ["./adapters/fastify/src/index.ts"],
       "@latticejs/adapter-nats": ["./adapters/nats/src/index.ts"],
+      "@latticejs/adapter-bun": ["./adapters/bun/src/index.ts"],
+      "@latticejs/adapter-express": ["./adapters/express/src/index.ts"],
+      "@latticejs/adapter-kafka": ["./adapters/kafka/src/index.ts"],
+      "@latticejs/adapter-sqs": ["./adapters/sqs/src/index.ts"],
       "@latticejs/data/*": ["./packages/data/src/*/index.ts"]
     },
 

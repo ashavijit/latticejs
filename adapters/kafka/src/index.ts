@@ -59,7 +59,7 @@ export function createKafkaJsTransport(
   options: { fromBeginning?: boolean } = {},
 ): KafkaTransport {
   const producer = kafka.producer()
-  let consumer: ReturnType<KafkaJsClientLike["consumer"]> | undefined
+  const consumers: ReturnType<KafkaJsClientLike["consumer"]>[] = []
   let connected = false
 
   return {
@@ -69,10 +69,12 @@ export function createKafkaJsTransport(
       connected = true
     },
     async disconnect() {
-      if (consumer !== undefined) await consumer.disconnect()
+      while (consumers.length > 0) {
+        const consumer = consumers.pop()
+        if (consumer !== undefined) await consumer.disconnect()
+      }
       if (connected) await producer.disconnect()
       connected = false
-      consumer = undefined
     },
     async publish(topic, messages) {
       await producer.send({
@@ -93,7 +95,8 @@ export function createKafkaJsTransport(
       })
     },
     async subscribe(topic, groupId, handler) {
-      consumer = kafka.consumer({ groupId })
+      const consumer = kafka.consumer({ groupId })
+      consumers.push(consumer)
       await consumer.connect()
       await consumer.subscribe({ topic, fromBeginning: options.fromBeginning ?? false })
       await consumer.run({
@@ -168,11 +171,16 @@ export class KafkaEventBridge {
     const originalEmit = bus.emit.bind(bus)
     this.#originalEmit = originalEmit
 
-    await this.#transport.subscribe(this.#topic, this.#groupId, async (message) => {
-      if (message.value === null) return
-      const text = Buffer.isBuffer(message.value) ? message.value.toString("utf8") : message.value
-      await this.#deliverRemote(text)
-    })
+    try {
+      await this.#transport.subscribe(this.#topic, this.#groupId, async (message) => {
+        if (message.value === null) return
+        const text = Buffer.isBuffer(message.value) ? message.value.toString("utf8") : message.value
+        await this.#deliverRemote(text)
+      })
+    } catch (error) {
+      this.#originalEmit = undefined
+      throw error
+    }
 
     bus.emit = async (instance: EventInstance): Promise<void> => {
       await this.#publish(instance)
@@ -204,16 +212,20 @@ export class KafkaEventBridge {
       },
     }
 
-    await this.#transport.publish(this.#topic, [
-      {
-        key: this.#partitionKey(instance),
-        value: JSON.stringify(envelope),
-        headers: {
-          "x-lattice-event": instance.name,
-          "x-lattice-origin": this.#origin,
+    try {
+      await this.#transport.publish(this.#topic, [
+        {
+          key: this.#partitionKey(instance),
+          value: JSON.stringify(envelope),
+          headers: {
+            "x-lattice-event": instance.name,
+            "x-lattice-origin": this.#origin,
+          },
         },
-      },
-    ])
+      ])
+    } catch {
+      // Local delivery still happens; a broker blip degrades to single-instance behaviour.
+    }
   }
 
   async #deliverRemote(raw: string): Promise<void> {

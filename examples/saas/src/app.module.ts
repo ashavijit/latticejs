@@ -1,4 +1,4 @@
-import { postgres } from "@latticejs/adapter-postgres"
+import { PostgresDatabase } from "@latticejs/adapter-postgres"
 import { RedisCacheAdapter } from "@latticejs/adapter-redis"
 import { createTenant, headerResolver, Module, TenancyModule } from "@latticejs/core"
 import { CacheModule, DatabaseModule } from "@latticejs/data"
@@ -12,8 +12,9 @@ import {
   StandardPricing,
 } from "./projects.service.js"
 
-const pgUrl = process.env["PG_URL"]
-const redisUrl = process.env["REDIS_URL"]
+const useLiveStores = process.env["SAAS_USE_LIVE_STORES"] === "1"
+const pgUrl = useLiveStores ? process.env["PG_URL"] : undefined
+const redisUrl = useLiveStores ? process.env["REDIS_URL"] : undefined
 
 @Module({
   name: "projects",
@@ -34,7 +35,9 @@ export class ProjectsModule {}
       ],
       required: true,
     }),
-    DatabaseModule.forRoot(pgUrl === undefined ? {} : { adapter: postgres({ url: pgUrl }) }),
+    DatabaseModule.forRoot(
+      pgUrl === undefined ? {} : { adapter: new PostgresDatabase({ connectionString: pgUrl }) },
+    ),
     CacheModule.forRoot(
       redisUrl === undefined ? {} : { adapter: new RedisCacheAdapter({ url: redisUrl }) },
     ),

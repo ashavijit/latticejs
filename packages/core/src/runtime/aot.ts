@@ -67,19 +67,16 @@ export async function bootAot(
   options: BootAotOptions = {},
 ): Promise<Application> {
   const { verifyChecksum = true, ...appOptions } = options
+  const app = await Application.create(root, appOptions)
 
   if (verifyChecksum) {
-    const { graph } = await Application.inspect(root, { silent: true, shutdownHooks: false })
-    verifyAotManifest(graph, manifest)
-  }
-
-  const app = await Application.create(root, appOptions)
-  for (const providerId of manifest.order) {
-    const plan = manifest.providers[providerId]
-    if (plan === undefined) continue
-    if (plan.scope === "singleton" || plan.scope === "module") {
-      await app.container.resolveById(providerId)
+    try {
+      verifyAotManifest(app.graph, manifest)
+    } catch (error) {
+      await app.close().catch(() => undefined)
+      throw error
     }
   }
+
   return app
 }

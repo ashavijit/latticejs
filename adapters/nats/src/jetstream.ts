@@ -111,6 +111,7 @@ export class JetStreamClient {
     const expiresMs = options.expiresMs ?? 500
     const inbox = `_INBOX.js.${crypto.randomUUID().replace(/-/g, "")}`
     const messages: JetStreamMessage[] = []
+    let settleEarly: (() => void) | undefined
 
     const sid = await this.#client.subscribe(inbox, (payload, subject, replyTo) => {
       if (payload.byteLength === 0) return
@@ -122,19 +123,32 @@ export class JetStreamClient {
         nak: () => this.#ackReply(replyTo, "-NAK"),
         term: () => this.#ackReply(replyTo, "+TERM"),
       })
+      if (messages.length >= batch) settleEarly?.()
     })
 
     try {
-      await this.#client.publish(
-        `$JS.API.CONSUMER.MSG.NEXT.${stream}.${durable}`,
-        JSON.stringify({
-          batch,
-          expires: expiresMs * 1_000_000,
-          no_wait: true,
-        }),
-        inbox,
-      )
-      await new Promise((resolve) => setTimeout(resolve, Math.min(expiresMs, 50)))
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, expiresMs)
+        timer.unref?.()
+        settleEarly = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        void this.#client
+          .publish(
+            `$JS.API.CONSUMER.MSG.NEXT.${stream}.${durable}`,
+            JSON.stringify({
+              batch,
+              expires: expiresMs * 1_000_000,
+              no_wait: true,
+            }),
+            inbox,
+          )
+          .catch((error: unknown) => {
+            clearTimeout(timer)
+            reject(error instanceof Error ? error : new Error(String(error)))
+          })
+      })
     } finally {
       await this.#client.unsubscribe(sid).catch(() => undefined)
     }

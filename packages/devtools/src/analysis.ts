@@ -236,9 +236,10 @@ export function analyzeProject(options: StaticAnalysisOptions): StaticAnalysisRe
       else modProviderIds.push(pId)
       if (exportSet.has(sym)) modExportIds.push(pId)
 
-      const depIds = (parsed?.deps ?? []).map((depSym) => {
-        const ownerModule = providerToModule.get(depSym) ?? mod.name
-        return providerId(ownerModule, providersBySymbol.get(depSym)?.name ?? depSym)
+      const depIds = (parsed?.deps ?? []).flatMap((depSym) => {
+        const ownerModule = providerToModule.get(depSym)
+        if (ownerModule === undefined) return []
+        return [providerId(ownerModule, providersBySymbol.get(depSym)?.name ?? depSym)]
       })
 
       providerNodes.push({
@@ -289,7 +290,7 @@ export function analyzeProject(options: StaticAnalysisOptions): StaticAnalysisRe
         })
       }
 
-      for (const evSym of parsed?.consumedEvents ?? []) {
+      for (const evSym of new Set(parsed?.consumedEvents ?? [])) {
         const evName = eventsBySymbol.get(evSym)?.name ?? evSym
         const eId = eventId(evName)
         const existing = eventNodesMap.get(eId) ?? {
@@ -298,14 +299,19 @@ export function analyzeProject(options: StaticAnalysisOptions): StaticAnalysisRe
           producers: [],
           consumers: [],
         }
-        existing.consumers.push(pId)
+        if (!existing.consumers.includes(pId)) {
+          existing.consumers.push(pId)
+        }
         eventNodesMap.set(eId, existing)
-        edges.push({
-          id: `${pId}->${eId}`,
-          from: pId,
-          to: eId,
-          kind: "consumes",
-        })
+        const edgeId = `${pId}->${eId}`
+        if (!edges.some((edge) => edge.id === edgeId)) {
+          edges.push({
+            id: edgeId,
+            from: pId,
+            to: eId,
+            kind: "consumes",
+          })
+        }
       }
     }
 
