@@ -421,7 +421,7 @@ get<T>(token: Token<T>): Promise<T> {
     since: "1.4.0",
     removeIn: "2.0.0",
     use: "container.resolve(Token)",
-    docs: "https://latticejs.dev/guides/migration/2.0",
+    docs: "https://latticejs.avijits.in/docs/guides/quickstart",
   })
   return this.resolve(token)
 }
@@ -449,7 +449,7 @@ Sample output:
 ⚠ LATTICE_DEPRECATED  container.get() is deprecated since 1.4.0 and will be removed in 2.0.0.
                       Use container.resolve(Token) instead.
                       at src/users/user-service.ts:42:18
-                      https://latticejs.dev/guides/migration/2.0
+                      https://latticejs.avijits.in/docs/guides/quickstart
 ```
 
 ### 6.3 Active deprecations
@@ -517,48 +517,43 @@ Rules:
 
 ## 8. Publishing with provenance
 
-Every publish is signed and attested through npm provenance. This is not optional and there is no
-manual path.
+Every publish runs through GitHub Actions CI (`publish.yml` for tag-triggered npm publishing starting at `v0.1.0` per [ADR-0008](../adr/0008-unscoped-package-names.md), and `release.yml` for Changesets Version Packages PRs). Both `ci.yml` and `release.yml` also support manual `workflow_dispatch` triggers.
 
 ```yaml
-# .github/workflows/release.yml (excerpt)
+# .github/workflows/publish.yml (tag push v* or workflow_dispatch)
 permissions:
   contents: write
   id-token: write        # required for provenance
-  pull-requests: write
 
 jobs:
-  release:
+  publish:
     runs-on: ubuntu-latest
-    environment: npm-publish        # requires maintainer approval
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: ./.github/actions/setup
-      - run: pnpm turbo run build
-      - uses: changesets/action@v1
-        with:
-          publish: pnpm changeset publish
-          version: pnpm changeset version
+      - run: pnpm verify
+      - run: pnpm build
+      - run: pnpm -r --filter "./packages/*" --filter "./adapters/*" publish --access public --no-git-checks
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 ```
 
 Non-negotiables:
 
 - **No human ever runs `npm publish` for a `latticejs-*` package.** Publishing happens from
-  `release.yml` on `main` and nowhere else. A local publish produces an unattested tarball and is
-  treated as a security incident.
-- The npm token is a **granular automation token** scoped to the `@latticejs` org, stored in the
-  `npm-publish` GitHub environment, rotated every 90 days, with 2FA-for-write enforced on the org.
-- `id-token: write` plus `NPM_CONFIG_PROVENANCE=true` produce the Sigstore attestation linking each
-  tarball to this repo, this workflow and this commit. The npm page shows the provenance badge; the
-  release checklist verifies it for all seven packages.
+  GitHub Actions (`publish.yml` on `v*` tags / `workflow_dispatch`) and nowhere else. A local
+  publish produces an unattested tarball and is treated as a security incident.
+- The npm token (`NPM_TOKEN`) is an **automation token** authorized for the unscoped
+  `latticejs` and `latticejs-*` package names per [ADR-0008](../adr/0008-unscoped-package-names.md),
+  stored in GitHub Repository Actions secrets.
+- `id-token: write` produces the Sigstore attestation linking each tarball to this repo, this
+  workflow, and this commit.
 - Every package sets `"publishConfig": { "access": "public", "provenance": true }`.
 - `files` in each `package.json` is an allowlist — `dist`, `README.md`, `LICENSE`. Never `src`,
   never `tests`. A publish-time check fails if the tarball contains anything under `internal/`.
+- Documentation deployments live in `.github/workflows/deploy-docs.yml` (push to `main` touching
+  `docs/**` / `docs-site/**` or manual `workflow_dispatch`), deploying `docs-site/out/` to
+  Cloudflare Workers (`https://latticejs.avijits.in`).
 
 ---
 

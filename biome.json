@@ -13,6 +13,8 @@
       "!**/coverage",
       "!**/.turbo",
       "!**/.next",
+      "!**/out",
+      "!**/.wrangler",
       "!**/*.md",
       "!docs-site/package-lock.json",
       "!docs-site/public"

@@ -3,6 +3,8 @@ import { getPosts, getTags } from "@/lib/blog"
 import { getAllPages } from "@/lib/content"
 import { site } from "@/lib/site"
 
+export const dynamic = "force-static"
+
 /**
  * Every route, derived from the same content tree that generates them.
  *

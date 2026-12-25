@@ -40,7 +40,7 @@ export const capabilities: readonly Capability[] = [
   {
     icon: "cli",
     title: "Zero-dependency tooling",
-    body: "Eleven commands over the same graph — inspect routes, diff the shape of your app, emit OpenAPI, and generate `app.config.metadata.json` on every build.",
+    body: "Fifteen commands over the same graph — inspect routes, diff the shape of your app, emit OpenAPI and AsyncAPI, launch the Devtools UI, and build AOT manifests.",
     href: "/docs/packages/cli",
   },
   {
@@ -62,7 +62,11 @@ export const surfaces: readonly string[] = [
   "adapter-redis",
   "adapter-postgres",
   "adapter-fastify",
+  "adapter-express",
+  "adapter-bun",
   "adapter-nats",
+  "adapter-kafka",
+  "adapter-sqs",
 ]
 
 export interface CodeSample {

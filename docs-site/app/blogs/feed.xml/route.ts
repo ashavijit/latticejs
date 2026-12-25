@@ -1,6 +1,8 @@
 import { getPosts } from "@/lib/blog"
 import { site } from "@/lib/site"
 
+export const dynamic = "force-static"
+
 /**
  * Atom feed for the writing.
  *

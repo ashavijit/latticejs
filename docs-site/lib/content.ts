@@ -42,14 +42,16 @@ export const SECTIONS: readonly SectionConfig[] = [
   {
     slug: "packages",
     label: "Packages",
-    blurb: "Every published package, documented from the implementation.",
-    order: ["core", "http", "data", "events", "cli", "devtools"],
+    blurb: "Every published package and official adapter, documented from the implementation.",
+    order: ["core", "http", "data", "events", "cli", "devtools", "adapters"],
   },
   {
     slug: "guides",
     label: "Guides",
     blurb: "How the framework is built, tested, released and extended.",
     order: [
+      "QUICKSTART",
+      "EXAMPLES",
       "FRAMEWORK-GUIDE",
       "API-DESIGN",
       "CODEGUIDE",

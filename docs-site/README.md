@@ -73,5 +73,10 @@ outline, panel and washed backgrounds.
 
 ## Deployment
 
-Not deployed yet; the hosting target is an open decision. `npm run build` produces a
-standard Next.js build, and every documentation route is prerendered at build time.
+`npm run build` produces a static export under `docs-site/out/` (`output: "export"` in
+`next.config.mjs`), prerendering every documentation route, blog post, tag archive, RSS feed,
+sitemap, and OpenGraph image at build time.
+
+The site deploys automatically from `main` (and via manual `workflow_dispatch`) to Cloudflare
+Workers Static Assets via [`.github/workflows/deploy-docs.yml`](../.github/workflows/deploy-docs.yml)
+and [`docs-site/wrangler.jsonc`](wrangler.jsonc), serving `https://latticejs.avijits.in`.
