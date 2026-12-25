@@ -1,5 +1,12 @@
 # @latticejs/data
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [a5b173d]
+  - @latticejs/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

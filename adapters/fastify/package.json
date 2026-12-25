@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/adapter-fastify",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Fastify server adapter for @latticejs/http: run the Lattice pipeline on Fastify's HTTP server and ecosystem.",
   "type": "module",
   "license": "MIT",

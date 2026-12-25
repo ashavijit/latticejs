@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/adapter-nats",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "NATS adapter for @latticejs/events: cross-instance event fan-out over core NATS. Zero dependencies — speaks the NATS text protocol directly.",
   "type": "module",
   "license": "MIT",

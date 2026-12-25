@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/adapter-postgres",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "PostgreSQL driver for @latticejs/data, built on the battle-tested pg client: pooling, transactions through the shared engine, and a quoted-identifier CRUD repository.",
   "type": "module",
   "license": "MIT",

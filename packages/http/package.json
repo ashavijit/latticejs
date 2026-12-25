@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/http",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Radix router, controllers, request pipeline, built-in middleware and HTTP adapters.",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@latticejs/adapter-sqs",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "AWS SQS adapter for @latticejs/events: queue-backed event delivery and AWS SDK / LocalStack HTTP transport.",
   "type": "module",
   "license": "MIT",
