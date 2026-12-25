@@ -41,7 +41,7 @@ config failure. Check the phase table in `docs/packages/core.md` §8.4 and the c
 | `LATTICE_MODULE_NOT_IMPORTED` | The token is exported by another module, but the consumer does not import that module. Imports are not transitive. | Add the module to the consumer's `imports`. Re-export deliberately if you were relying on a transitive path. |
 | `LATTICE_DUPLICATE_PROVIDER` | The same token registered twice inside one module. | Register once. For an alias use `{ provide: A, useExisting: B }` — same instance, same scope. |
 | `LATTICE_UNMATCHED_CONDITION` | A conditional provider's `when` value matched no `cases` key and there is no `default`. | Set the env var to a known case, add the case, or add `default:`. Note every branch is validated even when inactive. |
-| `LATTICE_NO_SERVER_BOUND` | `app.listen()` with no HTTP plugin registered. | `pnpm add @latticejs/http`, then `Application.create(AppModule, { plugins: [http()] })`. |
+| `LATTICE_NO_SERVER_BOUND` | `app.listen()` with no HTTP plugin registered. | `pnpm add latticejs-http`, then `Application.create(AppModule, { plugins: [http()] })`. |
 | `LATTICE_CONFIG_INVALID` (exit 78) | Missing/invalid env at phase B1 — before the graph exists. | Fix every line the report lists; it reports **all** problems at once. `lattice doctor --config` prints the full expected environment. |
 | Provider resolves to `undefined` at runtime | An `@Optional()` injection whose token nobody provides. | Doctor emits a `hint`, not an error. Either provide it or handle `undefined` explicitly. |
 | doctor `di/unused-provider` | Registered, never injected, never exported. | Delete it, or export it if another module should consume it. Dead providers still cost bootstrap time. |
@@ -155,7 +155,7 @@ Programmatic confirmation in a regression test — every bug fix ships one:
 
 ```ts
 import { expect, it } from "vitest"
-import { loadGraph } from "@latticejs/devtools"
+import { loadGraph } from "latticejs-devtools"
 
 it("has no cycles and keeps InvoiceRepository internal", async () => {
   const loaded = await loadGraph({ file: "dist/graph.json" })

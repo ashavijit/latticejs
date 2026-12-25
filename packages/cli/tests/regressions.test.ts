@@ -14,7 +14,7 @@ import {
   stripAnsi,
   stripJsonComments,
   table,
-} from "@latticejs/cli"
+} from "latticejs-cli"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 const repo = fileURLToPath(new URL("../../..", import.meta.url))
@@ -88,7 +88,7 @@ describe("CLI parser, table, jsonc, new, generate regressions", () => {
       expect(appMod).toContain("headerResolver")
 
       const ctrl = readFileSync(join(nestedTarget, "src/users/users.controller.ts"), "utf8")
-      const httpImportMatches = ctrl.match(/from "@latticejs\/http"/g) ?? []
+      const httpImportMatches = ctrl.match(/from "latticejs-http"/g) ?? []
       expect(httpImportMatches).toHaveLength(1)
     } finally {
       rmSync(base, { recursive: true, force: true })

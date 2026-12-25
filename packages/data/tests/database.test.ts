@@ -9,7 +9,7 @@ import {
   redact,
   secret,
   UniqueViolation,
-} from "@latticejs/data"
+} from "latticejs-data"
 import { describe, expect, it, vi } from "vitest"
 
 interface User extends Row {
@@ -331,7 +331,7 @@ describe("secrets", () => {
 
 describe("database & config regressions", () => {
   it("releases connection when driver.begin() throws", async () => {
-    const { runTransaction } = await import("@latticejs/data")
+    const { runTransaction } = await import("latticejs-data")
     const release = vi.fn()
     const rollback = vi.fn()
 
@@ -425,7 +425,7 @@ describe("database & config regressions", () => {
       ),
     ).rejects.toThrowError(/read-only/)
 
-    let expiredTx: import("@latticejs/data").Transaction | undefined
+    let expiredTx: import("latticejs-data").Transaction | undefined
     await db.transaction(async (tx) => {
       expiredTx = tx
     })

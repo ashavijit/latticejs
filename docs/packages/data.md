@@ -1,7 +1,7 @@
-# @latticejs/data
+# latticejs-data
 
 Contracts (DTO), cache, database abstraction and configuration sources — one package, four
-subpaths: `@latticejs/data/dto`, `/cache`, `/database`, `/config` (root re-exports all).
+subpaths: `latticejs-data/dto`, `/cache`, `/database`, `/config` (root re-exports all).
 
 **Status:** Implemented and tested · **Written from the code, 2026-08-23** · Depends on core
 

@@ -31,11 +31,11 @@ Every section below exists to make one of those answerable.
 The in-memory `Map` goes away:
 
 ```bash
-npm install @latticejs/adapter-postgres
+npm install latticejs-adapter-postgres
 ```
 
 ```ts
-import { PostgresDatabase } from "@latticejs/adapter-postgres"
+import { PostgresDatabase } from "latticejs-adapter-postgres"
 
 const db = new PostgresDatabase({
   url: config.databaseUrl,

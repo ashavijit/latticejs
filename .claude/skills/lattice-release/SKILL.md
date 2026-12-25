@@ -24,7 +24,7 @@ The summary is user-facing changelog copy. Someone upgrading reads it to decide 
 
 ```md
 ---
-"@latticejs/core": minor
+"latticejs-core": minor
 ---
 
 Scope-widening errors now name the offending constructor parameter and its position, and the fix
@@ -33,7 +33,7 @@ line suggests the narrower scope. `LATTICE_SCOPE_WIDENING` is unchanged.
 
 ```md
 ---
-"@latticejs/core": patch
+"latticejs-core": patch
 ---
 
 Refactor container internals and clean up some types.
@@ -149,13 +149,13 @@ Publishing is not done until an outside-in install works. Run this for at least 
 any package whose `exports` map changed:
 
 ```bash
-npm view @latticejs/core@<version> version dist.tarball
+npm view latticejs-core@<version> version dist.tarball
 npm audit signatures                                     # provenance attestation present
 
 mkdir -p /tmp/lattice-verify && cd /tmp/lattice-verify && npm init -y
-npm i @latticejs/core@<version> @latticejs/http@<version>
-node -e "import('@latticejs/core').then(m => console.log(Object.keys(m).length))"   # ESM
-node -e "console.log(Object.keys(require('@latticejs/core')).length)"               # CJS
+npm i latticejs-core@<version> latticejs-http@<version>
+node -e "import('latticejs-core').then(m => console.log(Object.keys(m).length))"   # ESM
+node -e "console.log(Object.keys(require('latticejs-core')).length)"               # CJS
 npx tsc --noEmit --strict --module nodenext --moduleResolution nodenext probe.ts    # types resolve
 ```
 
@@ -176,7 +176,7 @@ npm packages are immutable and unpublishing breaks consumers' lockfiles. The ord
 
    ```bash
    for p in core http data events devtools cli; do
-     npm dist-tag add @latticejs/$p@<last-good> latest
+     npm dist-tag add latticejs-$p@<last-good> latest
    done
    npm dist-tag add latticejs@<last-good> latest
    ```
@@ -184,7 +184,7 @@ npm packages are immutable and unpublishing breaks consumers' lockfiles. The ord
 2. **Deprecate the bad version** so anyone pinning it sees why:
 
    ```bash
-   npm deprecate @latticejs/core@<bad> "Broken exports map; use <last-good> or <fixed>."
+   npm deprecate latticejs-core@<bad> "Broken exports map; use <last-good> or <fixed>."
    ```
 
 3. **Forward-fix.** Revert the offending commit on `main`, add a `patch` changeset that says what

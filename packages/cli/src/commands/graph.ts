@@ -1,12 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join } from "node:path"
-import { serializeGraph } from "@latticejs/core"
+import { serializeGraph } from "latticejs-core"
 import {
   filterGraphForDisplay,
   renderDevtoolsHtml,
   renderGraphDot,
   renderGraphMermaid,
-} from "@latticejs/devtools"
+} from "latticejs-devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"

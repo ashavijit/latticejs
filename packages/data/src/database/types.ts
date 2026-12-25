@@ -1,4 +1,4 @@
-import { token } from "@latticejs/core"
+import { token } from "latticejs-core"
 
 /** Isolation the caller asks the database for. */
 export type IsolationLevel =

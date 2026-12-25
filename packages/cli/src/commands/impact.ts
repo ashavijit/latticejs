@@ -1,4 +1,4 @@
-import { dependenciesOf, dependentsOf, moduleSurface } from "@latticejs/devtools"
+import { dependenciesOf, dependentsOf, moduleSurface } from "latticejs-devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"

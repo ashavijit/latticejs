@@ -1,7 +1,7 @@
 {
-  "name": "@latticejs/adapter-postgres",
-  "version": "2.0.0",
-  "description": "PostgreSQL driver for @latticejs/data, built on the battle-tested pg client: pooling, transactions through the shared engine, and a quoted-identifier CRUD repository.",
+  "name": "latticejs-adapter-postgres",
+  "version": "0.1.0",
+  "description": "PostgreSQL driver for latticejs-data, built on the battle-tested pg client: pooling, transactions through the shared engine, and a quoted-identifier CRUD repository.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -30,13 +30,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
-    "@latticejs/data": "workspace:^"
+    "latticejs-data": "workspace:^"
   },
   "devDependencies": {
-    "@latticejs/core": "workspace:*",
-    "@latticejs/data": "workspace:*",
-    "@latticejs/events": "workspace:*",
-    "@latticejs/http": "workspace:*",
+    "latticejs-core": "workspace:*",
+    "latticejs-data": "workspace:*",
+    "latticejs-events": "workspace:*",
+    "latticejs-http": "workspace:*",
     "tsup": "^8.3.5",
     "typescript": "^5.6.3",
     "@types/pg": "^8.11.10"

@@ -1,4 +1,4 @@
-import type { EventBus, EventInstance } from "@latticejs/events"
+import type { EventBus, EventInstance } from "latticejs-events"
 import { NatsClient, type NatsClientOptions } from "./client.js"
 
 export interface JetStreamStreamConfig {

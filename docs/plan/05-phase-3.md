@@ -73,8 +73,8 @@ packages/events/src/workflow/workflow-context.ts    ctx extensions for steps
 **Public API**
 
 ```ts
-import { workflow, step } from "@latticejs/events"
-import { dto, string, number, Infer } from "@latticejs/data/dto"
+import { workflow, step } from "latticejs-events"
+import { dto, string, number, Infer } from "latticejs-data/dto"
 
 const SignupInput = dto({ email: string().email(), plan: string() })
 
@@ -605,7 +605,7 @@ packages/events/src/queue/scheduler.ts              cron / interval producers
 **Public API**
 
 ```ts
-import { defineJob } from "@latticejs/events"
+import { defineJob } from "latticejs-events"
 
 export const ResizeAvatar = defineJob({
   name: "ResizeAvatar",
@@ -685,7 +685,7 @@ packages/http/src/ws/pipeline.ts                    reuse of the HTTP pipeline s
 **Public API**
 
 ```ts
-import { Gateway, OnMessage, Connection } from "@latticejs/http"
+import { Gateway, OnMessage, Connection } from "latticejs-http"
 
 @Gateway("/ws/chat")
 export class ChatGateway {
@@ -726,7 +726,7 @@ How it shares the model:
 | Context       | Same `ctx`. `ctx.request` is the upgrade request; `ctx.response` is absent (typed absent, per CANON §6). |
 | Graph         | `gateway:ChatGateway` node + `message:chat.send` nodes with their DTO schema ids — so OpenAPI's sibling, an AsyncAPI 3.0 document, is generated from the same data in phase 4. |
 | Backpressure  | Per-connection outbound buffer, default 1 MB; over budget the connection is closed with code 1013 and a `ws.backpressure_drop` metric. |
-| Rooms         | In-process by default; `@latticejs/adapter-redis` provides cross-node broadcast via pub/sub. |
+| Rooms         | In-process by default; `latticejs-adapter-redis` provides cross-node broadcast via pub/sub. |
 
 **Tests**
 
@@ -767,7 +767,7 @@ adapters/kafka/src/index.ts                         consumer groups, no reply
 **Public API**
 
 ```ts
-import { MessagePattern } from "@latticejs/core"
+import { MessagePattern } from "latticejs-core"
 
 @Injectable()
 export class BillingRpc {
@@ -827,7 +827,7 @@ packages/core/src/tenant/tenant-context.ts          ALS propagation
 **Public API**
 
 ```ts
-import { defineTenantResolver } from "@latticejs/core"
+import { defineTenantResolver } from "latticejs-core"
 
 export const TenantResolver = defineTenantResolver({
   name: "TenantResolver",

@@ -1,4 +1,4 @@
-import type { Correlation } from "@latticejs/core"
+import type { Correlation } from "latticejs-core"
 import { type NamedStage, named } from "../pipeline/stage.js"
 
 export interface RequestIdOptions {

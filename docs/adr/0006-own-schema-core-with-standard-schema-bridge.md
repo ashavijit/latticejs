@@ -1,13 +1,13 @@
 # 0006. Own Schema Core with a Standard Schema Bridge
 
-Ship a minimal first-party schema core in `@latticejs/data/dto` instead of depending on zod, and provide `fromStandardSchema()` so zod, valibot and arktype schemas work anywhere a DTO is accepted.
+Ship a minimal first-party schema core in `latticejs-data/dto` instead of depending on zod, and provide `fromStandardSchema()` so zod, valibot and arktype schemas work anywhere a DTO is accepted.
 
 **Status:** Accepted · **Owner:** core team · **Last updated:** 2026-08-22
 
 - **Status:** Accepted
 - **Date:** 2026-08-22
 - **Deciders:** core team
-- **Affects:** [CANON §8](../CANON.md), [CANON §2](../CANON.md), [CANON §16](../CANON.md), `@latticejs/data`, `@latticejs/http`, `@latticejs/events`
+- **Affects:** [CANON §8](../CANON.md), [CANON §2](../CANON.md), [CANON §16](../CANON.md), `latticejs-data`, `latticejs-http`, `latticejs-events`
 
 ## Context
 
@@ -39,7 +39,7 @@ reasons that is nonetheless the wrong call for a *framework*:
    domain object and producing the wire form, dropping fields the caller may not see, formatting
    dates, applying `@Exclude`-equivalent rules — is an output concern zod does not model. We would
    need a parallel system anyway, and then two representations to keep in sync.
-4. **`@latticejs/data` should stay dependency-free.** CANON §16 mandates zero runtime dependencies
+4. **`latticejs-data` should stay dependency-free.** CANON §16 mandates zero runtime dependencies
    for `core` and requires every dependency elsewhere to be justified. zod 3 is roughly 60 kB
    minified; it is a fine dependency for an application and a heavy one for a framework's second
    package, against a 100 ms cold-start budget.
@@ -57,11 +57,11 @@ Ship our own minimal schema core **and** accept any Standard Schema validator.
 
 ### 1. The first-party core
 
-`@latticejs/data/dto`, zero runtime dependencies, ~14 kB minified target for the full surface.
+`latticejs-data/dto`, zero runtime dependencies, ~14 kB minified target for the full surface.
 Deliberately small: primitives, containers, a fixed set of refinements, and the four outputs.
 
 ```ts
-import { dto, string, number, email, uuid, date, array, object, type Infer } from "@latticejs/data/dto"
+import { dto, string, number, email, uuid, date, array, object, type Infer } from "latticejs-data/dto"
 
 export const CreateUserDTO = dto({
   name: string().min(2).max(64),
@@ -124,8 +124,8 @@ Anywhere a DTO is accepted, a Standard Schema validator is accepted:
 
 ```ts
 import { z } from "zod"
-import { fromStandardSchema } from "@latticejs/data/dto"
-import { Controller, Post } from "@latticejs/http"
+import { fromStandardSchema } from "latticejs-data/dto"
+import { Controller, Post } from "latticejs-http"
 
 const CreateUser = z.object({ name: z.string().min(2), email: z.string().email() })
 
@@ -179,7 +179,7 @@ is for schemas a team already owns, for validation that our core deliberately do
 
 ### Positive
 
-- **`@latticejs/data` keeps zero runtime dependencies**, so the minimum viable install
+- **`latticejs-data` keeps zero runtime dependencies**, so the minimum viable install
   (`core` + `http`, which pulls `data`) has an empty third-party closure. This is the main lever on
   the 100 ms cold-start budget (CANON §16).
 - **OpenAPI and JSON Schema generation are built on a stable structure we own.** No breakage from
@@ -232,7 +232,7 @@ is for schemas a team already owns, for validation that our core deliberately do
 
 ### A. Depend on zod
 
-Make `zod` a dependency (or peer dependency) of `@latticejs/data` and build DTOs as a thin wrapper.
+Make `zod` a dependency (or peer dependency) of `latticejs-data` and build DTOs as a thin wrapper.
 
 **Why rejected:** three specific failures. (1) It couples our majors to zod's — the zod 3 → 4
 `_def` churn would have forced a LatticeJS major for a change users did not ask for. (2) OpenAPI,

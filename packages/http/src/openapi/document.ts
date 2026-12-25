@@ -1,4 +1,4 @@
-import { type AnySchema, isDto, type JsonSchema } from "@latticejs/data"
+import { type AnySchema, isDto, type JsonSchema } from "latticejs-data"
 import { isBodyless } from "../http/status.js"
 import type { CompiledRoute } from "../router/router.js"
 
@@ -31,7 +31,7 @@ function registry(): Registry {
  *
  * Keyed through a `Symbol.for` global so the CLI — which must not import this package
  * statically — can read the document off a graph produced by the application's own copy of
- * `@latticejs/http`, even when two copies of the package are loaded.
+ * `latticejs-http`, even when two copies of the package are loaded.
  */
 export function storeOpenApiDocument(graph: object, document: OpenApiDocument): void {
   registry().set(graph, document)

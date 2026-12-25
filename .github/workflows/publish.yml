@@ -1,0 +1,65 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional npm dist-tag (e.g. latest, alpha, next)"
+        required: false
+        default: "latest"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    name: Verify, Build & Publish to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Check npm auth token
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN secret is not configured. Add NPM_TOKEN in GitHub Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify (lint, typecheck, tests)
+        run: pnpm verify
+
+      - name: Build packages & adapters
+        run: pnpm build
+
+      - name: Publish packages and adapters to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          DIST_TAG="${{ github.event.inputs.tag || 'latest' }}"
+          pnpm -r --filter "./packages/*" --filter "./adapters/*" publish --access public --no-git-checks --tag "$DIST_TAG"
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

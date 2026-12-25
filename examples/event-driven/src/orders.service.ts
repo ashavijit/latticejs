@@ -3,7 +3,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
   token,
-} from "@latticejs/core"
+} from "latticejs-core"
 import {
   DATABASE,
   type Database,
@@ -11,7 +11,7 @@ import {
   MemoryRepository,
   type Repository,
   type Row,
-} from "@latticejs/data"
+} from "latticejs-data"
 import {
   defineWorkflow,
   EVENT_BUS,
@@ -21,8 +21,8 @@ import {
   OnEvent,
   Outbox,
   type OutboxRecord,
-} from "@latticejs/events"
-import { defineSocket, SOCKETS, type SocketServer } from "@latticejs/http"
+} from "latticejs-events"
+import { defineSocket, SOCKETS, type SocketServer } from "latticejs-http"
 import { OrderCompensated, OrderFulfilled, OrderPlaced, SendReceiptQueue } from "./contracts.js"
 
 export interface OrderRecord extends Row {

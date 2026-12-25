@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { createServer, type Server, type Socket } from "node:net"
-import { asNumber, asString, RespDecoder, type RespValue } from "@latticejs/adapter-redis"
+import { asNumber, asString, RespDecoder, type RespValue } from "latticejs-adapter-redis"
 
 /**
  * A miniature Redis speaking real RESP over real sockets, implementing exactly the commands

@@ -1,4 +1,4 @@
-import { Injectable } from "@latticejs/core"
+import { Injectable } from "latticejs-core"
 import {
   DATABASE,
   type Database,
@@ -6,7 +6,7 @@ import {
   MemoryRepository,
   type Repository,
   type Row,
-} from "@latticejs/data"
+} from "latticejs-data"
 
 export interface UserRecord extends Row {
   id: string

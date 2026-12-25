@@ -1,4 +1,4 @@
-# @latticejs/devtools
+# latticejs-devtools
 
 Architecture tooling over the Application Graph: advisory doctor rules, structural graph
 diffing, and query helpers. Everything works on the plain graph JSON — a live
@@ -27,7 +27,7 @@ crash:
 | `unused-export` | info | A module exports a provider nothing imports |
 
 ```ts
-import { runDoctor } from "@latticejs/devtools"
+import { runDoctor } from "latticejs-devtools"
 
 const { graph } = await Application.inspect(AppModule)
 const findings = runDoctor(graph, {
@@ -39,8 +39,8 @@ const findings = runDoctor(graph, {
 ## Graph diff — what did this PR do to the app's shape?
 
 ```ts
-import { diffGraphs } from "@latticejs/devtools"
-import { parseGraph } from "@latticejs/core"
+import { diffGraphs } from "latticejs-devtools"
+import { parseGraph } from "latticejs-core"
 
 const diff = diffGraphs(parseGraph(baselineJson), currentGraph)
 // { added: ["route:POST /orders"], removed: [], changed: [{ id: "module:billing", ... }], clean: false }

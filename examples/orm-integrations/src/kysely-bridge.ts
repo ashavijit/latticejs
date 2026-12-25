@@ -1,4 +1,3 @@
-import type { Transaction } from "@latticejs/data"
 import {
   type CompiledQuery,
   DummyDriver,
@@ -7,6 +6,7 @@ import {
   PostgresIntrospector,
   PostgresQueryCompiler,
 } from "kysely"
+import type { Transaction } from "latticejs-data"
 
 export interface OrmDatabaseSchema {
   orders: {

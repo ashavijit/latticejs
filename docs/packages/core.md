@@ -1,4 +1,4 @@
-# @latticejs/core
+# latticejs-core
 
 The runtime: Application, five-scope DI, modules with enforced visibility, the Application
 Graph, lifecycle, configuration, errors, logging, context and multi-tenancy.

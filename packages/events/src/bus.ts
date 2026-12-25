@@ -1,4 +1,4 @@
-import type { Logger } from "@latticejs/core"
+import type { Logger } from "latticejs-core"
 import type { AnyEventDefinition, EventInstance } from "./event.js"
 import { type ResolvedRetry, type RetryOptions, resolveRetry } from "./retry.js"
 

@@ -63,8 +63,8 @@ at 3am.
 ## 3. The smallest server that works
 
 ```ts
-import { Application, Module } from "@latticejs/core"
-import { HttpModule, routes } from "@latticejs/http"
+import { Application, Module } from "latticejs-core"
+import { HttpModule, routes } from "latticejs-http"
 
 const api = routes("/bookmarks").get("/", () => [{ id: "1", url: "https://example.com" }])
 
@@ -98,7 +98,7 @@ Handlers should not contain business logic. They translate HTTP into a call and 
 HTTP; everything in between belongs somewhere testable without a socket.
 
 ```ts
-import { Injectable } from "@latticejs/core"
+import { Injectable } from "latticejs-core"
 
 @Injectable()
 export class BookmarkService {
@@ -167,7 +167,7 @@ types.
 ## 8. The first controller
 
 ```ts
-import { Controller, Get } from "@latticejs/http"
+import { Controller, Get } from "latticejs-http"
 
 @Controller("/bookmarks")
 export class BookmarkController {
@@ -216,7 +216,7 @@ Here is where the framework starts earning its place. Declare the shape of a req
 response once:
 
 ```ts
-import { dto, string, url, iso } from "@latticejs/data"
+import { dto, string, url, iso } from "latticejs-data"
 
 export const CreateBookmark = dto(
   { url: url(), title: string().min(1).max(200), tags: string().array().optional() },
@@ -286,7 +286,7 @@ This is the cheapest data-exposure prevention you will ever deploy. The day some
 ## 15. Errors as values
 
 ```ts
-import { BadRequest, Conflict, NotFound } from "@latticejs/http"
+import { BadRequest, Conflict, NotFound } from "latticejs-http"
 
 if (existing !== undefined) throw new Conflict("That URL is already bookmarked.")
 ```
@@ -450,7 +450,7 @@ description of your API to keep in sync, because there is no second description.
 ## 27. Testing against a real server
 
 ```ts
-import { createTestServer } from "@latticejs/http"
+import { createTestServer } from "latticejs-http"
 
 const server = await createTestServer(AppModule, {
   overrides: [{ provide: BookmarkService, useValue: new FakeBookmarks() }],

@@ -28,7 +28,7 @@ imports the implementation:
 
 ```ts
 // src/modules/billing/invoice-gateway.ts
-import { token } from "@latticejs/core"
+import { token } from "latticejs-core"
 
 export interface InvoiceGateway {
   send(invoiceId: string): Promise<void>
@@ -66,7 +66,7 @@ Both forms produce an identical `ProviderNode`. Pick the one the surrounding mod
 
 ```ts
 // src/modules/billing/invoice-service.ts
-import { Inject, Injectable, Scope } from "@latticejs/core"
+import { Inject, Injectable, Scope } from "latticejs-core"
 import { CLOCK, type Clock } from "../../platform/clock.js"
 import { InvoiceRepository } from "./invoice-repository.js"
 
@@ -102,7 +102,7 @@ export class InvoiceService {
 
 ```ts
 // src/modules/billing/invoice-service.ts
-import { defineService, Scope } from "@latticejs/core"
+import { defineService, Scope } from "latticejs-core"
 import { CLOCK } from "../../platform/clock.js"
 import { InvoiceRepository } from "./invoice-repository.js"
 
@@ -130,7 +130,7 @@ Add it to `providers`. If it is bound to a symbol token, use the explicit provid
 
 ```ts
 // src/modules/billing/billing-module.ts
-import { defineModule } from "@latticejs/core"
+import { defineModule } from "latticejs-core"
 import { INVOICE_GATEWAY } from "./invoice-gateway.js"
 import { HttpInvoiceGateway } from "./http-invoice-gateway.js"
 import { InvoiceRepository } from "./invoice-repository.js"
@@ -225,7 +225,7 @@ Add all three to the owning package's `test/` directory:
 
 ```ts
 import { expect, it } from "vitest"
-import { createTestApp, override } from "@latticejs/core/testing"
+import { createTestApp, override } from "latticejs-core/testing"
 import { BillingModule } from "../src/modules/billing/billing-module.js"
 import { InvoiceService } from "../src/modules/billing/invoice-service.js"
 import { CLOCK } from "../src/platform/clock.js"

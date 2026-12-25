@@ -375,7 +375,7 @@ perfectly in tests and corrupts data under load.
 
 The same reasoning produces opposite answers because the protocols are different sizes. A
 hand-rolled Postgres driver would be a permanent liability pretending to be a feature; the
-zero-dependency rule applies to `@latticejs/core`, and adapters exist precisely so that
+zero-dependency rule applies to `latticejs-core`, and adapters exist precisely so that
 justified dependencies live at the edge.
 
 ### WebSocket specifics

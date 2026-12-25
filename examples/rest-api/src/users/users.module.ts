@@ -1,4 +1,4 @@
-import { Module } from "@latticejs/core"
+import { Module } from "latticejs-core"
 import { UsersController } from "./users.controller.js"
 import { UsersService } from "./users.service.js"
 

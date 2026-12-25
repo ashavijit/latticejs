@@ -13,9 +13,9 @@ Work packages that take LatticeJS from "a DI + HTTP framework" to "a runtime you
 
 ## Scope
 
-Phase 2 delivers `@latticejs/events`, the `database` and `cache` areas of `@latticejs/data`,
-OpenAPI 3.1 generation in `@latticejs/http`, the testing kit (as subpath exports, not a seventh
-package), and the observability + health subsystems in `@latticejs/devtools`.
+Phase 2 delivers `latticejs-events`, the `database` and `cache` areas of `latticejs-data`,
+OpenAPI 3.1 generation in `latticejs-http`, the testing kit (as subpath exports, not a seventh
+package), and the observability + health subsystems in `latticejs-devtools`.
 
 Everything here obeys [CANON](../CANON.md) §2 (six packages), §3 (the graph is the IR) and §4
 (dual authoring API). Nothing in phase 2 introduces a new npm package, a new CLI command, or a
@@ -72,8 +72,8 @@ packages/events/src/index.ts
 **Public API**
 
 ```ts
-import { event } from "@latticejs/events"
-import { string, email, Infer } from "@latticejs/data/dto"
+import { event } from "latticejs-events"
+import { string, email, Infer } from "latticejs-data/dto"
 
 export const UserCreated = event("UserCreated", {
   userId: string().uuid(),
@@ -226,8 +226,8 @@ packages/events/src/handler/handler-options.ts     shared option type
 
 ```ts
 // Class-based
-import { Injectable, Inject } from "@latticejs/core"
-import { OnEvent } from "@latticejs/events"
+import { Injectable, Inject } from "latticejs-core"
+import { OnEvent } from "latticejs-events"
 
 @Injectable()
 export class SendWelcomeEmail {
@@ -240,7 +240,7 @@ export class SendWelcomeEmail {
 }
 
 // Declarative
-import { defineHandler } from "@latticejs/events"
+import { defineHandler } from "latticejs-events"
 
 export const SendWelcomeEmail = defineHandler({
   name: "SendWelcomeEmail",
@@ -364,7 +364,7 @@ throws an `AppError` with `retryable = false`.
 
 ### P2-05 · Cache manager and adapter interface
 
-**Goal** — One `Cache` API in `@latticejs/data/cache` with a **stampede-safe `getOrSet`**, a
+**Goal** — One `Cache` API in `latticejs-data/cache` with a **stampede-safe `getOrSet`**, a
 tiny adapter surface, and tags for group invalidation.
 
 **Files**
@@ -381,7 +381,7 @@ packages/data/src/cache/tags.ts                    tag index
 **Public API**
 
 ```ts
-import { Cache } from "@latticejs/data/cache"
+import { Cache } from "latticejs-data/cache"
 
 interface Cache {
   get<T>(key: string): Promise<T | undefined>
@@ -439,7 +439,7 @@ type CacheEntry = { value: unknown; storedAt: number; expiresAt: number; tags: s
 ```
 
 Built-in adapter: in-process LRU, default 50 MB / 100 000 entries, `approxSize()` used for
-eviction. `@latticejs/adapter-redis` implements the same nine methods; lock release is a Lua
+eviction. `latticejs-adapter-redis` implements the same nine methods; lock release is a Lua
 compare-and-delete on the token.
 
 **Tests**
@@ -572,10 +572,10 @@ export const UsersModule = defineModule({
 
 | Library | Adapter package                | How `begin()` maps                                         | Caveat we document |
 | ------- | ------------------------------ | ---------------------------------------------------------- | ------------------ |
-| Drizzle | `@latticejs/adapter-drizzle`   | `db.transaction(cb)` bridged to a handle via a deferred promise | Rollback must go through `handle.rollback()`; throwing inside your own nested `db.transaction` bypasses our hooks |
-| Kysely  | `@latticejs/adapter-kysely`    | `db.startTransaction().execute()` — native handle, cleanest fit | none material |
-| Prisma  | `@latticejs/adapter-prisma`    | `$transaction(cb)` bridged the same way as Drizzle          | Prisma's interactive-transaction timeout (default 5 s) caps `BeginOptions.timeout`; we surface it as `DB_TRANSACTION_TIMEOUT` instead of a Prisma error |
-| Raw `pg`| `@latticejs/adapter-postgres`  | `BEGIN` / `SAVEPOINT` directly                              | none |
+| Drizzle | `latticejs-adapter-drizzle`   | `db.transaction(cb)` bridged to a handle via a deferred promise | Rollback must go through `handle.rollback()`; throwing inside your own nested `db.transaction` bypasses our hooks |
+| Kysely  | `latticejs-adapter-kysely`    | `db.startTransaction().execute()` — native handle, cleanest fit | none material |
+| Prisma  | `latticejs-adapter-prisma`    | `$transaction(cb)` bridged the same way as Drizzle          | Prisma's interactive-transaction timeout (default 5 s) caps `BeginOptions.timeout`; we surface it as `DB_TRANSACTION_TIMEOUT` instead of a Prisma error |
+| Raw `pg`| `latticejs-adapter-postgres`  | `BEGIN` / `SAVEPOINT` directly                              | none |
 
 The deferred-promise bridge (used for callback-scoped APIs) is one file,
 `adapters/*/src/callback-transaction-bridge.ts`, shared in shape across adapters and covered by
@@ -625,7 +625,7 @@ packages/http/src/openapi/document-options.ts
 **Public API**
 
 ```ts
-import { generateOpenApi } from "@latticejs/http/openapi"
+import { generateOpenApi } from "latticejs-http/openapi"
 
 const doc = generateOpenApi(app.graph, {
   info: { title: "Users API", version: "1.4.0" },
@@ -694,13 +694,13 @@ adapters/swagger-ui/src/assets.ts                  vendored dist, base64-inlined
 adapters/swagger-ui/src/routes.ts                  RouteNode contributions
 ```
 
-Published as `@latticejs/plugin-swagger-ui`, versioned independently, living in `adapters/` per
+Published as `latticejs-plugin-swagger-ui`, versioned independently, living in `adapters/` per
 CANON §2 ("everything else is an adapter or a plugin"). It is **not** in the six.
 
 **Public API**
 
 ```ts
-import { swaggerUi } from "@latticejs/plugin-swagger-ui"
+import { swaggerUi } from "latticejs-plugin-swagger-ui"
 
 app.use(
   swaggerUi({
@@ -737,8 +737,8 @@ Assets are vendored and inlined so there is no network dependency and no CSP exe
 ### P2-09 · Testing kit (`createTestApp`, module overrides)
 
 **Goal** — Fast, isolated, honest tests. The testing kit ships as **subpath exports of the
-existing packages** — `@latticejs/core/testing`, `@latticejs/http/testing`,
-`@latticejs/data/testing`, `@latticejs/events/testing`. No seventh package (CANON §2).
+existing packages** — `latticejs-core/testing`, `latticejs-http/testing`,
+`latticejs-data/testing`, `latticejs-events/testing`. No seventh package (CANON §2).
 
 **Files**
 
@@ -756,9 +756,9 @@ packages/data/src/testing/transaction-rollback.ts
 **Public API**
 
 ```ts
-import { createTestApp, override } from "@latticejs/core/testing"
-import { httpTestClient } from "@latticejs/http/testing"
-import { eventRecorder } from "@latticejs/events/testing"
+import { createTestApp, override } from "latticejs-core/testing"
+import { httpTestClient } from "latticejs-http/testing"
+import { eventRecorder } from "latticejs-events/testing"
 
 const app = await createTestApp(AppModule, {
   overrides: [
@@ -804,7 +804,7 @@ Rules that make this a kit rather than a helper:
 - `withRequestContext` builds a real Request-scoped container so Request-scoped providers are
   exercised, not stubbed.
 
-`@latticejs/data/testing` supplies:
+`latticejs-data/testing` supplies:
 
 | Utility                      | What it does                                                              |
 | ---------------------------- | ------------------------------------------------------------------------- |
@@ -813,7 +813,7 @@ Rules that make this a kit rather than a helper:
 | `rollbackTransaction(db)`    | Wraps each test in a transaction that always rolls back — real DB, no cleanup |
 | `expectSchema(dto).toAccept()` / `.toReject()` | DTO assertion helpers with readable diffs                |
 
-`@latticejs/core/testing` also exports `expectGraph(app).toMatchSnapshot()` and
+`latticejs-core/testing` also exports `expectGraph(app).toMatchSnapshot()` and
 `expectGraphsEqual(a, b)` — the second is what enforces CANON §4's dual-API equivalence across
 every feature, and every phase-2 package must add cases to it.
 
@@ -853,7 +853,7 @@ packages/devtools/src/otel/semantic-conventions.ts
 packages/devtools/src/otel/hooks.ts                 the seam other packages publish into
 ```
 
-`@latticejs/devtools` may only import `@latticejs/core` (CANON §2 dependency rules). So the
+`latticejs-devtools` may only import `latticejs-core` (CANON §2 dependency rules). So the
 instrumentation seam is a **core-level hook registry**: `core` exposes
 `instrumentation.on("db.query" | "cache.get" | "event.publish" | "http.request", handler)`, the
 `http`/`data`/`events` packages emit into it with plain objects, and devtools subscribes. No
@@ -899,7 +899,7 @@ claim.
 - Trace continuity across publish → handle, including after a retry (new span, same trace).
 - `exporter: "none"` adds < 1 % overhead (benchmark gate).
 - Observability enabled adds < 4 % HTTP overhead (benchmark gate, CANON §16 adjacent).
-- No `@opentelemetry/*` import is reachable from `@latticejs/core` — enforced by the dependency
+- No `@opentelemetry/*` import is reachable from `latticejs-core` — enforced by the dependency
   lint rule.
 
 **Depends on** — P2-02, P2-05, P2-06; phase 1 context.
@@ -1011,7 +1011,7 @@ packages/devtools/src/health/aggregate.ts
 **Public API**
 
 ```ts
-import { Health } from "@latticejs/devtools"
+import { Health } from "latticejs-devtools"
 
 health.register("postgres", {
   type: "readiness",
@@ -1071,7 +1071,7 @@ is degraded or a non-critical check is unhealthy; otherwise `healthy`. Checks ru
 `Promise.allSettled`; a timeout counts as `unhealthy` with `detail: { reason: "timeout" }`.
 `interval`-based checks are polled in the background so `/health/ready` stays O(1) under load.
 
-Adapters register their own checks: installing `@latticejs/adapter-postgres` registers
+Adapters register their own checks: installing `latticejs-adapter-postgres` registers
 `postgres` automatically. `lattice doctor` rule `LTC013 missing-health-check` fires when an
 adapter is present with no check registered.
 
@@ -1159,7 +1159,7 @@ weeks with three people.
 
 ## Phase 2 exit checklist
 
-- [ ] `@latticejs/events` published with in-memory transport; the transport conformance suite has
+- [ ] `latticejs-events` published with in-memory transport; the transport conformance suite has
       24 passing assertions and is imported by at least one external adapter (`adapter-redis`).
 - [ ] `@OnEvent` and `defineHandler` produce byte-identical `graph.json` for the same app —
       asserted by `expectGraphsEqual` in CI.
@@ -1173,7 +1173,7 @@ weeks with three people.
       table for Drizzle, Prisma, Kysely and raw `pg`.
 - [ ] `generateOpenApi(graph)` produces a document that validates against the OpenAPI 3.1
       meta-schema, is byte-stable across runs, and works from `dist/graph.json` alone.
-- [ ] `@latticejs/plugin-swagger-ui` serves `/docs` offline on all four HTTP adapters.
+- [ ] `latticejs-plugin-swagger-ui` serves `/docs` offline on all four HTTP adapters.
 - [ ] `createTestApp()` boots the rest-api example in < 40 ms with `listen: false`; overrides are
       applied before graph validation; unknown-token overrides throw.
 - [ ] `app.enableObservability()` yields one continuous trace across HTTP → publish → handle → DB,
@@ -1184,7 +1184,7 @@ weeks with three people.
       graceful-shutdown readiness flip.
 - [ ] Coverage: `data` ≥ 90 % lines, `events` ≥ 80 %, `devtools` ≥ 80 % (CANON §16).
 - [ ] Cold start for the rest-api example still < 100 ms with events, cache, DB and health enabled.
-- [ ] `@latticejs/devtools` still imports nothing but `@latticejs/core` — dependency lint green.
+- [ ] `latticejs-devtools` still imports nothing but `latticejs-core` — dependency lint green.
 - [ ] Docs site live, five guides published, all samples type-check, all relative links resolve.
 - [ ] Changesets present for every public API addition (CANON §16).
 

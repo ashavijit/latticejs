@@ -25,7 +25,7 @@ import {
   tenantProvider,
   token,
   validateGraph,
-} from "@latticejs/core"
+} from "latticejs-core"
 import { describe, expect, it } from "vitest"
 
 describe("core graph & DI regressions", () => {

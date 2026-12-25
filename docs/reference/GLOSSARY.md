@@ -20,7 +20,7 @@ bootstrap and **frozen** before the first provider is constructed.
 
 Everything downstream reads this one structure — the container wires from it, the router
 compiles from it, OpenAPI is assembled from it, `lattice graph` renders it, and
-`@latticejs/devtools` audits it. The rule that keeps this honest: *if a feature cannot be
+`latticejs-devtools` audits it. The rule that keeps this honest: *if a feature cannot be
 represented as nodes and edges, it is not a framework feature yet.*
 
 ```ts
@@ -216,9 +216,9 @@ every registered transport; `close()` drains them in reverse.
 ### Adapter
 
 The server implementation underneath a transport. `NodeHttpAdapter` is the default;
-`@latticejs/adapter-fastify` swaps in Fastify without the pipeline above it noticing.
+`latticejs-adapter-fastify` swaps in Fastify without the pipeline above it noticing.
 Adapters live in `adapters/` rather than in the six packages, which is what allows them to
-carry dependencies (`pg`, `fastify`) that `@latticejs/core` never could.
+carry dependencies (`pg`, `fastify`) that `latticejs-core` never could.
 
 ### Context
 
@@ -314,7 +314,7 @@ return synchronously, which preserves a fast path for stages that do no async wo
 
 ### Batteries-included middleware
 
-The eleven stages shipped in `@latticejs/http`: request id, request logger, security
+The eleven stages shipped in `latticejs-http`: request id, request logger, security
 headers, CORS, body parser, cookies, compression, ETag, rate limit, timeout, and static
 files. They are configured through `HttpModule.forRoot()` rather than assembled by hand,
 and each can be switched off with `false`.

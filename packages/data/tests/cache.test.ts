@@ -6,7 +6,7 @@ import {
   Module,
   Scope,
   TenancyModule,
-} from "@latticejs/core"
+} from "latticejs-core"
 import {
   CACHE,
   CacheManager,
@@ -14,7 +14,7 @@ import {
   createTestCache,
   MemoryCacheAdapter,
   TENANT_CACHE,
-} from "@latticejs/data"
+} from "latticejs-data"
 import { describe, expect, it, vi } from "vitest"
 
 const BOOT = { silent: true, shutdownHooks: false } as const

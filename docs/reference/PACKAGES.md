@@ -34,7 +34,7 @@ declares its allowed imports in `biome.json`, and CI fails the build on a violat
 
 ---
 
-## `@latticejs/core`
+## `latticejs-core`
 
 **Means:** the application itself — everything true of a Lattice program regardless of how
 work arrives at it.
@@ -55,7 +55,7 @@ started and closed.
 
 ---
 
-## `@latticejs/http`
+## `latticejs-http`
 
 **Means:** HTTP as one way work arrives.
 
@@ -77,7 +77,7 @@ adapter's test suite against Fastify.
 
 ---
 
-## `@latticejs/data`
+## `latticejs-data`
 
 **Means:** the shape of data and the systems that store it.
 
@@ -106,7 +106,7 @@ zod keeps using zod without the framework depending on it.
 
 ---
 
-## `@latticejs/events`
+## `latticejs-events`
 
 **Means:** work that happens because something happened — asynchronously, durably, and
 possibly much later.
@@ -128,7 +128,7 @@ has.
 
 ---
 
-## `@latticejs/cli`
+## `latticejs-cli`
 
 **Means:** the framework's own tooling, operating on the graph.
 
@@ -148,7 +148,7 @@ against a live application and against a graph serialized by another build.
 
 ---
 
-## `@latticejs/devtools`
+## `latticejs-devtools`
 
 **Means:** analysis *of* an application rather than participation *in* one.
 

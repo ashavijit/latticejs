@@ -16,8 +16,8 @@ The ordered, file-level work programme that takes LatticeJS from an empty monore
 Everything below exists to make this program, taken verbatim from [CANON §17](../CANON.md#17-phasing), run correctly, fast, and with a graph behind it.
 
 ```ts
-import { Application, Injectable, Inject, Module } from "@latticejs/core"
-import { Controller, Get } from "@latticejs/http"
+import { Application, Injectable, Inject, Module } from "latticejs-core"
+import { Controller, Get } from "latticejs-http"
 
 @Injectable() class UserService { findAll() { return [{ id: 1, name: "Avijit" }] } }
 
@@ -58,8 +58,8 @@ And the four acceptance clauses that make it real:
 The decorator-free equivalent that must produce the same bytes:
 
 ```ts
-import { Application, defineModule, defineService } from "@latticejs/core"
-import { defineController, route } from "@latticejs/http"
+import { Application, defineModule, defineService } from "latticejs-core"
+import { defineController, route } from "latticejs-http"
 
 const UserService = defineService({
   name: "UserService",
@@ -91,7 +91,7 @@ await app.listen(3000)
 
 ## 2. Scope boundary for Phase 1
 
-**In:** `@latticejs/core`, `@latticejs/http`, `@latticejs/data` (dto + config subpaths only), `@latticejs/cli`, a minimal `@latticejs/devtools` (graph/routes/doctor readers), and the `latticejs` meta-package.
+**In:** `latticejs-core`, `latticejs-http`, `latticejs-data` (dto + config subpaths only), `latticejs-cli`, a minimal `latticejs-devtools` (graph/routes/doctor readers), and the `latticejs` meta-package.
 
 **Out:** events, cache, database abstraction, OpenAPI, testing kit, observability, health, workflows, outbox, tenant resolution, devtools UI. See [§8 — what we deliberately stub](#8--what-we-deliberately-stub-in-phase-1) and [Phase 2 plan](./04-phase-2-platform.md).
 
@@ -195,7 +195,7 @@ Custom lint rules (ESLint, in `tools/eslint-rules/`):
 
 Tests:
 
-- [ ] `scripts/__tests__/check-deps.test.ts` — a fixture where `core` imports `@latticejs/http` fails with exit code 1 and names the file and line
+- [ ] `scripts/__tests__/check-deps.test.ts` — a fixture where `core` imports `latticejs-http` fails with exit code 1 and names the file and line
 - [ ] `scripts/__tests__/check-file-names.test.ts` — `PascalCase.ts` fixture fails
 - [ ] CI itself is the test for the rest: a PR that adds `any` to a public signature must go red.
 
@@ -849,7 +849,7 @@ Files (`packages/core/src/application/`):
 - [ ] `application.ts` — the `Application` class
 - [ ] `bootstrap.ts` — the step-by-step startup implementation (steps 1–9 of P1-09)
 - [ ] `application-options.ts` — the options type and defaults
-- [ ] `listener-registry.ts` — the seam by which `@latticejs/http` attaches without core importing it
+- [ ] `listener-registry.ts` — the seam by which `latticejs-http` attaches without core importing it
 
 Public API:
 
@@ -890,7 +890,7 @@ export interface ApplicationListener {
 export function registerListener(listener: ApplicationListener): void
 ```
 
-`@latticejs/http` calls `registerListener()` on import of its own entry point. `app.listen()` with no registered listener throws a diagnostic that says: *"No HTTP listener is registered. Install @latticejs/http and import Controller/defineController from it."* Core keeps zero internal imports, as [CANON §2](../CANON.md#dependency-rules-enforced-in-ci) requires.
+`latticejs-http` calls `registerListener()` on import of its own entry point. `app.listen()` with no registered listener throws a diagnostic that says: *"No HTTP listener is registered. Install latticejs-http and import Controller/defineController from it."* Core keeps zero internal imports, as [CANON §2](../CANON.md#dependency-rules-enforced-in-ci) requires.
 
 Tests (`packages/core/test/application/`):
 
@@ -1008,7 +1008,7 @@ Tests (`packages/data/test/dto/`):
 
 **Size:** M · **Depends on:** P1-11
 
-Split across two packages, as [CANON §2](../CANON.md#2-package-boundary--exactly-six-public-packages) requires: core owns the runtime registry and the `CONFIG` token; `@latticejs/data/config` owns the authoring helpers, which are built on DTO.
+Split across two packages, as [CANON §2](../CANON.md#2-package-boundary--exactly-six-public-packages) requires: core owns the runtime registry and the `CONFIG` token; `latticejs-data/config` owns the authoring helpers, which are built on DTO.
 
 Files (`packages/core/src/config/`):
 
@@ -1743,7 +1743,7 @@ Tests:
 
 ### P1-23 — Devtools graph readers
 
-**Goal:** the minimum `@latticejs/devtools` that `lattice graph`, `lattice routes`, `lattice modules` and `lattice doctor` consume. It reads the graph and nothing else — it must not import `http`, `data` or `events` ([CANON §2](../CANON.md#dependency-rules-enforced-in-ci)).
+**Goal:** the minimum `latticejs-devtools` that `lattice graph`, `lattice routes`, `lattice modules` and `lattice doctor` consume. It reads the graph and nothing else — it must not import `http`, `data` or `events` ([CANON §2](../CANON.md#dependency-rules-enforced-in-ci)).
 
 **Size:** M · **Depends on:** P1-06
 
@@ -1785,7 +1785,7 @@ Tests (`packages/devtools/test/`):
 - [ ] `to-tree.test.ts` — snapshot matching the `raw.md` tree shape (`├──`, `└──`)
 - [ ] `doctor-rules.test.ts` — one fixture per rule, asserting the code, the severity and a non-empty fix
 - [ ] `severity-order.test.ts` — errors always precede warnings regardless of insertion order
-- [ ] `no-cross-imports.test.ts` — a source scan asserting devtools imports only `@latticejs/core`
+- [ ] `no-cross-imports.test.ts` — a source scan asserting devtools imports only `latticejs-core`
 
 ---
 
@@ -1851,7 +1851,7 @@ Budgets for phase 1:
 | `container.resolve` singleton, median | ≤ 40 ns | hard fail |
 | `safeParse` 5-field object | ≥ 2M ops/s | warn, fail at 30% regression |
 | `lattice dev` restart, minimal template | ≤ 900 ms | warn |
-| `@latticejs/core` min+gzip bundle | ≤ 45 kB | hard fail |
+| `latticejs-core` min+gzip bundle | ≤ 45 kB | hard fail |
 
 - [ ] The gate compares against `budgets.json`, not against the previous run, so results are reproducible and a slow CI runner does not create phantom failures. Runner variance is handled by running on a dedicated CI label and taking p95 of 30 runs.
 - [ ] A budget change requires a PR that edits `budgets.json` with a justification in the description. That makes performance regressions a conscious decision.
@@ -1920,7 +1920,7 @@ Each of these ships as a **typed seam with a real signature and a clear error**,
 | Interceptors | Not shipped. The pipeline is fixed-stage in phase 1; user stages arrive with the plugin API. | Phase 2 |
 | `DTO.openapi()` | Not on `Schema<T>`. `jsonSchema()` ships and OpenAPI is generated from it later. | Phase 2 |
 | Events, `EventNode` | `graph.events` is always `[]`. The field exists so the graph shape never changes. | Phase 2 |
-| Cache, database, repositories | Not shipped. `@latticejs/data` exposes only `/dto` and `/config` subpaths. | Phase 2 |
+| Cache, database, repositories | Not shipped. `latticejs-data` exposes only `/dto` and `/config` subpaths. | Phase 2 |
 | Health endpoints | Not shipped. | Phase 2 |
 | Observability / OTel | `ctx.traceId`/`spanId` are parsed from `traceparent` when present, otherwise `undefined`. No spans emitted, no `enableObservability()`. | Phase 2 |
 | `ctx.metrics`, `ctx.tracer` | Absent from `Context` in phase 1; added in phase 2 rather than shipped as no-op objects users might depend on. | Phase 2 |
@@ -1956,13 +1956,13 @@ Every box must be ticked before `1.0.0-alpha.1` is published. This is the defini
 - [ ] Cold start of `examples/rest-api`, p95 of 30 runs: **< 100 ms**. Gated in CI.
 - [ ] HTTP throughput ≥ 85% of raw `node:http` on the same route (**< 15% overhead**). Gated in CI.
 - [ ] p99 latency delta over raw `node:http` ≤ 0.8 ms.
-- [ ] `@latticejs/core` min+gzip ≤ 45 kB.
+- [ ] `latticejs-core` min+gzip ≤ 45 kB.
 - [ ] `lattice dev` restart on the minimal template ≤ 900 ms.
 
 ### Correctness and quality bars
 
 - [ ] Coverage: ≥ 90% lines on `core` and `data`, ≥ 80% on `http`, `cli`, `devtools`. Enforced by `vitest.workspace.ts`.
-- [ ] `@latticejs/core` has zero runtime dependencies; CI asserts the `dependencies` object is empty.
+- [ ] `latticejs-core` has zero runtime dependencies; CI asserts the `dependencies` object is empty.
 - [ ] The dependency-rule checker passes: `core` imports nothing internal; `devtools` imports only `core`.
 - [ ] Zero `any` in any public type signature, enforced by the `no-any-in-public-api` lint rule.
 - [ ] Every `src/**/*.ts` file is `kebab-case.ts` with one primary export; `index.ts` files only re-export.

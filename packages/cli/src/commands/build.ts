@@ -5,8 +5,8 @@ import {
   type GraphIssue,
   serializeGraph,
   validateGraph,
-} from "@latticejs/core"
-import { analyzeProject, buildArtifacts } from "@latticejs/devtools"
+} from "latticejs-core"
+import { analyzeProject, buildArtifacts } from "latticejs-devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { buildMetadata, METADATA_FILE, renderMetadata } from "../metadata/app-metadata.js"
 import { inspectProject, loadProject } from "../project/project.js"
@@ -108,7 +108,7 @@ export const buildCommand = defineCommand({
           root: project.root,
           entry: project.config.entry ?? null,
         },
-        generator: { name: "@latticejs/cli", version: CLI_VERSION },
+        generator: { name: "latticejs-cli", version: CLI_VERSION },
       })
 
       const path = join(project.root, METADATA_FILE)

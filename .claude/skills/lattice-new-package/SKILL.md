@@ -1,6 +1,6 @@
 ---
 name: lattice-new-package
-description: Use when the request is to create a new package, workspace, adapter, plugin or integration in the LatticeJS monorepo — "new package", "add @latticejs/x", "scaffold a package", "adapter for fastify/postgres/redis/kafka", "seventh package", "split this out into its own package", "add a subpath export", "wire up package.json/tsup/tsconfig/exports map". Enforces the CANON six-package rule (a seventh public package needs an ADR — stop and ask), routes the work to adapters/ or a subpath instead, and gives the exact scaffolding, exports map, boundary-lint entry, changeset and CI wiring to copy.
+description: Use when the request is to create a new package, workspace, adapter, plugin or integration in the LatticeJS monorepo — "new package", "add latticejs-x", "scaffold a package", "adapter for fastify/postgres/redis/kafka", "seventh package", "split this out into its own package", "add a subpath export", "wire up package.json/tsup/tsconfig/exports map". Enforces the CANON six-package rule (a seventh public package needs an ADR — stop and ask), routes the work to adapters/ or a subpath instead, and gives the exact scaffolding, exports map, boundary-lint entry, changeset and CI wiring to copy.
 ---
 
 # Create a package or adapter in the LatticeJS monorepo
@@ -18,9 +18,9 @@ Route the request with this table before touching the filesystem:
 
 | What was asked for | Where it actually goes |
 | --- | --- |
-| Integration with a concrete technology (Fastify, Postgres, Redis, Kafka, NATS, Mongo, Bun) | `adapters/<name>/`, published as `@latticejs/adapter-<name>` |
-| A testing kit, an OpenAPI emitter, a workflow runner — new *capability* of an existing area | Subpath export of the owning package, e.g. `@latticejs/core/testing` (see [`docs/plan/04-phase-2.md`](../../../docs/plan/04-phase-2.md) P2-09) |
-| Shared helper used by two packages | Duplicate it, or move it into `core/src/internal/`. There is no `@latticejs/utils` |
+| Integration with a concrete technology (Fastify, Postgres, Redis, Kafka, NATS, Mongo, Bun) | `adapters/<name>/`, published as `latticejs-adapter-<name>` |
+| A testing kit, an OpenAPI emitter, a workflow runner — new *capability* of an existing area | Subpath export of the owning package, e.g. `latticejs-core/testing` (see [`docs/plan/04-phase-2.md`](../../../docs/plan/04-phase-2.md) P2-09) |
+| Shared helper used by two packages | Duplicate it, or move it into `core/src/internal/`. There is no `latticejs-utils` |
 | Example app | `examples/<name>/`, `"private": true`, never published |
 | Benchmark | `benchmarks/`, one file, not a package |
 | A genuinely new public package (an eighth workspace under `packages/`) | **Stop.** Requires an accepted ADR |
@@ -37,7 +37,7 @@ a directory someone will publish.
 
 ## Step 1 — Adapter scaffold (the common case)
 
-Name: directory `adapters/fastify/`, package `@latticejs/adapter-fastify`. Files, all required:
+Name: directory `adapters/fastify/`, package `latticejs-adapter-fastify`. Files, all required:
 
 ```text
 adapters/fastify/
@@ -61,7 +61,7 @@ values. Then write `package.json`:
 
 ```jsonc
 {
-  "name": "@latticejs/adapter-fastify",
+  "name": "latticejs-adapter-fastify",
   "version": "0.1.0",
   "description": "HttpAdapter implementation over Fastify.",
   "type": "module",
@@ -85,10 +85,10 @@ values. Then write `package.json`:
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --coverage"
   },
-  "peerDependencies": { "@latticejs/http": ">=0.1.0 <1.0.0" },
+  "peerDependencies": { "latticejs-http": ">=0.1.0 <1.0.0" },
   "dependencies": { "fastify": "^5.1.0" },
   "devDependencies": {
-    "@latticejs/http": "workspace:*",
+    "latticejs-http": "workspace:*",
     "tsup": "^8.3.5",
     "typescript": "^5.6.3"
   },
@@ -118,7 +118,7 @@ four edits, all in the same commit:
 2. `packages/<pkg>/tsup.config.ts` — add the entry, and set `splitting: true` so the shared core is
    not duplicated into each subpath bundle.
 3. `packages/<pkg>/package.json` — add the `"./<area>"` block, `types` first.
-4. `tsconfig.base.json` — add `"@latticejs/<pkg>/<area>"` to `paths` for the editor and Vitest.
+4. `tsconfig.base.json` — add `"latticejs-<pkg>/<area>"` to `paths` for the editor and Vitest.
 
 ## Step 3 — Boundary enforcement
 
@@ -140,7 +140,7 @@ export const ALLOWED = {
 
 Adapters are **not** listed there — `boundaryZones` is generated from `ALLOWED` for
 `packages/*/src` only. `scripts/check-boundaries.ts` covers adapters with three assertions you must
-keep passing: an adapter imports at most the package(s) it peers on; every imported `@latticejs/*`
+keep passing: an adapter imports at most the package(s) it peers on; every imported `latticejs-*`
 specifier appears in `peerDependencies` (never `dependencies`); and no adapter imports another
 adapter. Run `pnpm boundary` after scaffolding — a green run is the proof, not a reading of the code.
 
@@ -170,7 +170,7 @@ Also add the tsconfig project reference so `tsc --build` orders correctly:
 
 ## Step 5 — Tests before the first feature
 
-Every adapter earns the `@latticejs/` name by passing the conformance suite for its interface. The
+Every adapter earns the `latticejs-` name by passing the conformance suite for its interface. The
 suites are owned by the package that owns the interface:
 
 | Interface | Suite | Assertions |
@@ -182,7 +182,7 @@ suites are owned by the package that owns the interface:
 
 ```ts
 // adapters/fastify/test/conformance.test.ts
-import { runHttpAdapterConformance } from "@latticejs/http/test/adapter/conformance"
+import { runHttpAdapterConformance } from "latticejs-http/test/adapter/conformance"
 import { fastifyAdapter } from "../src/fastify-adapter.js"
 
 runHttpAdapterConformance({ name: "fastify", create: () => fastifyAdapter() })
@@ -197,7 +197,7 @@ A new package ships with a `minor` changeset naming only itself:
 
 ```md
 ---
-"@latticejs/adapter-fastify": minor
+"latticejs-adapter-fastify": minor
 ---
 
 Add the Fastify HTTP adapter. Passes the 22-assertion `HttpAdapter` conformance suite; select it
@@ -211,11 +211,11 @@ a `fixed` group member in the frontmatter versions all seven. See
 ## Checklist
 
 - [ ] Step 0 table applied; nothing new was created under `packages/` without an accepted ADR.
-- [ ] Directory is `adapters/<name>/`, package is `@latticejs/adapter-<name>`.
+- [ ] Directory is `adapters/<name>/`, package is `latticejs-adapter-<name>`.
 - [ ] `src/index.ts` re-exports only; every other file is `kebab-case.ts` with one primary export.
 - [ ] `src/internal/` exists and appears in no `exports` key.
 - [ ] `exports` map has `types` first in every block, no `"./*"`, plus `"./package.json"`.
-- [ ] Peer range on the adapted package; `workspace:*` devDependency; no hard `@latticejs/*` dep.
+- [ ] Peer range on the adapted package; `workspace:*` devDependency; no hard `latticejs-*` dep.
 - [ ] tsconfig `references` added, root solution file updated.
 - [ ] `pnpm install && pnpm build && pnpm typecheck && pnpm lint && pnpm boundary && pnpm exports` all green.
 - [ ] Conformance suite imported and passing; coverage ≥ 80% lines.

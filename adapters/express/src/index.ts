@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import type { Socket } from "node:net"
-import type { TransportAddress } from "@latticejs/core"
+import express, { type Express } from "express"
+import type { TransportAddress } from "latticejs-core"
 import type {
   AdapterOptions,
   CookieAttributes,
@@ -12,15 +13,14 @@ import type {
   QueryValue,
   ResponseBody,
   UpgradeHandler,
-} from "@latticejs/http"
+} from "latticejs-http"
 import {
   clientAddress,
   isBodyless,
   normalizePath,
   parseQuery,
   serializeCookie,
-} from "@latticejs/http"
-import express, { type Express } from "express"
+} from "latticejs-http"
 
 export interface ExpressAdapterOptions extends AdapterOptions {
   /** A pre-configured Express application — bring existing Express middleware or routes. */

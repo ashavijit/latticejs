@@ -1,5 +1,5 @@
-import { runDoctor } from "@latticejs/devtools"
-import { createTestServer, type TestServer } from "@latticejs/http"
+import { runDoctor } from "latticejs-devtools"
+import { createTestServer, type TestServer } from "latticejs-http"
 import { afterEach, describe, expect, it } from "vitest"
 import { AppModule } from "../src/app.module.js"
 

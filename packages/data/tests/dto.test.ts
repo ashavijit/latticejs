@@ -24,7 +24,7 @@ import {
   uuid,
   ValidationError,
   withNull,
-} from "@latticejs/data"
+} from "latticejs-data"
 import { describe, expect, expectTypeOf, it } from "vitest"
 
 describe("primitives", () => {

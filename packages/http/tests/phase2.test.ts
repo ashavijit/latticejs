@@ -1,5 +1,5 @@
-import { Injectable, Module, token } from "@latticejs/core"
-import { dto, integer, string, uuid } from "@latticejs/data"
+import { Injectable, Module, token } from "latticejs-core"
+import { dto, integer, string, uuid } from "latticejs-data"
 import {
   Contract,
   type ContractContext,
@@ -11,7 +11,7 @@ import {
   openApiDocument,
   Post,
   type TestServer,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { afterEach, describe, expect, it } from "vitest"
 
 const servers: TestServer[] = []

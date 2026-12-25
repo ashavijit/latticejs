@@ -1,6 +1,6 @@
-import type { Statement, Transaction } from "@latticejs/data"
 import { pgTable, text } from "drizzle-orm/pg-core"
 import { PgDialect } from "drizzle-orm/pg-core/dialect"
+import type { Statement, Transaction } from "latticejs-data"
 
 export const ordersTable = pgTable("orders", {
   id: text("id").primaryKey(),

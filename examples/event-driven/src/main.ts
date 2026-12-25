@@ -1,4 +1,4 @@
-import { Application } from "@latticejs/core"
+import { Application } from "latticejs-core"
 import { AppModule } from "./app.module.js"
 
 const app = await Application.create(AppModule, { name: "event-driven-orders", pretty: true })

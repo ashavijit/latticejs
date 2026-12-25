@@ -7,8 +7,8 @@ import { performance } from "node:perf_hooks"
 
 const frameworkStart = performance.now()
 
-const { Application, defineModule, defineService } = await import("@latticejs/core")
-const { HttpModule, routes } = await import("@latticejs/http")
+const { Application, defineModule, defineService } = await import("latticejs-core")
+const { HttpModule, routes } = await import("latticejs-http")
 
 const USERS = [{ id: 1, name: "Avijit" }]
 

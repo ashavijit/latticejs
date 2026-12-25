@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { type ApplicationGraph, normalizeGraph } from "@latticejs/core"
+import { type ApplicationGraph, normalizeGraph } from "latticejs-core"
 import { type DoctorFinding, runDoctor } from "./doctor.js"
 import { renderGraphDot, renderGraphMermaid } from "./render.js"
 

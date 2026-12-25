@@ -1,7 +1,7 @@
-import { Module } from "@latticejs/core"
-import { DatabaseModule } from "@latticejs/data"
-import { EventsModule, QueuesModule, WorkflowsModule } from "@latticejs/events"
-import { HttpModule } from "@latticejs/http"
+import { Module } from "latticejs-core"
+import { DatabaseModule } from "latticejs-data"
+import { EventsModule, QueuesModule, WorkflowsModule } from "latticejs-events"
+import { HttpModule } from "latticejs-http"
 import { OrderCompensated, OrderFulfilled, OrderPlaced, SendReceiptQueue } from "./contracts.js"
 import { OrdersController } from "./orders.controller.js"
 import {

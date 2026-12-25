@@ -1,4 +1,4 @@
-import { defineModule, type ModuleDefinition, requireTenant, Scope } from "@latticejs/core"
+import { defineModule, type ModuleDefinition, requireTenant, Scope } from "latticejs-core"
 import { CACHE_ADAPTER, type CacheAdapter } from "./adapter.js"
 import { CACHE, CacheManager, TENANT_CACHE } from "./cache-manager.js"
 import { MemoryCacheAdapter, type MemoryCacheOptions } from "./memory-adapter.js"

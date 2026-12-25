@@ -1,5 +1,5 @@
-import type { Correlation, Logger } from "@latticejs/core"
-import type { Repository, Row, Transaction } from "@latticejs/data"
+import type { Correlation, Logger } from "latticejs-core"
+import type { Repository, Row, Transaction } from "latticejs-data"
 import type { EventBus } from "./bus.js"
 import type { EventInstance } from "./event.js"
 

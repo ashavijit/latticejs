@@ -7,7 +7,7 @@ Own the radix-tree router and the request pipeline, abstract the server behind a
 - **Status:** Accepted
 - **Date:** 2026-08-22
 - **Deciders:** core team
-- **Affects:** [CANON §7](../CANON.md), [CANON §2](../CANON.md), [CANON §16](../CANON.md), `@latticejs/http`, `adapters/fastify`, `adapters/express`
+- **Affects:** [CANON §7](../CANON.md), [CANON §2](../CANON.md), [CANON §16](../CANON.md), `latticejs-http`, `adapters/fastify`, `adapters/express`
 
 ## Context
 
@@ -35,7 +35,7 @@ Our constraints make question 1 easy and question 2 interesting:
   `context → auth → authz → validation → rate limit → transaction → handler → serialization → response`,
   with `onError` at every stage. That is not a middleware pile, and it does not map onto Express'
   `next()` chain or Fastify's hook lifecycle without loss.
-- **`@latticejs/http` may depend only on `core` and `data`** ([ADR 0001](0001-six-package-boundary.md)),
+- **`latticejs-http` may depend only on `core` and `data`** ([ADR 0001](0001-six-package-boundary.md)),
   so the default server cannot be a third-party package.
 - **Cold start < 100 ms and HTTP overhead < 15% over the raw adapter** (CANON §16).
 
@@ -113,7 +113,7 @@ visible in review.
 ### 4. Node `http` is the default; Fastify is the first-party adapter
 
 ```ts
-import { Application } from "@latticejs/core"
+import { Application } from "latticejs-core"
 import { AppModule } from "./app-module.js"
 
 const app = await Application.create(AppModule)
@@ -121,7 +121,7 @@ await app.listen(3000)                                  // node:http, zero depen
 ```
 
 ```ts
-import { fastifyAdapter } from "@latticejs/adapter-fastify"
+import { fastifyAdapter } from "latticejs-adapter-fastify"
 
 const app = await Application.create(AppModule, { adapter: fastifyAdapter() })
 await app.listen(3000)
@@ -129,10 +129,10 @@ await app.listen(3000)
 
 | Adapter | Package | Status | Why |
 | --- | --- | --- | --- |
-| `node:http` | `@latticejs/http` (built in) | Default | Zero dependencies; keeps the minimum install at two packages |
-| Fastify | `@latticejs/adapter-fastify` | First-party, tier 1 | Fastest mature Node server; ecosystem of plugins users already run |
-| Express | `@latticejs/adapter-express` | First-party, tier 2 | Migration path for teams with Express middleware they cannot drop |
-| Bun | `@latticejs/adapter-bun` | First-party, tier 2 (phase 3) | `Bun.serve()` |
+| `node:http` | `latticejs-http` (built in) | Default | Zero dependencies; keeps the minimum install at two packages |
+| Fastify | `latticejs-adapter-fastify` | First-party, tier 1 | Fastest mature Node server; ecosystem of plugins users already run |
+| Express | `latticejs-adapter-express` | First-party, tier 2 | Migration path for teams with Express middleware they cannot drop |
+| Bun | `latticejs-adapter-bun` | First-party, tier 2 (phase 3) | `Bun.serve()` |
 | Deno / uWS / others | community | — | The interface is public and stable |
 
 Tier 1 means the full conformance suite runs in CI on every commit. Tier 2 means it runs nightly and
@@ -148,8 +148,8 @@ behaviour is identical" a checkable claim rather than a hope.
 
 - Register routes with their own router.
 - Observe or alter the pipeline.
-- Expose their types through any public `@latticejs/http` signature.
-- Depend on anything but `@latticejs/http` and their own server package
+- Expose their types through any public `latticejs-http` signature.
+- Depend on anything but `latticejs-http` and their own server package
   ([ADR 0001](0001-six-package-boundary.md)).
 
 ## Performance budget
@@ -203,13 +203,13 @@ budget change in this ADR's successor.
   → 5 `path-to-regexp` class of breakage cannot reach our users.
 - **`RouteNode`s exist before any server is bound**, so `lattice routes`, OpenAPI generation and
   doctor rules run against `dist/graph.json` in CI with no port, no adapter and no
-  `@latticejs/adapter-*` installed. This is the property that makes
+  `latticejs-adapter-*` installed. This is the property that makes
   [ADR 0003](0003-application-graph-as-ir.md) pay off in HTTP.
 - **The minimum install is two packages** with zero third-party runtime dependencies, because the
   default adapter is `node:http`. Directly serves the < 100 ms cold-start budget — there is no
   Fastify plugin graph to construct at startup.
 - **Adapters are ~200 lines and independently versioned.** A Fastify 6 major is a patch to
-  `@latticejs/adapter-fastify`, not a framework release ([ADR 0001](0001-six-package-boundary.md)).
+  `latticejs-adapter-fastify`, not a framework release ([ADR 0001](0001-six-package-boundary.md)).
 - **The pipeline is ours**, so `onError` per stage, per-stage tracing spans, and transaction
   wrapping are first-class rather than assembled from middleware ordering conventions.
 - **The conformance suite makes "swap the adapter" verifiable**, including for community adapters.
@@ -257,10 +257,10 @@ budget change in this ADR's successor.
 
 ### A. Build directly on Fastify — no abstraction
 
-Make Fastify a dependency of `@latticejs/http`, use its router and its lifecycle hooks, and ship one
+Make Fastify a dependency of `latticejs-http`, use its router and its lifecycle hooks, and ship one
 supported server.
 
-**Why rejected:** it breaks three canonical rules at once. (1) `@latticejs/http` may depend only on
+**Why rejected:** it breaks three canonical rules at once. (1) `latticejs-http` may depend only on
 `core` and `data`; Fastify would be the first third-party runtime dependency in the minimum install,
 against the cold-start budget. (2) Route metadata would not exist until Fastify's router is
 configured, so `lattice routes` and OpenAPI generation could no longer run against `dist/graph.json`

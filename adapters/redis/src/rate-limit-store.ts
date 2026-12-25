@@ -2,7 +2,7 @@ import { RedisClient, type RedisClientOptions } from "./client.js"
 import { asNumber } from "./resp.js"
 
 /**
- * Structurally identical to `@latticejs/http`'s `RateLimitVerdict` — declared here rather
+ * Structurally identical to `latticejs-http`'s `RateLimitVerdict` — declared here rather
  * than imported so a rate-limit store does not drag the whole http package into a Redis
  * adapter. TypeScript's structural typing makes the two interchangeable.
  */

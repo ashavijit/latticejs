@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/pg-core"
 import {
   type Database,
   MemoryDatabase,
@@ -8,10 +10,8 @@ import {
   type Transaction,
   type TransactionOptions,
   uuid,
-} from "@latticejs/data"
-import { EventBus, event, Outbox, type OutboxRecord } from "@latticejs/events"
-import { eq } from "drizzle-orm"
-import { QueryBuilder } from "drizzle-orm/pg-core"
+} from "latticejs-data"
+import { EventBus, event, Outbox, type OutboxRecord } from "latticejs-events"
 import { describe, expect, it } from "vitest"
 import { executeDrizzle, ordersTable } from "../src/drizzle-bridge.js"
 import { createKyselyBuilder, executeKysely } from "../src/kysely-bridge.js"

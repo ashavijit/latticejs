@@ -7,7 +7,7 @@ import {
   LatticeError,
   LatticeErrorCode,
   verifyAotManifest,
-} from "@latticejs/core"
+} from "latticejs-core"
 import { describe, expect, it } from "vitest"
 
 describe("AOT runtime", () => {

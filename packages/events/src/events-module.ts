@@ -9,7 +9,7 @@ import {
   type Plugin,
   runInContext,
   token,
-} from "@latticejs/core"
+} from "latticejs-core"
 import {
   type AsyncApiSchemaContribution,
   buildAsyncApiDocument,

@@ -1,4 +1,4 @@
-import { defineLatticeConfig } from "@latticejs/cli"
+import { defineLatticeConfig } from "latticejs-cli"
 
 export default defineLatticeConfig({
   entry: "src/main.ts",

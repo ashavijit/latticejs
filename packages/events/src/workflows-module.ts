@@ -8,8 +8,8 @@ import {
   type Plugin,
   token,
   workflowId,
-} from "@latticejs/core"
-import type { Repository } from "@latticejs/data"
+} from "latticejs-core"
+import type { Repository } from "latticejs-data"
 import type { EventInstance } from "./event.js"
 import { EVENT_BUS } from "./events-module.js"
 import type { RetryOptions } from "./retry.js"

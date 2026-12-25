@@ -12,7 +12,7 @@ export interface Correlation {
 /**
  * The ambient context threaded through requests, event handlers and workflow steps.
  *
- * Transport packages extend this with their own slots — `@latticejs/http` adds `request` and
+ * Transport packages extend this with their own slots — `latticejs-http` adds `request` and
  * `response` — but the fields below exist on every surface, which is what lets a service be
  * called from an HTTP route, a queue consumer or a workflow step without changing shape.
  */

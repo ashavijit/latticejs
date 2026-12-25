@@ -7,7 +7,7 @@ Target TC39 standard decorators, disable `experimentalDecorators` and `emitDecor
 - **Status:** Accepted
 - **Date:** 2026-08-22
 - **Deciders:** core team
-- **Affects:** [CANON §4](../CANON.md), [CANON §5](../CANON.md), [CANON §15](../CANON.md), `@latticejs/core`, `@latticejs/http`, `@latticejs/events`, every example and template
+- **Affects:** [CANON §4](../CANON.md), [CANON §5](../CANON.md), [CANON §15](../CANON.md), `latticejs-core`, `latticejs-http`, `latticejs-events`, every example and template
 
 ## Context
 
@@ -89,7 +89,7 @@ Target **TC39 standard decorators**. In every `tsconfig.json` we ship, generate 
 }
 ```
 
-`@latticejs/core` does not depend on `reflect-metadata` and never will. It ships a three-line
+`latticejs-core` does not depend on `reflect-metadata` and never will. It ships a three-line
 `Symbol.metadata` polyfill in `packages/core/src/internal/symbol-metadata.ts` for Node versions where
 the well-known symbol is not yet native — no package, no global `Reflect` mutation:
 
@@ -115,8 +115,8 @@ dependencies are declared as an explicit, positional token list, in exactly one 
 (`LATTICE_DUPLICATE_DEPS`).
 
 ```ts
-import { Injectable, Module, token } from "@latticejs/core"
-import { Controller, Get } from "@latticejs/http"
+import { Injectable, Module, token } from "latticejs-core"
+import { Controller, Get } from "latticejs-http"
 
 // A symbol token carries the type for an interface-shaped dependency.
 export const CLOCK = token<{ now(): Date }>("Clock")
@@ -332,7 +332,7 @@ The DTO is now in the route's graph node, which is what generates OpenAPI for fr
 
 And remove `import "reflect-metadata"` from `main.ts`.
 
-We ship `lattice migrate nest` (phase 2, `@latticejs/cli`) covering patterns 1, 2 and 4
+We ship `lattice migrate nest` (phase 2, `latticejs-cli`) covering patterns 1, 2 and 4
 automatically and flagging pattern 3 with a file/line list, because DTO conversion needs human
 judgement. The migration guide is [docs/guides/from-nestjs.md](../guides/from-nestjs.md).
 
@@ -345,7 +345,7 @@ read `design:paramtypes` at runtime, and offer `@Inject(TOKEN)` parameter decora
 type metadata cannot express.
 
 **Why rejected:** four disqualifying reasons, any one of which is sufficient.
-(1) It puts a 12 kB global-mutating polyfill into `@latticejs/core`, violating the zero-runtime-
+(1) It puts a 12 kB global-mutating polyfill into `latticejs-core`, violating the zero-runtime-
 dependency bar in CANON §16.
 (2) It is incompatible with `isolatedModules`, which rules out esbuild — and CANON §15 fixes tsup
 (esbuild) as the build tool. We would be forcing `tsc` on ourselves and on every user.

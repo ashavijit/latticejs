@@ -1,6 +1,6 @@
-import { Application, createLogger, Module, type ModuleRef, Scope } from "@latticejs/core"
-import { dto, string, uuid } from "@latticejs/data"
-import { Contract, type ContractContext, Controller, Get, HttpModule } from "@latticejs/http"
+import { Application, createLogger, Module, type ModuleRef, Scope } from "latticejs-core"
+import { dto, string, uuid } from "latticejs-data"
+import { Contract, type ContractContext, Controller, Get, HttpModule } from "latticejs-http"
 import { afterEach, describe, expect, it } from "vitest"
 
 const running: Application[] = []

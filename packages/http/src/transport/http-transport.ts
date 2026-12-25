@@ -11,7 +11,7 @@ import {
   type TenantScopeManager,
   type Transport,
   type TransportAddress,
-} from "@latticejs/core"
+} from "latticejs-core"
 import type { HttpAdapter } from "../adapter/adapter.js"
 import type { HttpContext, RouteInfo } from "../context/http-context.js"
 import { NotFound, toErrorResponse } from "../errors/http-errors.js"

@@ -3,7 +3,7 @@ import {
   type ApplicationOptions,
   createTestApp,
   type ModuleRef,
-} from "@latticejs/core"
+} from "latticejs-core"
 
 export interface TestServer {
   readonly app: Application

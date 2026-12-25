@@ -5,6 +5,6 @@
  * ambiguous re-export from this barrel — so the meta-package's test suite asserts the three
  * export surfaces are disjoint, and a collision fails CI instead of vanishing an API.
  */
-export * from "@latticejs/core"
-export * from "@latticejs/data"
-export * from "@latticejs/http"
+export * from "latticejs-core"
+export * from "latticejs-data"
+export * from "latticejs-http"

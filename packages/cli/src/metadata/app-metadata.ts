@@ -1,4 +1,4 @@
-import type { ApplicationGraph, GraphIssue } from "@latticejs/core"
+import type { ApplicationGraph, GraphIssue } from "latticejs-core"
 
 /** The file name written into the project root. */
 export const METADATA_FILE = "app.config.metadata.json"

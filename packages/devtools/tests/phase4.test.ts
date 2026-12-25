@@ -11,7 +11,7 @@ import {
   Scope,
   tenantProvider,
   token,
-} from "@latticejs/core"
+} from "latticejs-core"
 import {
   analyzeProject,
   buildArtifacts,
@@ -21,7 +21,7 @@ import {
   renderDevtoolsHtml,
   renderGraphDot,
   renderGraphMermaid,
-} from "@latticejs/devtools"
+} from "latticejs-devtools"
 import { describe, expect, it } from "vitest"
 
 describe("devtools graph rendering and UI", () => {
@@ -260,8 +260,8 @@ describe("devtools graph rendering and UI", () => {
       mkdirSync(join(dir, "src"), { recursive: true })
       writeFileSync(
         join(dir, "src", "app.ts"),
-        `import { Injectable, Module } from "@latticejs/core"
-import { Controller, Get } from "@latticejs/http"
+        `import { Injectable, Module } from "latticejs-core"
+import { Controller, Get } from "latticejs-http"
 
 if (process.env.MUST_NOT_THROW) throw new Error("boom")
 

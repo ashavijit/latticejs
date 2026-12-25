@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { connect, type Socket } from "node:net"
-import { Application, Module, type ModuleRef } from "@latticejs/core"
-import { acceptKey, defineSocket, HttpModule, SOCKETS } from "@latticejs/http"
+import { Application, Module, type ModuleRef } from "latticejs-core"
+import { acceptKey, defineSocket, HttpModule, SOCKETS } from "latticejs-http"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const BOOT = { silent: true, shutdownHooks: false } as const

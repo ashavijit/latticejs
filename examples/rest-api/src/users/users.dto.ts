@@ -1,4 +1,4 @@
-import { coerce, dto, integer, string, uuid } from "@latticejs/data"
+import { coerce, dto, integer, string, uuid } from "latticejs-data"
 
 export const CreateUser = dto(
   {

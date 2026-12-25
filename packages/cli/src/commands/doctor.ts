@@ -1,5 +1,5 @@
-import type { ApplicationGraph, GraphIssue } from "@latticejs/core"
-import { type DoctorFinding, runDoctor } from "@latticejs/devtools"
+import type { ApplicationGraph, GraphIssue } from "latticejs-core"
+import { type DoctorFinding, runDoctor } from "latticejs-devtools"
 import { defineCommand, ExitCode } from "../command.js"
 import { inspectProject, loadProject } from "../project/project.js"
 import { color, symbol } from "../ui/color.js"

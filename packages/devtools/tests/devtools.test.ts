@@ -6,7 +6,7 @@ import {
   type ModuleRef,
   parseGraph,
   serializeGraph,
-} from "@latticejs/core"
+} from "latticejs-core"
 import {
   dependenciesOf,
   dependentsOf,
@@ -14,7 +14,7 @@ import {
   doctorRules,
   moduleSurface,
   runDoctor,
-} from "@latticejs/devtools"
+} from "latticejs-devtools"
 import { describe, expect, it } from "vitest"
 
 function graphFixture(overrides: Partial<ApplicationGraph> = {}): ApplicationGraph {

@@ -15,7 +15,7 @@ import {
   suggest,
   toKebabCase,
   toPascalCase,
-} from "@latticejs/cli"
+} from "latticejs-cli"
 import { beforeAll, describe, expect, it } from "vitest"
 
 beforeAll(() => setColorEnabled(false))
@@ -365,7 +365,7 @@ describe("app.config.metadata.json", () => {
       },
     ],
     project: { name: "my-api", version: "1.2.3", root: "/tmp/my-api", entry: "src/main.ts" },
-    generator: { name: "@latticejs/cli", version: "0.1.0" },
+    generator: { name: "latticejs-cli", version: "0.1.0" },
     now: new Date("2026-08-22T10:00:00.000Z"),
   })
 
@@ -421,7 +421,7 @@ describe("app.config.metadata.json", () => {
       graph,
       issues: [],
       project: { name: "my-api", version: "1.2.3", root: "/tmp/my-api", entry: "src/main.ts" },
-      generator: { name: "@latticejs/cli", version: "0.1.0" },
+      generator: { name: "latticejs-cli", version: "0.1.0" },
       now: new Date("2026-08-22T10:00:00.000Z"),
     })
 
@@ -431,7 +431,7 @@ describe("app.config.metadata.json", () => {
           graph,
           issues: [],
           project: { name: "my-api", version: "1.2.3", root: "/tmp/my-api", entry: "src/main.ts" },
-          generator: { name: "@latticejs/cli", version: "0.1.0" },
+          generator: { name: "latticejs-cli", version: "0.1.0" },
           now: new Date("2026-08-22T10:00:00.000Z"),
         }),
       ),

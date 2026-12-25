@@ -6,8 +6,8 @@ import {
   pushMetadata,
   readClassMetadata,
   type ServiceDefinition,
-} from "@latticejs/core"
-import type { InferShape, ShapeOf } from "@latticejs/data"
+} from "latticejs-core"
+import type { InferShape, ShapeOf } from "latticejs-data"
 import type { AnyEventDefinition, EventDefinition, EventInstance } from "./event.js"
 import type { RetryOptions } from "./retry.js"
 

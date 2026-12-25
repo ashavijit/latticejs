@@ -1,4 +1,4 @@
-import { type Dto, dto, type InferShape, type ShapeOf } from "@latticejs/data"
+import { type Dto, dto, type InferShape, type ShapeOf } from "latticejs-data"
 
 /**
  * A named background-job queue with an optional payload contract.

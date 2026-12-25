@@ -42,7 +42,7 @@ Everything below is a consequence of that sentence.
 │                                                                               │
 │   lattice dev · lattice build · lattice start        Application.create(Root)  │
 │   lattice graph · routes · doctor · modules          app.listen(3000)          │
-│         @latticejs/cli                                    @latticejs/core      │
+│         latticejs-cli                                    latticejs-core      │
 └───────────────────────────────┬───────────────────────────────────────────────┘
                                 │ RootModule + AppOptions + Plugin[]
 ┌───────────────────────────────▼───────────────────────────────────────────────┐
@@ -83,7 +83,7 @@ Everything below is a consequence of that sentence.
         │                       │                           │
 ┌───────▼────────┐    ┌─────────▼─────────┐    ┌────────────▼──────────────┐
 │ L1a HTTP       │    │ L1b EVENTS        │    │ L1c WORKFLOW  (phase 3)   │
-│ @latticejs/http│    │ @latticejs/events │    │ @latticejs/events         │
+│ latticejs-http│    │ latticejs-events │    │ latticejs-events         │
 │                │    │                   │    │                           │
 │ radix router   │    │ EventBus          │    │ step runner, saga         │
 │ 9-stage        │    │ outbox relay      │    │ compensation, timers,     │
@@ -280,7 +280,7 @@ thing in the framework that both the runtime and the tooling are allowed to depe
 
 export type ApplicationGraph = {
   schemaVersion: 1
-  generator: { name: "@latticejs/core"; version: string }
+  generator: { name: "latticejs-core"; version: string }
   /** sha256 over the sorted list of contributing source files and their contents. */
   sourceChecksum: string
   createdAt: string            // ISO 8601, UTC
@@ -363,7 +363,7 @@ export type ModuleNode = {
   dynamic: boolean
   /** sha256 of the dynamic-module options; null for static modules. */
   optionsHash: string | null
-  /** Present when contributed by a plugin: "@latticejs/adapter-postgres". */
+  /** Present when contributed by a plugin: "latticejs-adapter-postgres". */
   pluginId: string | null
   lifecycleHooks: LifecycleHookName[]
   /** Free-form labels for filtering in devtools: ["domain", "billing"]. */
@@ -529,7 +529,7 @@ export type EventNode = {
   publishers: Array<ProviderId | RouteId>
   subscribers: EventSubscription[]
   delivery: DeliveryMode
-  /** Adapter package id for non-in-memory delivery: "@latticejs/adapter-kafka". */
+  /** Adapter package id for non-in-memory delivery: "latticejs-adapter-kafka". */
   transport: string | null
   /** "per-key" preserves order within a partition key. */
   ordering: "none" | "per-key"
@@ -706,7 +706,7 @@ mechanical:
 
 ```ts
 import { expect, test } from "vitest"
-import { buildGraph } from "@latticejs/core/internal/graph"
+import { buildGraph } from "latticejs-core/internal/graph"
 import { AppModule as DecoratorApp } from "./fixtures/decorator-app.js"
 import { AppModule as DefineApp } from "./fixtures/define-app.js"
 
@@ -764,7 +764,7 @@ adapters/* → exactly one of the six, as a peerDependency
 
 | Package | May import | May **not** import |
 | --- | --- | --- |
-| `core` | nothing internal, no runtime deps at all | everything `@latticejs/*` |
+| `core` | nothing internal, no runtime deps at all | everything `latticejs-*` |
 | `data` | `core` | `http`, `events`, `devtools`, `cli` |
 | `http` | `core`, `data` | `events`, `devtools`, `cli` |
 | `events` | `core`, `data` | `http`, `devtools`, `cli` |
@@ -798,7 +798,7 @@ from a single table, so the rule and the docs cannot drift. See
 `packages/*/src/**/*.ts` import specifier, maps it to a workspace package, and asserts the edge
 exists in the table above. It also asserts:
 
-- `@latticejs/core/package.json` has an empty `dependencies` object;
+- `latticejs-core/package.json` has an empty `dependencies` object;
 - no file outside `src/internal/` is imported across package boundaries;
 - no package imports `reflect-metadata`;
 - every `adapters/*` package declares a `peerDependencies` range on exactly one core package;
@@ -849,7 +849,7 @@ is not supported and will throw `LATTICE_PLUGIN_ILLEGAL_MUTATION` in development
 export type PluginRegistry = {
   /** Register a provider in the plugin's synthetic module. */
   provider(definition: ProviderDefinition): void
-  /** Register an HTTP route. Throws if @latticejs/http is not installed. */
+  /** Register an HTTP route. Throws if latticejs-http is not installed. */
   route(definition: RouteDefinition): void
   /** Declare an event contract. */
   event(definition: EventDefinition): void
@@ -870,7 +870,7 @@ export type PluginRegistry = {
 }
 
 export type PluginSpec<TOptions> = {
-  /** Unique, npm-style: "@latticejs/adapter-postgres". */
+  /** Unique, npm-style: "latticejs-adapter-postgres". */
   name: string
   version: string
   /** Plugin names that must be registered before this one. Bootstrap fails if missing. */
@@ -894,8 +894,8 @@ A real adapter, end to end:
 
 ```ts
 // adapters/postgres/src/plugin.ts
-import { definePlugin, token } from "@latticejs/core"
-import { defineConfig, env } from "@latticejs/data/config"
+import { definePlugin, token } from "latticejs-core"
+import { defineConfig, env } from "latticejs-data/config"
 
 export const POSTGRES = token<PostgresClient>("postgres")
 
@@ -905,7 +905,7 @@ const PostgresConfig = defineConfig({
 })
 
 export const postgres = definePlugin<{ migrations?: string }>({
-  name: "@latticejs/adapter-postgres",
+  name: "latticejs-adapter-postgres",
   version: "0.1.0",
   provides: ["database", "transaction"],
   setup(registry, options) {
@@ -1040,7 +1040,7 @@ dist/
 ├── routes.json       flattened radix table, pre-sorted, ready to load without re-sorting
 ├── providers.json    topologically ordered singleton construction plan
 ├── schemas.json      every DTO reachable from a route or event, keyed by schema id
-├── openapi.json      generated from routes.json + schemas.json (when @latticejs/http present)
+├── openapi.json      generated from routes.json + schemas.json (when latticejs-http present)
 ├── manifest.json     { schemaVersion, sourceChecksum, generator, builtAt, nodeCounts }
 └── <compiled JS>     tsup output of the app itself
 ```
@@ -1136,7 +1136,7 @@ module count.
 
 ## 10. Implementation checklist
 
-- [ ] `packages/core/src/graph/types.ts` — all node/edge types from §4, exported from `@latticejs/core`
+- [ ] `packages/core/src/graph/types.ts` — all node/edge types from §4, exported from `latticejs-core`
 - [ ] `packages/core/src/graph/ids.ts` — id construction + collision detection
 - [ ] `packages/core/src/metadata/module-record.ts` — record shapes shared by both authoring styles
 - [ ] `packages/core/src/graph/lower.ts` — records → nodes, single lowering path

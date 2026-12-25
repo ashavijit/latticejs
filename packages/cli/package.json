@@ -1,6 +1,6 @@
 {
-  "name": "@latticejs/cli",
-  "version": "0.3.0",
+  "name": "latticejs-cli",
+  "version": "0.1.0",
   "description": "The lattice command line: new, generate, dev, build, start, graph, routes, doctor.",
   "type": "module",
   "license": "MIT",
@@ -34,8 +34,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@latticejs/core": "workspace:*",
-    "@latticejs/devtools": "workspace:*"
+    "latticejs-core": "workspace:*",
+    "latticejs-devtools": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

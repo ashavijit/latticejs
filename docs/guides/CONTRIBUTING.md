@@ -64,9 +64,9 @@ green on a fresh clone, that is a bug — open an issue before doing anything el
 Then, to see the framework actually run:
 
 ```bash
-pnpm --filter @latticejs/example-rest-api dev
+pnpm --filter latticejs-example-rest-api dev
 curl http://localhost:3000/users
-pnpm --filter @latticejs/example-rest-api exec lattice graph --format=mermaid
+pnpm --filter latticejs-example-rest-api exec lattice graph --format=mermaid
 ```
 
 ---
@@ -104,7 +104,7 @@ pnpm --filter @latticejs/example-rest-api exec lattice graph --format=mermaid
 | --- | --- | --- |
 | `pnpm install` | Install with a frozen lockfile check | After pulling |
 | `pnpm dev` | `turbo watch` across every package — rebuilds on save | While working |
-| `pnpm --filter @latticejs/core dev` | Watch one package | Focused work |
+| `pnpm --filter latticejs-core dev` | Watch one package | Focused work |
 | `pnpm test` | Full Vitest run, every project | Before pushing |
 | `pnpm test --project unit` | Unit layer only, ~15 s | Tight loop |
 | `pnpm test:watch` | Vitest watch on unit + integration | While working |
@@ -311,7 +311,7 @@ The five that block a merge outright, because CI enforces them:
    [TESTING §11](./TESTING.md#11-what-each-kind-of-contribution-must-test). No exceptions for bug
    fixes.
 4. **Boundary check.** `pnpm boundary` fails on any illegal import, on a non-empty `dependencies`
-   in `@latticejs/core`, or on an adapter peer range that does not cover the workspace version.
+   in `latticejs-core`, or on an adapter peer range that does not cover the workspace version.
 5. **Benchmark, if the change is on a hot path** — bootstrap, container resolution, routing, DTO
    parsing, serialization. Label the PR `perf` to run the bench job on the PR. Cold start must stay
    under 100 ms and HTTP overhead under 15%.
@@ -416,9 +416,9 @@ A bug report is a request for someone else's time. Make it cheap to act on.
 
 1. **A minimal reproduction.** The smallest program that fails. Strip your database, your auth, your
    business logic. Almost every LatticeJS bug reproduces in under 30 lines because the graph is
-   built from a small module tree. Prefer a `pnpm dlx @latticejs/cli new repro` project pushed to a
+   built from a small module tree. Prefer a `pnpm dlx latticejs-cli new repro` project pushed to a
    gist or a repo; a paste of one file is fine if it genuinely stands alone.
-2. **Exact versions** — all of them, from `pnpm why @latticejs/core` plus `node -v` and your OS.
+2. **Exact versions** — all of them, from `pnpm why latticejs-core` plus `node -v` and your OS.
    Because the six packages are lockstep-versioned, a single version number identifies all of them;
    version *skew* between them is itself a bug worth reporting.
 3. **What you expected, and what happened**, as two separate sentences.
@@ -430,7 +430,7 @@ A minimal reproduction looks like this:
 
 ```ts
 // repro.ts — expected: boots. actual: LATTICE_SCOPE_WIDENING at bootstrap.
-import { Application, Injectable, Module, Scope, token } from "@latticejs/core"
+import { Application, Injectable, Module, Scope, token } from "latticejs-core"
 
 type RequestId = { value: string }
 const REQUEST_ID = token<RequestId>("RequestId")

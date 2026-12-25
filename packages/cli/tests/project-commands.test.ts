@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { ExitCode, METADATA_FILE, parseJsonc, run, setColorEnabled } from "@latticejs/cli"
+import { ExitCode, METADATA_FILE, parseJsonc, run, setColorEnabled } from "latticejs-cli"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 beforeAll(() => setColorEnabled(false))

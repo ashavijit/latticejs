@@ -4,8 +4,8 @@ import {
   currentContext,
   type Logger,
   runInContext,
-} from "@latticejs/core"
-import type { Repository, Row } from "@latticejs/data"
+} from "latticejs-core"
+import type { Repository, Row } from "latticejs-data"
 import type { AnyQueueDefinition, QueuePayload } from "./queue.js"
 import { type RetryOptions, resolveRetry } from "./retry.js"
 

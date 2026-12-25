@@ -1,4 +1,4 @@
-import type { ApplicationGraph } from "@latticejs/core"
+import type { ApplicationGraph } from "latticejs-core"
 
 export type DoctorSeverity = "info" | "warning"
 

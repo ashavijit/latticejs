@@ -1,5 +1,5 @@
-import { Application, Module, type ModuleRef, workflowId } from "@latticejs/core"
-import { string, uuid } from "@latticejs/data"
+import { Application, Module, type ModuleRef, workflowId } from "latticejs-core"
+import { string, uuid } from "latticejs-data"
 import {
   defineWorkflow,
   EventsModule,
@@ -9,7 +9,7 @@ import {
   WorkflowEngine,
   WorkflowFailed,
   WorkflowsModule,
-} from "@latticejs/events"
+} from "latticejs-events"
 import { describe, expect, it, vi } from "vitest"
 
 const BOOT = { silent: true, shutdownHooks: false } as const
@@ -279,7 +279,7 @@ describe("WorkflowsModule", () => {
   it("starts one run per triggering event, deduplicating redelivery by event id", async () => {
     const provisioned: string[] = []
     const app = await Application.create(build(provisioned), BOOT)
-    const { EVENT_BUS } = await import("@latticejs/events")
+    const { EVENT_BUS } = await import("latticejs-events")
     const bus = await app.resolve(EVENT_BUS)
 
     const instance = TenantSignedUp(PAYLOAD)
@@ -326,7 +326,7 @@ describe("workflow regressions", () => {
     class AppModule {}
 
     const app = await Application.create(AppModule, BOOT)
-    const { EVENT_BUS } = await import("@latticejs/events")
+    const { EVENT_BUS } = await import("latticejs-events")
     const bus = await app.resolve(EVENT_BUS)
 
     await bus.emit(OrderPlaced({ orderId: "ord_1" }))
@@ -410,7 +410,7 @@ describe("workflow regressions", () => {
   })
 
   it("restores correlation into currentContext() during workflow step execution", async () => {
-    const { currentContext } = await import("@latticejs/core")
+    const { currentContext } = await import("latticejs-core")
     const store = new InMemoryWorkflowStore()
     const engine = new WorkflowEngine(store, FAST)
     let seenRequestId: string | undefined
@@ -438,8 +438,8 @@ describe("workflow regressions", () => {
   })
 
   it("delivers events buffered during bootstrap to triggered workflows", async () => {
-    const { Injectable } = await import("@latticejs/core")
-    const { EVENT_BUS } = await import("@latticejs/events")
+    const { Injectable } = await import("latticejs-core")
+    const { EVENT_BUS } = await import("latticejs-events")
     const BootEvent = event("wf.BootEvent", { id: string() })
     const handled: string[] = []
 
@@ -451,7 +451,7 @@ describe("workflow regressions", () => {
 
     @Injectable({ deps: [EVENT_BUS] })
     class EarlyEmitter {
-      constructor(private readonly bus: import("@latticejs/events").EventBus) {}
+      constructor(private readonly bus: import("latticejs-events").EventBus) {}
       async onModuleInit(): Promise<void> {
         await this.bus.emit(BootEvent({ id: "early-1" }))
       }

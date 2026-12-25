@@ -4,13 +4,13 @@
   "commit": false,
   "fixed": [
     [
-      "@latticejs/core",
-      "@latticejs/http",
-      "@latticejs/data",
-      "@latticejs/events",
-      "@latticejs/cli",
+      "latticejs-core",
+      "latticejs-http",
+      "latticejs-data",
+      "latticejs-events",
+      "latticejs-cli",
       "latticejs",
-      "@latticejs/devtools"
+      "latticejs-devtools"
     ]
   ],
   "linked": [],
@@ -18,10 +18,10 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "@latticejs/example-rest-api",
-    "@latticejs/example-saas",
-    "@latticejs/example-event-driven",
-    "@latticejs/example-orm-integrations",
-    "@latticejs/benchmarks"
+    "latticejs-example-rest-api",
+    "latticejs-example-saas",
+    "latticejs-example-event-driven",
+    "latticejs-example-orm-integrations",
+    "latticejs-benchmarks"
   ]
 }

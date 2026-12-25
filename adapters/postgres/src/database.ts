@@ -9,7 +9,7 @@ import {
   type TransactionDriver,
   type TransactionOptions,
   UniqueViolation,
-} from "@latticejs/data"
+} from "latticejs-data"
 import pg from "pg"
 
 export interface PostgresDatabaseOptions {
@@ -39,7 +39,7 @@ const ISOLATION: Record<IsolationLevel, string> = {
 }
 
 /**
- * PostgreSQL as `@latticejs/data`'s `Database`, on the battle-tested `pg` client.
+ * PostgreSQL as `latticejs-data`'s `Database`, on the battle-tested `pg` client.
  *
  * The deliberate division of labour: `pg` owns the wire — auth flavours, TLS chains, type
  * parsing, PgBouncer quirks, a decade of production edge cases — and the framework owns the

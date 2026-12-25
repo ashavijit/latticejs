@@ -4,9 +4,9 @@ import {
   type KafkaJsClientLike,
   type KafkaMessage,
   type KafkaTransport,
-} from "@latticejs/adapter-kafka"
-import { string, uuid } from "@latticejs/data"
-import { EventBus, event } from "@latticejs/events"
+} from "latticejs-adapter-kafka"
+import { string, uuid } from "latticejs-data"
+import { EventBus, event } from "latticejs-events"
 import { describe, expect, it, vi } from "vitest"
 
 class FakeKafkaCluster {

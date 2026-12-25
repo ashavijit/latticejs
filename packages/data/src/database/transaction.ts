@@ -1,4 +1,4 @@
-import type { Logger } from "@latticejs/core"
+import type { Logger } from "latticejs-core"
 import { DatabaseError, TransactionReadOnly, TransactionSettled } from "./errors.js"
 import type {
   IsolationLevel,

@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
-import { BunHttpAdapter, type BunServeFn } from "@latticejs/adapter-bun"
-import { Injectable, Module } from "@latticejs/core"
-import { dto, string, uuid } from "@latticejs/data"
+import { BunHttpAdapter, type BunServeFn } from "latticejs-adapter-bun"
+import { Injectable, Module } from "latticejs-core"
+import { dto, string, uuid } from "latticejs-data"
 import {
   Contract,
   type ContractContext,
@@ -11,7 +11,7 @@ import {
   HttpModule,
   Post,
   type TestServer,
-} from "@latticejs/http"
+} from "latticejs-http"
 import { afterEach, describe, expect, it } from "vitest"
 
 /** Bridges `Bun.serve` over `node:http` so the full Bun adapter runs under Node/Vitest. */

@@ -7,7 +7,7 @@ import { color, symbol } from "../ui/color.js"
 const REGISTRY_KEY = Symbol.for("latticejs.openapi.documents")
 
 /**
- * Reads the document off the shared registry rather than importing `@latticejs/http`:
+ * Reads the document off the shared registry rather than importing `latticejs-http`:
  * the CLI depends only on core, and the registry is keyed with `Symbol.for` precisely so
  * the application's own copy of the http package can hand the document across.
  */
@@ -41,7 +41,7 @@ export const openapiCommand = defineCommand({
       err(color.red("  No OpenAPI document was generated."))
       err(
         color.gray(
-          "  Import @latticejs/http's HttpModule in your root module — the document is assembled from its routing table.",
+          "  Import latticejs-http's HttpModule in your root module — the document is assembled from its routing table.",
         ),
       )
       return ExitCode.Failure

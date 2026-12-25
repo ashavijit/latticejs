@@ -1,5 +1,5 @@
-import { type Correlation, currentContext } from "@latticejs/core"
-import { type Dto, dto, type InferShape, type ShapeOf } from "@latticejs/data"
+import { type Correlation, currentContext } from "latticejs-core"
+import { type Dto, dto, type InferShape, type ShapeOf } from "latticejs-data"
 
 /** Identity and timing a reconstructor may supply, e.g. when replaying from an outbox. */
 export interface EventMeta {

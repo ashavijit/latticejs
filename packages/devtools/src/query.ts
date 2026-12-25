@@ -1,4 +1,4 @@
-import type { ApplicationGraph, ProviderNode } from "@latticejs/core"
+import type { ApplicationGraph, ProviderNode } from "latticejs-core"
 
 function providerTargets(node: ProviderNode): readonly string[] {
   if (node.variants === undefined) return node.dependencies

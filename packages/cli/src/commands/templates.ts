@@ -115,7 +115,7 @@ export function renderSchematic(
 }
 
 function service(pascal: string): string {
-  return `import { Injectable } from "@latticejs/core"
+  return `import { Injectable } from "latticejs-core"
 
 @Injectable()
 export class ${pascal}Service {
@@ -131,7 +131,7 @@ export class ${pascal}Service {
 }
 
 function controller(pascal: string, kebab: string): string {
-  return `import { Controller, Get, Post, Contract, type ContractContext } from "@latticejs/http"
+  return `import { Controller, Get, Post, Contract, type ContractContext } from "latticejs-http"
 import { Create${pascal}, ${pascal}Params, ${pascal}Response } from "./${kebab}.dto.js"
 import { ${pascal}Service } from "./${kebab}.service.js"
 
@@ -162,7 +162,7 @@ export class ${pascal}Controller {
 }
 
 function dto(pascal: string): string {
-  return `import { dto, string, uuid } from "@latticejs/data"
+  return `import { dto, string, uuid } from "latticejs-data"
 
 export const Create${pascal} = dto(
   {
@@ -184,7 +184,7 @@ export const ${pascal}Response = dto(
 }
 
 function moduleOnly(pascal: string, kebab: string): string {
-  return `import { Module } from "@latticejs/core"
+  return `import { Module } from "latticejs-core"
 
 @Module({
   name: "${kebab}",
@@ -197,7 +197,7 @@ export class ${pascal}Module {}
 }
 
 function resourceModule(pascal: string, kebab: string): string {
-  return `import { Module } from "@latticejs/core"
+  return `import { Module } from "latticejs-core"
 import { ${pascal}Controller } from "./${kebab}.controller.js"
 import { ${pascal}Service } from "./${kebab}.service.js"
 
@@ -212,7 +212,7 @@ export class ${pascal}Module {}
 }
 
 function plugin(pascal: string, camel: string, kebab: string): string {
-  return `import { definePlugin, type Plugin } from "@latticejs/core"
+  return `import { definePlugin, type Plugin } from "latticejs-core"
 
 export interface ${pascal}Options {
   enabled?: boolean
@@ -239,7 +239,7 @@ export function ${camel}(options: ${pascal}Options = {}): Plugin {
 }
 
 function middleware(camel: string): string {
-  return `import { named, type NamedStage } from "@latticejs/http"
+  return `import { named, type NamedStage } from "latticejs-http"
 
 /** Runs on every request this stage is attached to. */
 export function ${camel}(): NamedStage {

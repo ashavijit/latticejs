@@ -1,4 +1,4 @@
-# @latticejs/http
+# latticejs-http
 
 Radix-tree routing, the request pipeline, built-in middleware, contracts, health probes,
 OpenAPI generation and the Node adapter.

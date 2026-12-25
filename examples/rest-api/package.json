@@ -1,5 +1,5 @@
 {
-  "name": "@latticejs/example-rest-api",
+  "name": "latticejs-example-rest-api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,11 +7,11 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
-    "@latticejs/core": "workspace:*",
-    "@latticejs/http": "workspace:*",
-    "@latticejs/data": "workspace:*"
+    "latticejs-core": "workspace:*",
+    "latticejs-http": "workspace:*",
+    "latticejs-data": "workspace:*"
   },
   "devDependencies": {
-    "@latticejs/cli": "workspace:*"
+    "latticejs-cli": "workspace:*"
   }
 }

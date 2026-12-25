@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http"
 import type { Duplex } from "node:stream"
-import type { Logger } from "@latticejs/core"
+import type { Logger } from "latticejs-core"
 import { parseQuery } from "../http/request.js"
 import { normalizePath } from "../router/path.js"
 import { acceptKey, FrameParser } from "./frame.js"

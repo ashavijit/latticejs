@@ -30,8 +30,8 @@ consumes that one graph. The runtime wires from it, the CLI inspects it, `lattic
 it, `lattice diff` compares it, and OpenAPI documents are generated from it.
 
 ```ts
-import { Application, Injectable, Module } from "@latticejs/core"
-import { Controller, Get } from "@latticejs/http"
+import { Application, Injectable, Module } from "latticejs-core"
+import { Controller, Get } from "latticejs-http"
 
 @Injectable()
 class UserService {
@@ -96,7 +96,7 @@ WebSockets, durable workflows, persistent job queues, and a Next.js + MDX docs s
 | **Contracts, not validators** | One DTO declaration yields runtime validation, static types, JSON Schema 2020-12, OpenAPI 3.1, Standard Schema v1 interop, and error shapes. |
 | **Dual authoring API** | TC39 standard decorators and `defineX()` factories are equal citizens. No `reflect-metadata`, no `experimentalDecorators`. |
 | **Reliability built in** | Transactional outbox, retries with backoff, DLQ, compensating saga workflows, and job queues with visibility leases. |
-| **Zero-dep core & HTTP** | `@latticejs/core` has zero runtime dependencies; `@latticejs/http` ships radix routing, 10 built-in middlewares, and RFC 6455 WebSockets with zero third-party deps. |
+| **Zero-dep core & HTTP** | `latticejs-core` has zero runtime dependencies; `latticejs-http` ships radix routing, 10 built-in middlewares, and RFC 6455 WebSockets with zero third-party deps. |
 
 ---
 
@@ -104,22 +104,22 @@ WebSockets, durable workflows, persistent job queues, and a Next.js + MDX docs s
 
 | Package | Description |
 | --- | --- |
-| `@latticejs/core` | Application, modules, five-scope DI, lifecycle, context, tenancy, logger, config, errors, and Application Graph IR |
-| `@latticejs/http` | Radix router, controllers, pipeline, built-in middleware, Node HTTP adapter, health probes, OpenAPI 3.1, and WebSockets |
-| `@latticejs/data` | Schema/DTO core (`lazy`, `coerce`, Standard Schema v1), cache (stampede-safe, tags, SWR), database transactions, config layering & secrets |
-| `@latticejs/events` | `EventBus`, retry/DLQ, transactional `Outbox`, compensating `WorkflowEngine`, and `JobQueue` |
-| `@latticejs/devtools` | Graph analysis: `runDoctor`, `diffGraphs`, `dependentsOf`, `dependenciesOf`, and `moduleSurface` |
-| `@latticejs/cli` | The `lattice` binary (`new`, `generate`, `dev`, `build`, `start`, `graph`, `routes`, `modules`, `openapi`, `doctor`, `diff`, `impact`) |
+| `latticejs-core` | Application, modules, five-scope DI, lifecycle, context, tenancy, logger, config, errors, and Application Graph IR |
+| `latticejs-http` | Radix router, controllers, pipeline, built-in middleware, Node HTTP adapter, health probes, OpenAPI 3.1, and WebSockets |
+| `latticejs-data` | Schema/DTO core (`lazy`, `coerce`, Standard Schema v1), cache (stampede-safe, tags, SWR), database transactions, config layering & secrets |
+| `latticejs-events` | `EventBus`, retry/DLQ, transactional `Outbox`, compensating `WorkflowEngine`, and `JobQueue` |
+| `latticejs-devtools` | Graph analysis: `runDoctor`, `diffGraphs`, `dependentsOf`, `dependenciesOf`, and `moduleSurface` |
+| `latticejs-cli` | The `lattice` binary (`new`, `generate`, `dev`, `build`, `start`, `graph`, `routes`, `modules`, `openapi`, `doctor`, `diff`, `impact`) |
 | `latticejs` | Meta-package re-exporting `core`, `http`, and `data` |
 
 ### Official Adapters
 
 | Adapter | Description |
 | --- | --- |
-| `@latticejs/adapter-redis` | Zero-dep RESP client, cache backend, cost-aware Lua rate-limit store, and event fan-out bridge |
-| `@latticejs/adapter-postgres` | `pg`-backed connection pool, savepoint transactions, `statement_timeout`, and quoted-identifier repository |
-| `@latticejs/adapter-fastify` | Fastify v5 server adapter with WebSocket `onUpgrade` support |
-| `@latticejs/adapter-nats` | Zero-dep NATS text-protocol client and event fan-out bridge |
+| `latticejs-adapter-redis` | Zero-dep RESP client, cache backend, cost-aware Lua rate-limit store, and event fan-out bridge |
+| `latticejs-adapter-postgres` | `pg`-backed connection pool, savepoint transactions, `statement_timeout`, and quoted-identifier repository |
+| `latticejs-adapter-fastify` | Fastify v5 server adapter with WebSocket `onUpgrade` support |
+| `latticejs-adapter-nats` | Zero-dep NATS text-protocol client and event fan-out bridge |
 
 Databases, brokers, and external HTTP servers are **adapters**, never core dependencies.
 
@@ -141,7 +141,7 @@ pnpm bench                # cold-start and HTTP overhead benchmarks
 Inspect any LatticeJS app directly from its graph:
 
 ```bash
-lattice doctor            # validate graph + run @latticejs/devtools advisory rules
+lattice doctor            # validate graph + run latticejs-devtools advisory rules
 lattice graph             # export Application Graph (json | mermaid | dot)
 lattice routes            # list compiled routes and contracts
 lattice openapi           # emit OpenAPI 3.1 document

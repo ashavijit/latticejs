@@ -132,11 +132,11 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@latticejs/http": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72). Invert the dependency or move the shared type into core.",
-                  "@latticejs/data": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72).",
-                  "@latticejs/events": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72).",
-                  "@latticejs/devtools": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72).",
-                  "@latticejs/cli": "@latticejs/core must not depend on any other Lattice package (CANON \u00a72)."
+                  "latticejs-http": "latticejs-core must not depend on any other Lattice package (CANON \u00a72). Invert the dependency or move the shared type into core.",
+                  "latticejs-data": "latticejs-core must not depend on any other Lattice package (CANON \u00a72).",
+                  "latticejs-events": "latticejs-core must not depend on any other Lattice package (CANON \u00a72).",
+                  "latticejs-devtools": "latticejs-core must not depend on any other Lattice package (CANON \u00a72).",
+                  "latticejs-cli": "latticejs-core must not depend on any other Lattice package (CANON \u00a72)."
                 }
               }
             }
@@ -153,9 +153,9 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@latticejs/events": "@latticejs/http may only depend on core and data (CANON \u00a72).",
-                  "@latticejs/devtools": "@latticejs/http may only depend on core and data (CANON \u00a72).",
-                  "@latticejs/cli": "@latticejs/http may only depend on core and data (CANON \u00a72)."
+                  "latticejs-events": "latticejs-http may only depend on core and data (CANON \u00a72).",
+                  "latticejs-devtools": "latticejs-http may only depend on core and data (CANON \u00a72).",
+                  "latticejs-cli": "latticejs-http may only depend on core and data (CANON \u00a72)."
                 }
               }
             }
@@ -172,10 +172,10 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@latticejs/http": "@latticejs/data may only depend on core (CANON \u00a72).",
-                  "@latticejs/events": "@latticejs/data may only depend on core (CANON \u00a72).",
-                  "@latticejs/devtools": "@latticejs/data may only depend on core (CANON \u00a72).",
-                  "@latticejs/cli": "@latticejs/data may only depend on core (CANON \u00a72)."
+                  "latticejs-http": "latticejs-data may only depend on core (CANON \u00a72).",
+                  "latticejs-events": "latticejs-data may only depend on core (CANON \u00a72).",
+                  "latticejs-devtools": "latticejs-data may only depend on core (CANON \u00a72).",
+                  "latticejs-cli": "latticejs-data may only depend on core (CANON \u00a72)."
                 }
               }
             }
@@ -192,10 +192,10 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@latticejs/http": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
-                  "@latticejs/data": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
-                  "@latticejs/events": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72).",
-                  "@latticejs/cli": "@latticejs/devtools reads the graph and depends only on core (CANON \u00a72)."
+                  "latticejs-http": "latticejs-devtools reads the graph and depends only on core (CANON \u00a72).",
+                  "latticejs-data": "latticejs-devtools reads the graph and depends only on core (CANON \u00a72).",
+                  "latticejs-events": "latticejs-devtools reads the graph and depends only on core (CANON \u00a72).",
+                  "latticejs-cli": "latticejs-devtools reads the graph and depends only on core (CANON \u00a72)."
                 }
               }
             }
@@ -212,9 +212,9 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@latticejs/http": "@latticejs/cli depends only on core and devtools; load http dynamically (CANON \u00a72).",
-                  "@latticejs/data": "@latticejs/cli depends only on core and devtools; load data dynamically (CANON \u00a72).",
-                  "@latticejs/events": "@latticejs/cli depends only on core and devtools; load events dynamically (CANON \u00a72)."
+                  "latticejs-http": "latticejs-cli depends only on core and devtools; load http dynamically (CANON \u00a72).",
+                  "latticejs-data": "latticejs-cli depends only on core and devtools; load data dynamically (CANON \u00a72).",
+                  "latticejs-events": "latticejs-cli depends only on core and devtools; load events dynamically (CANON \u00a72)."
                 }
               }
             }
@@ -231,9 +231,9 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@latticejs/http": "@latticejs/events may only depend on core and data (CANON \u00a72).",
-                  "@latticejs/cli": "@latticejs/events may only depend on core and data (CANON \u00a72).",
-                  "@latticejs/devtools": "@latticejs/events may only depend on core and data (CANON \u00a72)."
+                  "latticejs-http": "latticejs-events may only depend on core and data (CANON \u00a72).",
+                  "latticejs-cli": "latticejs-events may only depend on core and data (CANON \u00a72).",
+                  "latticejs-devtools": "latticejs-events may only depend on core and data (CANON \u00a72)."
                 }
               }
             }

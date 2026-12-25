@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { token } from "@latticejs/core"
+import { token } from "latticejs-core"
 import { type CacheAdapter, type CacheSetOptions, isStale } from "./adapter.js"
 
 export interface GetOrSetOptions extends CacheSetOptions {}

@@ -7,7 +7,7 @@ Ship five lifetime scopes, expose resolution only as `container.resolve()`, and 
 - **Status:** Accepted
 - **Date:** 2026-08-22
 - **Deciders:** core team
-- **Affects:** [CANON §5](../CANON.md), [CANON §6](../CANON.md), [CANON §9](../CANON.md), `@latticejs/core`
+- **Affects:** [CANON §5](../CANON.md), [CANON §6](../CANON.md), [CANON §9](../CANON.md), `latticejs-core`
 
 ## Context
 

@@ -1,4 +1,4 @@
-import { LatticeError, LatticeErrorCode, type MetadataCarrier } from "@latticejs/core"
+import { LatticeError, LatticeErrorCode, type MetadataCarrier } from "latticejs-core"
 import type { RouteContract } from "../contract/route-contract.js"
 import { HttpMethod } from "../http/method.js"
 import type { NamedStage } from "../pipeline/stage.js"

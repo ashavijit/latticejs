@@ -50,7 +50,7 @@ Never run `pnpm vitest -u` across the workspace. Snapshot updates are reviewed d
 
 ```ts
 import { describe, expect, it, vi } from "vitest"
-import { Application, defineModule, defineService, token } from "@latticejs/core"
+import { Application, defineModule, defineService, token } from "latticejs-core"
 
 const CLOCK = token<() => Date>("CLOCK")
 
@@ -106,7 +106,7 @@ case in the same PR — this is the single test that proves the architecture hol
 
 ```ts
 // packages/core/test/fixtures/equivalence/tenant-scope/declarative.ts
-import { defineModule, defineService, Scope, token } from "@latticejs/core"
+import { defineModule, defineService, Scope, token } from "latticejs-core"
 
 const TENANT_DB = token<{ query(sql: string): Promise<unknown> }>("TENANT_DB")
 
@@ -121,7 +121,7 @@ export const root = defineModule({
 
 ```ts
 // packages/core/test/fixtures/equivalence/tenant-scope/decorated.ts
-import { Injectable, Module, Scope, token } from "@latticejs/core"
+import { Injectable, Module, Scope, token } from "latticejs-core"
 
 const TENANT_DB = token<{ query(sql: string): Promise<unknown> }>("TENANT_DB")
 
@@ -164,13 +164,13 @@ is a broken main branch, so either fix the adapters or ship the assertion behind
 
 ## Step 6 — Testing kit (phase 2 onward)
 
-`createTestApp` and friends ship as subpaths of the existing packages — `@latticejs/core/testing`,
-`@latticejs/http/testing`, `@latticejs/data/testing`, `@latticejs/events/testing`. There is no
-`@latticejs/testing` package (CANON §2).
+`createTestApp` and friends ship as subpaths of the existing packages — `latticejs-core/testing`,
+`latticejs-http/testing`, `latticejs-data/testing`, `latticejs-events/testing`. There is no
+`latticejs-testing` package (CANON §2).
 
 ```ts
-import { createTestApp, expectGraphsEqual, override } from "@latticejs/core/testing"
-import { httpTestClient } from "@latticejs/http/testing"
+import { createTestApp, expectGraphsEqual, override } from "latticejs-core/testing"
+import { httpTestClient } from "latticejs-http/testing"
 
 const app = await createTestApp(AppModule, {
   overrides: [
@@ -206,9 +206,9 @@ a snapshot update in a PR needs a sentence in the description saying why the out
 
 | Package | Lines | Enforced by |
 | --- | --- | --- |
-| `@latticejs/core` | 90% | `vitest.workspace.ts` per-project threshold |
-| `@latticejs/data` | 90% | same |
-| `@latticejs/http`, `events`, `devtools`, `cli` | 80% | same |
+| `latticejs-core` | 90% | `vitest.workspace.ts` per-project threshold |
+| `latticejs-data` | 90% | same |
+| `latticejs-http`, `events`, `devtools`, `cli` | 80% | same |
 | `adapters/*` | 80% | same |
 
 `index.ts` re-export files and `*.d.ts` are excluded from coverage; `src/internal/` is **not** — it

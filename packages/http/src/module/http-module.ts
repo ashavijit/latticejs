@@ -13,7 +13,7 @@ import {
   TENANT_RESOLVER,
   TenantScopeManager,
   token,
-} from "@latticejs/core"
+} from "latticejs-core"
 import type { AdapterOptions, HttpAdapter } from "../adapter/adapter.js"
 import { NodeHttpAdapter } from "../adapter/node-adapter.js"
 import type { HttpContext } from "../context/http-context.js"

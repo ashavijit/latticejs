@@ -1,4 +1,4 @@
-import type { ApplicationGraph, DependencyEdge, ProviderNode } from "@latticejs/core"
+import type { ApplicationGraph, DependencyEdge, ProviderNode } from "latticejs-core"
 
 export interface RenderGraphOptions {
   /** Include framework-internal modules and providers (`HttpModule`, `EventsModule`, etc.). */
