@@ -72,38 +72,65 @@ export const footerColumns: readonly {
   },
 ]
 
-export const metrics: readonly {
-  label: string
-  value: string
-  unit?: string
-  trend?: readonly number[]
-  tone?: "emerald" | "green"
-}[] = [
+export interface SiteMetric {
+  readonly label: string
+  readonly value: string
+  readonly unit?: string
+  readonly badge: string
+  readonly delta: string
+  readonly budgetLabel: string
+  readonly budgetPct: number
+  readonly source: string
+  readonly trend?: readonly number[]
+  readonly tone?: "emerald" | "green"
+}
+
+export const metrics: readonly SiteMetric[] = [
   {
     label: "Cold start",
     value: "27.6",
-    unit: "ms / budget 100",
+    unit: "ms",
+    badge: "PASS · < 100ms",
+    delta: "-55% vs baseline",
+    budgetLabel: "27.6% of 100ms budget",
+    budgetPct: 28,
+    source: "benchmarks/cold-start.mjs · median 7 runs",
     trend: [62, 48, 41, 36, 31, 29, 27.6],
     tone: "green",
   },
   {
     label: "HTTP overhead",
     value: "14",
-    unit: "% over raw node:http",
+    unit: "%",
+    badge: "PASS · <= 15%",
+    delta: "vs raw node:http",
+    budgetLabel: "2KB payload · 50 conn / 5s",
+    budgetPct: 93,
+    source: "benchmarks/http-overhead.mjs · autocannon",
     trend: [61.6, 48, 33, 26.5, 21, 17, 14],
     tone: "green",
   },
   {
-    label: "Tests",
+    label: "Test suite",
     value: "427",
-    unit: "passing / 40 files",
+    unit: "passing",
+    badge: "40 / 40 FILES",
+    delta: "6 env-gated skipped",
+    budgetLabel: "100% non-skipped passing",
+    budgetPct: 100,
+    source: "pnpm verify · vitest run",
     trend: [104, 168, 236, 302, 369, 408, 427],
     tone: "emerald",
   },
   {
-    label: "Core dependencies",
+    label: "Core runtime deps",
     value: "0",
-    unit: "runtime",
+    unit: "external",
+    badge: "ZERO DEPS",
+    delta: "node:* built-ins only",
+    budgetLabel: "0 transitive CVEs in core",
+    budgetPct: 4,
+    source: "packages/core/package.json",
     trend: [0, 0, 0, 0, 0, 0, 0],
     tone: "emerald",
   },
