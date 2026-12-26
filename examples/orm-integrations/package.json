@@ -8,6 +8,6 @@
     "latticejs-data": "workspace:*",
     "latticejs-events": "workspace:*",
     "drizzle-orm": "^0.44.0",
-    "kysely": "^0.28.0"
+    "kysely": "^0.29.10"
   }
 }
