@@ -19,6 +19,8 @@
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/generate-changelog.mjs",
     "changelog:sync": "node scripts/generate-changelog.mjs",
+    "jsr:dry-run": "node scripts/publish-jsr.mjs --dry-run --allow-slow-types",
+    "jsr:publish": "node scripts/publish-jsr.mjs --allow-slow-types",
     "release": "turbo run build && changeset publish",
     "prepare": "git config core.hooksPath .githooks || true",
     "check": "biome check .",

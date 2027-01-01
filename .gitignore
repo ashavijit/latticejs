@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .turbo/
+.jsr-dist/
 *.tsbuildinfo
 .DS_Store
 .idea/

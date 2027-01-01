@@ -1,0 +1,44 @@
+name: Publish to JSR
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run JSR dry-run instead of publishing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-jsr-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish @latticejs/latticejs to JSR
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Publish @latticejs/latticejs to JSR (OIDC)
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            pnpm jsr:dry-run
+          else
+            pnpm jsr:publish
+          fi
