@@ -4,7 +4,7 @@ import { useId, useState } from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * Interactive emerald area sparkline with subtle guide line, glowing endpoint,
+ * Interactive oxidized-rust area sparkline with subtle guide line, glowing endpoint,
  * and point inspection on hover.
  */
 export function Sparkline({
@@ -45,7 +45,7 @@ export function Sparkline({
       ? `${path} L${last.x.toFixed(1)} ${height} L${first.x.toFixed(1)} ${height} Z`
       : ""
 
-  const strokeHex = tone === "emerald" || tone === "orange" ? "#10b981" : "#34d399"
+  const strokeHex = tone === "emerald" || tone === "orange" ? "#ea580c" : "#fb923c"
   const activePt = hoverIdx !== null ? coords[hoverIdx] : last
 
   return (
@@ -100,7 +100,7 @@ export function Sparkline({
                 cx={pt.x}
                 cy={pt.y}
                 r="3.2"
-                fill="#ecfdf5"
+                fill="#faf6f4"
                 stroke={strokeHex}
                 strokeWidth="1.5"
               />

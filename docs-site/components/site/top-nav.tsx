@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/site/theme-toggle"
 import { navLinks, site } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
-/** Announcement banner + sticky ruled TopNav matching aether-docs UX in emerald green. */
+/** Announcement banner + sticky ruled TopNav matching aether-docs UX in oxidized rust. */
 export function TopNav() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -35,7 +35,7 @@ export function TopNav() {
             </span>
             <span className="text-ink-faint">/</span>
             <span>
-              Compare vs NestJS · Fastify · Hono — v{site.version} unscoped &amp; green UI live
+              Compare vs NestJS · Fastify · Hono — v{site.version} unscoped &amp; Rust UI live
             </span>
             <ArrowRight className="size-3 text-signal-emerald transition-transform group-hover:translate-x-0.5" />
           </Link>

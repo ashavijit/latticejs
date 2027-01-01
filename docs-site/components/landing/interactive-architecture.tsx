@@ -131,20 +131,27 @@ export function InteractiveArchitecture() {
           />
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
           <div className="grid gap-3 sm:grid-cols-2 lg:col-span-7">
             {visible.map((mod) => {
               const Icon = iconForCategory(mod.category)
               const active = mod.id === selected?.id
               return (
-                <button
+                <div
                   key={mod.id}
-                  type="button"
                   onClick={() => setActiveId(mod.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault()
+                      setActiveId(mod.id)
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
                   className={cn(
-                    "flex flex-col justify-between rounded-xl border p-4 text-left transition-all",
+                    "flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all",
                     active
-                      ? "border-signal-emerald bg-signal-emerald/10 shadow-[0_8px_24px_-12px_rgb(16_185_129_/_0.4)]"
+                      ? "border-signal-emerald bg-signal-emerald/10 shadow-[0_8px_24px_-12px_rgb(234_88_12_/_0.42)]"
                       : "border-line bg-well hover:border-line-strong",
                   )}
                 >
@@ -158,18 +165,41 @@ export function InteractiveArchitecture() {
                   </div>
                   <Link
                     href={mod.href}
-                    className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-signal-emerald hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-3 inline-flex w-fit items-center gap-1 font-mono text-[11px] text-signal-emerald hover:underline"
                   >
                     <span>Read spec</span>
                     <ArrowRight className="size-3" />
                   </Link>
-                </button>
+                </div>
               )
             })}
           </div>
 
-          <div className="flex flex-col gap-5 lg:col-span-5">
-            <div className="rounded-2xl border border-line bg-well p-5">
+          <div className="flex h-full flex-col justify-between gap-4 lg:col-span-5">
+            {selected ? (
+              <div className="rounded-2xl border border-signal-emerald/35 bg-well p-4">
+                <div className="flex items-center justify-between gap-2 font-mono text-xs">
+                  <span className="font-semibold text-signal-emerald">{selected.pkg}</span>
+                  <span className="rounded-full border border-signal-emerald/30 bg-signal-emerald/10 px-2.5 py-0.5 text-[10px] text-signal-emerald">
+                    {selected.deps}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-ink-subtle">{selected.summary}</p>
+                <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 font-mono text-[11px]">
+                  <span className="text-ink-muted">Enforced by lattice doctor · DAG edge</span>
+                  <Link
+                    href={selected.href}
+                    className="inline-flex items-center gap-1 text-signal-emerald hover:underline"
+                  >
+                    <span>Open guide</span>
+                    <ArrowRight className="size-3" />
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex-1 rounded-2xl border border-line bg-well p-5">
               <div className="mb-3 flex items-center justify-between font-mono text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-signal-emerald">
                   <Route className="size-3.5" />
@@ -177,17 +207,17 @@ export function InteractiveArchitecture() {
                 </span>
                 <span className="text-[11px] text-ink-muted">11 stages · zero reflect</span>
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 {PIPELINE.map((stage) => (
                   <div
                     key={stage.n}
-                    className="flex items-center justify-between rounded-lg border border-line bg-raised px-3 py-2 font-mono text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-line bg-raised px-3 py-2 font-mono text-xs"
                   >
                     <span className="text-ink">
                       <span className="mr-2 text-signal-emerald">{stage.n}</span>
                       {stage.label}
                     </span>
-                    <span className="text-[10px] text-ink-muted">{stage.note}</span>
+                    <span className="truncate text-[10px] text-ink-muted">{stage.note}</span>
                   </div>
                 ))}
               </div>

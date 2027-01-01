@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { DhCodeDiff, DhCtaBanner } from "@/components/dh/blocks"
 import { DhBadge, DhDitherButton, DhRimButton } from "@/components/dh/primitives"
 import { CodeHighlight } from "@/components/ui/code-highlight"
@@ -81,6 +82,27 @@ export function ArchitecturePageClient() {
               </Link>
             </div>
           </div>
+
+          <DhBackgroundSurface
+            variant="silk"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-signal-emerald/35 px-6 py-5"
+          >
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-signal-emerald">
+                Deterministic IR Contract
+              </p>
+              <p className="mt-1 text-sm text-ink-subtle">
+                Every decorator and functional factory resolves to identical JSON nodes before HTTP,
+                Postgres, or Redis adapters initialize.
+              </p>
+            </div>
+            <Link
+              href="/components"
+              className="rounded-lg border border-line-strong bg-raised/85 px-3.5 py-2 font-mono text-xs font-medium text-ink hover:border-signal-emerald"
+            >
+              Inspect UI Kit →
+            </Link>
+          </DhBackgroundSurface>
 
           <div className="overflow-x-auto rounded-2xl border border-line bg-well">
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">

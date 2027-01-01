@@ -9,8 +9,8 @@ export { Magnetic, NumberTicker, SplitFlap }
 
 export function TextShimerFallback() {
   return (
-    <span className="inline-flex items-center gap-2 font-mono text-[11px] text-[#a7f3d0]">
-      <Check className="size-3 text-[#10b981]" />
+    <span className="inline-flex items-center gap-2 font-mono text-[11px] text-ink-subtle">
+      <Check className="size-3 text-signal-emerald" />
       <span>Unscoped packages: latticejs · latticejs-core · latticejs-adapter-*</span>
     </span>
   )

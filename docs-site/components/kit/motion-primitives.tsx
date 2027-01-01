@@ -50,12 +50,12 @@ export function SplitFlap({
           initial={{ rotateX: -75, opacity: 0.5 }}
           animate={{ rotateX: 0, opacity: 1 }}
           transition={{ duration: 0.22, delay: delayIdx * 0.025 }}
-          className="relative inline-flex h-8 w-6 items-center justify-center overflow-hidden rounded border border-signal-emerald/35 bg-[#06110c] text-xs font-semibold text-[#6ee7b7] shadow-inner"
+          className="relative inline-flex h-8 w-6 items-center justify-center overflow-hidden rounded border border-signal-emerald/35 bg-raised text-xs font-semibold text-metric-green shadow-inner"
         >
           <span>{tile.char === " " ? "\u00A0" : tile.char}</span>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-black/55"
+            className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-line-strong"
           />
         </motion.span>
       ))}
@@ -187,7 +187,7 @@ export function TiltCard({
   const sry = useSpring(ry, SPRING_MOUSE)
 
   const transform = useMotionTemplate`perspective(900px) rotateX(${srx}deg) rotateY(${sry}deg)`
-  const glareBg = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, rgba(16,185,129,0.22), transparent 55%)`
+  const glareBg = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, rgba(234,88,12,0.22), transparent 55%)`
 
   return (
     <motion.div
@@ -252,7 +252,7 @@ export function Magnetic({ children, strength = 10 }: { children: ReactNode; str
   )
 }
 
-/** Fixed top scroll progress hairline + back-to-top emerald button. */
+/** Fixed top scroll progress hairline + back-to-top oxidized-rust button. */
 export function ScrollProgressBar() {
   const { scrollYProgress } = useScroll()
   const scaleX = useSpring(scrollYProgress, { stiffness: 280, damping: 32, restDelta: 0.001 })
@@ -261,7 +261,7 @@ export function ScrollProgressBar() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX, transformOrigin: "0% 50%" }}
-      className="fixed top-0 right-0 left-0 z-50 h-[2px] bg-gradient-to-r from-[#059669] via-[#10b981] to-[#6ee7b7]"
+      className="fixed top-0 right-0 left-0 z-50 h-[2px] bg-gradient-to-r from-[#9a3412] via-[#ea580c] to-[#fdba74]"
     />
   )
 }
@@ -290,14 +290,14 @@ export function DynamicIslandWidget() {
       layout
       transition={SPRING_PRESS}
       onClick={() => setExpanded((e) => !e)}
-      className="flex flex-col items-start overflow-hidden rounded-[26px] border border-signal-emerald/45 bg-[#05120c] px-4 py-2.5 text-left text-[#ecfdf5] shadow-xl"
+      className="flex flex-col items-start overflow-hidden rounded-[26px] border border-signal-emerald/45 bg-raised px-4 py-2.5 text-left text-ink shadow-xl"
     >
       <div className="flex w-full items-center justify-between gap-4">
         <span className="flex items-center gap-2 font-mono text-xs font-medium">
-          <span className="size-2 rounded-full bg-[#22c55e]" />
+          <span className="size-2 rounded-full bg-signal-emerald" />
           <span>lattice ui :4100</span>
         </span>
-        <span className="font-mono text-[10px] text-[#6ee7b7]">
+        <span className="font-mono text-[10px] text-metric-green">
           {expanded ? "collapse" : "inspect"}
         </span>
       </div>
@@ -307,19 +307,19 @@ export function DynamicIslandWidget() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="mt-2.5 grid w-full grid-cols-3 gap-2 border-t border-white/10 pt-2.5 font-mono text-[11px]"
+            className="mt-2.5 grid w-full grid-cols-3 gap-2 border-t border-line pt-2.5 font-mono text-[11px]"
           >
             <div>
-              <span className="text-[#84968c]">Nodes</span>
-              <p className="text-[#ecfdf5]">42</p>
+              <span className="text-ink-muted">Nodes</span>
+              <p className="text-ink">42</p>
             </div>
             <div>
-              <span className="text-[#84968c]">Warnings</span>
-              <p className="text-[#34d399]">0</p>
+              <span className="text-ink-muted">Warnings</span>
+              <p className="text-signal-emerald">0</p>
             </div>
             <div>
-              <span className="text-[#84968c]">Cold Start</span>
-              <p className="text-[#ecfdf5]">27.6ms</p>
+              <span className="text-ink-muted">Cold Start</span>
+              <p className="text-ink">27.6ms</p>
             </div>
           </motion.div>
         ) : null}

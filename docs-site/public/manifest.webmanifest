@@ -4,8 +4,8 @@
   "description": "A modular TypeScript application runtime built around a first-class Application Graph.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050706",
-  "theme_color": "#10b981",
+  "background_color": "#0a0706",
+  "theme_color": "#ea580c",
   "icons": [
     {
       "src": "/favicon.svg",

@@ -154,7 +154,8 @@ export function DhNotice({
   tone?: "done" | "warn" | "error"
   children: ReactNode
 }) {
-  const dot = tone === "done" ? "bg-[#22c55e]" : tone === "warn" ? "bg-amber-400" : "bg-red-400"
+  const dot =
+    tone === "done" ? "bg-signal-emerald" : tone === "warn" ? "bg-amber-400" : "bg-red-400"
   return (
     <div className="inline-flex items-center gap-2 rounded-lg border border-line bg-well px-3 py-1.5 font-mono text-xs text-ink-subtle">
       <span className={cn("size-2 rounded-full", dot)} aria-hidden="true" />
@@ -271,7 +272,7 @@ export function DhProgressBar({
       </div>
       <div className="h-2 overflow-hidden rounded-full border border-line bg-well">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#059669] to-[#34d399] transition-all duration-500"
+          className="h-full rounded-full bg-gradient-to-r from-[#c2410c] to-[#fb923c] transition-all duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -279,7 +280,7 @@ export function DhProgressBar({
   )
 }
 
-/** Interactive emerald AI / runtime orb cycling idle -> listening -> thinking. */
+/** Interactive oxidized-rust AI / runtime orb cycling idle -> listening -> thinking. */
 export function DhAiOrb() {
   const [phase, setPhase] = useState<"idle" | "listening" | "thinking">("idle")
   const cycle = () =>
@@ -300,7 +301,7 @@ export function DhAiOrb() {
         />
         <span
           className={cn(
-            "relative size-6 rounded-full bg-gradient-to-tr from-[#047857] via-[#10b981] to-[#6ee7b7] shadow-inner",
+            "relative size-6 rounded-full bg-gradient-to-tr from-[#9a3412] via-[#ea580c] to-[#fdba74] shadow-inner",
             phase === "thinking" ? "animate-spin" : "",
           )}
         />
@@ -332,7 +333,7 @@ export function DhAvatarGroup({
         >
           {member.initials}
           {member.live ? (
-            <span className="absolute right-0 bottom-0 size-2 rounded-full border border-canvas bg-[#22c55e]" />
+            <span className="absolute right-0 bottom-0 size-2 rounded-full border border-canvas bg-[#ea580c]" />
           ) : null}
         </div>
       ))}
@@ -340,7 +341,7 @@ export function DhAvatarGroup({
   )
 }
 
-/** Empty state card with dithered emerald header band. */
+/** Empty state card with dithered rust header band. */
 export function DhEmptyState({
   title,
   description,
@@ -358,7 +359,7 @@ export function DhEmptyState({
         className="h-12 border-b border-line"
         style={{
           background:
-            "radial-gradient(circle, rgb(16 185 129 / 0.35) 1px, transparent 1.2px) 0 0 / 6px 6px, linear-gradient(90deg, rgb(16 185 129 / 0.16), transparent)",
+            "radial-gradient(circle, rgb(234 88 12 / 0.35) 1px, transparent 1.2px) 0 0 / 6px 6px, linear-gradient(90deg, rgb(234 88 12 / 0.16), transparent)",
         }}
       />
       <div className="flex flex-col items-start gap-3 p-5">

@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { DhCtaBanner } from "@/components/dh/blocks"
 import { DhBreadcrumbs, DhSegmentedControl } from "@/components/dh/controls"
 import {
@@ -281,7 +282,7 @@ export function WhyLatticePageClient() {
                   <p className="mt-4 text-sm leading-relaxed text-ink-muted">
                     Systems &amp; TypeScript runtime architect behind LatticeJS (`latticejs-core`
                     Application Graph IR, 5-scope DI container, AOT manifest pipeline, CLI/Devtools
-                    UI, and the emerald documentation system at{" "}
+                    UI, and the oxidized-rust documentation system at{" "}
                     <code className="text-ink">latticejs.avijits.in</code>).
                   </p>
                 </div>
@@ -305,22 +306,27 @@ export function WhyLatticePageClient() {
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between rounded-2xl border border-line bg-well p-6">
+              <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-well">
                 <div>
-                  <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-signal-emerald">
-                    <Users className="size-4" />
+                  <DhBackgroundSurface
+                    variant="silk"
+                    className="flex h-12 items-center gap-2 rounded-none border-x-0 border-t-0 px-6 font-mono text-xs font-semibold uppercase tracking-wider text-signal-emerald"
+                  >
+                    <Users className="size-4 text-signal-emerald" />
                     <span>Open Source Contributors</span>
+                  </DhBackgroundSurface>
+                  <div className="p-6 pb-0">
+                    <h3 className="font-mono text-base font-semibold text-ink">
+                      Built for transparent review &amp; community adapters
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                      Every change in LatticeJS is gated by Biome boundary rules, strict TypeScript
+                      types, Vitest live container CI (Postgres, Redis, NATS), and codified ADRs.
+                      Want to contribute an adapter, diagnostic rule, or example app?
+                    </p>
                   </div>
-                  <h3 className="mt-3 font-mono text-base font-semibold text-ink">
-                    Built for transparent review &amp; community adapters
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    Every change in LatticeJS is gated by Biome boundary rules, strict TypeScript
-                    types, Vitest live container CI (Postgres, Redis, NATS), and codified ADRs. Want
-                    to contribute an adapter, diagnostic rule, or example app?
-                  </p>
                 </div>
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-6 flex flex-wrap gap-3 px-6 pb-6">
                   <Link
                     href="/docs/getting-started/introduction"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-signal-emerald px-3.5 py-2 font-mono text-xs font-medium text-dh-on-accent"

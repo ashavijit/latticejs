@@ -139,7 +139,7 @@ export function InteractiveSimulators() {
                   ))}
                 </div>
 
-                <div className="mt-4 space-y-1.5 rounded-xl border border-line bg-[#070d0a] p-3.5 font-code text-xs text-[#c6d6cd]">
+                <div className="mt-4 space-y-1.5 rounded-xl border border-line bg-code-well p-3.5 font-code text-xs text-ink-subtle">
                   {trace.map((line) => (
                     <p key={line}>{line}</p>
                   ))}

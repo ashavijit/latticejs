@@ -87,7 +87,7 @@ const PREFLIGHT_CHECKS = [
   { label: "CLI + Devtools UI", value: "15 commands · :4100 web UI" },
 ]
 
-/** Emerald atmospheric hero modeled directly after aether-docs + designs.here hero-grid. */
+/** Oxidized Rust atmospheric hero modeled directly after aether-docs + designs.here hero-grid. */
 export function Hero() {
   const [tabId, setTabId] = useState<(typeof HERO_TABS)[number]["id"]>("app")
   const [pkgMgr, setPkgMgr] = useState<"pnpm" | "npm" | "bun">("pnpm")
@@ -115,7 +115,7 @@ export function Hero() {
             <DhStatusIsland
               rest="main · v0.1.0"
               busy="Running 40 Vitest suites..."
-              done="427 tests green"
+              done="427 tests passed"
             />
             <DhBadge tone="emerald">v0.1.0 · Dual ESM / CJS</DhBadge>
           </div>
@@ -127,16 +127,16 @@ export function Hero() {
           <div className="flex flex-col gap-6 lg:col-span-6">
             <DhStatusDot state="live" label="Application Graph Runtime · Zero Core Deps" />
 
-            <h1 className="text-4xl font-medium tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.06]">
-              Modular TypeScript, <span className="font-pixel text-[#34d399]">compiled</span> into
-              one <span className="font-pixel text-white">graph</span>.
+            <h1 className="text-4xl font-medium tracking-tight text-ink sm:text-5xl lg:text-[54px] lg:leading-[1.06]">
+              Modular TypeScript, <span className="font-pixel text-signal-emerald">compiled</span>{" "}
+              into one <span className="font-pixel text-ink">graph</span>.
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-[#c6d6cd]">
+            <p className="max-w-xl text-base leading-relaxed text-ink-subtle">
               LatticeJS builds a first-class, serializable{" "}
-              <span className="font-pixel text-[#6ee7b7]">Application Graph</span> across modules,{" "}
-              <span className="font-mono text-white">5-scope DI</span>, radix routing, outbox,
-              sagas, queues, and static AST analysis.
+              <span className="font-pixel text-metric-green">Application Graph</span> across
+              modules, <span className="font-mono text-ink">5-scope DI</span>, radix routing,
+              outbox, sagas, queues, and static AST analysis.
             </p>
 
             {/* Primary CTA Buttons (designs.here dither-button & rim-button wrapped in Magnetic) */}
@@ -152,8 +152,8 @@ export function Hero() {
             </div>
 
             {/* Interactive Package Manager Install Bar */}
-            <div className="mt-1 overflow-hidden rounded-xl border border-white/15 bg-black/50 backdrop-blur-md">
-              <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+            <div className="mt-1 overflow-hidden rounded-xl border border-line-strong bg-raised/90 backdrop-blur-md">
+              <div className="flex items-center justify-between border-b border-line px-3 py-2">
                 <div className="flex items-center gap-1 font-mono text-[11px]">
                   {(["pnpm", "npm", "bun"] as const).map((mgr) => (
                     <button
@@ -163,30 +163,30 @@ export function Hero() {
                       className={cn(
                         "rounded px-2 py-0.5 transition-colors",
                         pkgMgr === mgr
-                          ? "bg-[#10b981] font-semibold text-[#022c22]"
-                          : "text-[#84968c] hover:text-white",
+                          ? "bg-signal-emerald font-semibold text-dh-on-accent"
+                          : "text-ink-muted hover:text-ink",
                       )}
                     >
                       {mgr}
                     </button>
                   ))}
                 </div>
-                <span className="font-mono text-[10px] text-[#84968c]">
+                <span className="font-mono text-[10px] text-ink-muted">
                   Node &gt;= 20.11 · TypeScript 5.5+
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 font-mono text-xs">
-                <code className="truncate text-[#ecfdf5]">
-                  <span className="text-[#34d399]">$</span> {installCmd}
+                <code className="truncate text-ink">
+                  <span className="text-signal-emerald">$</span> {installCmd}
                 </code>
                 <button
                   type="button"
                   onClick={copyInstall}
-                  className="inline-flex shrink-0 items-center gap-1 rounded border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-[#ecfdf5] hover:border-[#34d399]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-line-strong bg-well px-2.5 py-1 text-[11px] text-ink hover:border-signal-emerald"
                 >
                   {copied ? (
                     <>
-                      <Check className="size-3 text-[#34d399]" />
+                      <Check className="size-3 text-signal-emerald" />
                       <span>Copied</span>
                     </>
                   ) : (
@@ -201,21 +201,21 @@ export function Hero() {
 
             {/* Live Quick Counters */}
             <div className="grid grid-cols-3 gap-3 pt-1">
-              <div className="rounded-xl border border-white/12 bg-black/35 p-3">
-                <span className="font-mono text-[10px] uppercase text-[#84968c]">Cold Start</span>
-                <p className="mt-1 font-mono text-lg font-semibold text-[#34d399]">
+              <div className="rounded-xl border border-line bg-raised/85 p-3 backdrop-blur-xs">
+                <span className="font-mono text-[10px] uppercase text-ink-muted">Cold Start</span>
+                <p className="mt-1 font-mono text-lg font-semibold text-signal-emerald">
                   <NumberTicker value={27.6} decimals={1} suffix="ms" />
                 </p>
               </div>
-              <div className="rounded-xl border border-white/12 bg-black/35 p-3">
-                <span className="font-mono text-[10px] uppercase text-[#84968c]">Throughput</span>
-                <p className="mt-1 font-mono text-lg font-semibold text-white">
+              <div className="rounded-xl border border-line bg-raised/85 p-3 backdrop-blur-xs">
+                <span className="font-mono text-[10px] uppercase text-ink-muted">Throughput</span>
+                <p className="mt-1 font-mono text-lg font-semibold text-ink">
                   <NumberTicker value={41.2} decimals={1} suffix="k/s" />
                 </p>
               </div>
-              <div className="rounded-xl border border-white/12 bg-black/35 p-3">
-                <span className="font-mono text-[10px] uppercase text-[#84968c]">Vitest CI</span>
-                <p className="mt-1 font-mono text-lg font-semibold text-[#6ee7b7]">
+              <div className="rounded-xl border border-line bg-raised/85 p-3 backdrop-blur-xs">
+                <span className="font-mono text-[10px] uppercase text-ink-muted">Vitest CI</span>
+                <p className="mt-1 font-mono text-lg font-semibold text-metric-green">
                   <NumberTicker value={427} suffix=" pass" />
                 </p>
               </div>
@@ -224,8 +224,8 @@ export function Hero() {
 
           {/* Right Hero Stage: Interactive Code + Preflight Card */}
           <div className="flex flex-col gap-4 lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#060d0a]/95 shadow-2xl backdrop-blur-md">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/40 px-4 py-2.5">
+            <div className="overflow-hidden rounded-2xl border border-line-strong bg-code-well text-ink shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-well/80 px-4 py-2.5">
                 <div className="flex flex-wrap gap-1">
                   {HERO_TABS.map((tab) => (
                     <button
@@ -235,29 +235,29 @@ export function Hero() {
                       className={cn(
                         "rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors",
                         tab.id === tabId
-                          ? "bg-[#10b981]/20 text-[#34d399]"
-                          : "text-[#84968c] hover:text-white",
+                          ? "bg-signal-emerald/15 text-signal-emerald"
+                          : "text-ink-muted hover:text-ink",
                       )}
                     >
                       {tab.label}
                     </button>
                   ))}
                 </div>
-                <span className="font-mono text-[10px] text-[#84968c]">{activeTab.filename}</span>
+                <span className="font-mono text-[10px] text-ink-muted">{activeTab.filename}</span>
               </div>
               <CodeHighlight code={activeTab.code} className="max-h-[340px]" />
             </div>
 
             {/* Graph Preflight Diagnostics Strip */}
-            <div className="rounded-2xl border border-white/15 bg-black/45 p-4 backdrop-blur-md">
+            <div className="rounded-2xl border border-line bg-raised/85 p-4 backdrop-blur-md">
               <div className="mb-2.5 flex items-center justify-between font-mono text-[11px]">
-                <span className="flex items-center gap-1.5 font-semibold text-[#34d399]">
+                <span className="flex items-center gap-1.5 font-semibold text-signal-emerald">
                   <ShieldCheck className="size-3.5" />
                   <span>PREFLIGHT GRAPH GUARANTEES</span>
                 </span>
                 <Link
                   href="/architecture"
-                  className="inline-flex items-center gap-1 text-[#a7f3d0] hover:underline"
+                  className="inline-flex items-center gap-1 text-metric-green hover:underline"
                 >
                   <span>Inspect DAG</span>
                   <ArrowRight className="size-3" />
@@ -267,13 +267,13 @@ export function Hero() {
                 {PREFLIGHT_CHECKS.map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px]"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-line bg-well/75 px-2.5 py-1.5 font-mono text-[11px]"
                   >
-                    <span className="flex items-center gap-1.5 text-[#c6d6cd]">
-                      <CheckCircle2 className="size-3 shrink-0 text-[#10b981]" />
+                    <span className="flex items-center gap-1.5 text-ink-subtle">
+                      <CheckCircle2 className="size-3 shrink-0 text-signal-emerald" />
                       {item.label}
                     </span>
-                    <span className="text-[#6ee7b7]">{item.value}</span>
+                    <span className="text-metric-green">{item.value}</span>
                   </div>
                 ))}
               </div>
@@ -282,15 +282,18 @@ export function Hero() {
         </div>
 
         {/* Bottom Dock Shortcut Row inside Hero */}
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 font-mono text-xs text-[#84968c]">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 font-mono text-xs text-ink-muted">
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/docs" className="inline-flex items-center gap-1.5 hover:text-[#34d399]">
+            <Link
+              href="/docs"
+              className="inline-flex items-center gap-1.5 hover:text-signal-emerald"
+            >
               <Layers className="size-3.5" />
               <span>30 Structured Doc Guides</span>
             </Link>
             <Link
               href="/benchmarks"
-              className="inline-flex items-center gap-1.5 hover:text-[#34d399]"
+              className="inline-flex items-center gap-1.5 hover:text-signal-emerald"
             >
               <Terminal className="size-3.5" />
               <span>CI Benchmarks (14% overhead / 27.6ms)</span>

@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { DhCtaBanner } from "@/components/dh/blocks"
 import { DhSegmentedControl } from "@/components/dh/controls"
 import { DhBadge, DhProgressBar, DhRimButton } from "@/components/dh/primitives"
@@ -87,6 +88,35 @@ export function BenchmarksPageClient() {
             </div>
             <SplitFlap value="41.2K RPS" length={9} />
           </div>
+
+          <DhBackgroundSurface
+            variant="embers"
+            className="grid gap-4 rounded-2xl border border-signal-emerald/35 p-6 sm:grid-cols-3"
+          >
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-signal-emerald">
+                Reference Bootstrap
+              </p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-ink">27.6 ms</p>
+              <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                12 modules · 87 providers
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-signal-emerald">
+                Merged Fast Path
+              </p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-ink">41.2k req/s</p>
+              <p className="mt-0.5 font-mono text-[11px] text-ink-muted">~14% vs raw node:http</p>
+            </div>
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-signal-emerald">
+                Hot DI Lookup
+              </p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-ink">&lt; 1 µs</p>
+              <p className="mt-0.5 font-mono text-[11px] text-ink-muted">Direct map after boot</p>
+            </div>
+          </DhBackgroundSurface>
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-4">
             <DhSegmentedControl

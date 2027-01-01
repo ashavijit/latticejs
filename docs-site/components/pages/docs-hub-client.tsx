@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { MorphingSearchChips } from "@/components/kit/motion-primitives"
 import { Card } from "@/components/ui/card"
 import { Eyebrow } from "@/components/ui/mono"
@@ -91,14 +92,25 @@ export function DocsHubClient({ sections }: { sections: readonly DocsHubSection[
         </section>
       ))}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-well p-5 font-mono text-xs">
-        <span className="text-ink-subtle">
-          Looking for interactive UI primitives and green components?
-        </span>
-        <Link href="/components" className="text-signal-emerald hover:underline">
+      <DhBackgroundSurface
+        variant="silk"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-signal-emerald/35 p-6 font-mono text-xs"
+      >
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wider text-signal-emerald">
+            Interactive UI Primitives
+          </span>
+          <span className="text-sm text-ink">
+            Looking for buttons, charts, overlays, and procedural rust shader surfaces?
+          </span>
+        </div>
+        <Link
+          href="/components"
+          className="rounded-lg border border-line-strong bg-raised/85 px-3.5 py-2 font-mono text-xs font-medium text-ink transition-colors hover:border-signal-emerald"
+        >
           Open /components Showcase →
         </Link>
-      </div>
+      </DhBackgroundSurface>
     </div>
   )
 }

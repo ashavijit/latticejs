@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { DhCtaBanner } from "@/components/dh/blocks"
 import { DhBadge, DhDitherButton, DhRimButton } from "@/components/dh/primitives"
 import { KitCopyButton, MorphingTabs } from "@/components/kit/motion-primitives"
@@ -125,19 +126,29 @@ export function ExamplesPageClient() {
           />
 
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="flex flex-col justify-between rounded-2xl border border-line bg-well p-6 lg:col-span-5">
+            <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-well lg:col-span-5">
               <div>
-                <span className="font-mono text-xs uppercase text-signal-emerald">
-                  {current.badge}
-                </span>
-                <h2 className="mt-2 font-mono text-xl font-semibold text-ink">{current.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted">{current.summary}</p>
-                <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-line bg-raised p-3 font-mono text-xs">
-                  <code className="truncate text-ink">$ {current.run}</code>
-                  <KitCopyButton text={current.run} />
+                <DhBackgroundSurface
+                  variant="grain-glow"
+                  className="flex h-16 items-center justify-between rounded-none border-x-0 border-t-0 px-6"
+                >
+                  <span className="font-mono text-xs font-semibold uppercase tracking-wider text-signal-emerald">
+                    {current.badge}
+                  </span>
+                  <span className="rounded border border-line-strong bg-raised/85 px-2 py-0.5 font-mono text-[10px] text-ink">
+                    Runnable Blueprint
+                  </span>
+                </DhBackgroundSurface>
+                <div className="p-6 pb-0">
+                  <h2 className="font-mono text-xl font-semibold text-ink">{current.title}</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">{current.summary}</p>
+                  <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-line bg-raised p-3 font-mono text-xs">
+                    <code className="truncate text-ink">$ {current.run}</code>
+                    <KitCopyButton text={current.run} />
+                  </div>
                 </div>
               </div>
-              <div className="mt-6 flex flex-wrap gap-3">
+              <div className="mt-6 flex flex-wrap gap-3 px-6 pb-6">
                 <Link href="/docs/getting-started/examples">
                   <DhDitherButton>Read Examples Docs</DhDitherButton>
                 </Link>

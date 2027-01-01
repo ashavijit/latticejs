@@ -1,49 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
-  <rect width="1200" height="630" fill="#050706"/>
+  <rect width="1200" height="630" fill="#0A0706"/>
   <defs>
     <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <circle cx="16" cy="16" r="1" fill="#10B981" fill-opacity="0.22"/>
+      <circle cx="16" cy="16" r="1" fill="#EA580C" fill-opacity="0.22"/>
     </pattern>
     <radialGradient id="glow" cx="72%" cy="32%" r="55%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#050706" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#EA580C" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0A0706" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#grid)"/>
   <rect width="1200" height="630" fill="url(#glow)"/>
-  <rect x="44" y="44" width="1112" height="542" rx="20" stroke="#10B981" stroke-opacity="0.28" stroke-width="1.5"/>
+  <rect x="44" y="44" width="1112" height="542" rx="20" stroke="#EA580C" stroke-opacity="0.28" stroke-width="1.5"/>
 
   <!-- Emblem -->
   <g transform="translate(88, 92)">
-    <rect width="72" height="72" rx="16" fill="#090E0B" stroke="#10B981" stroke-opacity="0.5" stroke-width="1.5"/>
-    <path d="M20 24L36 15L52 24V48L36 57L20 48V24Z" stroke="#10B981" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M20 24L36 33L52 24M36 33V57" stroke="#34D399" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="36" cy="33" r="4.2" fill="#6EE7B7"/>
-    <circle cx="36" cy="15" r="3" fill="#34D399"/>
-    <circle cx="36" cy="57" r="3" fill="#34D399"/>
+    <rect width="72" height="72" rx="16" fill="#120D0B" stroke="#EA580C" stroke-opacity="0.5" stroke-width="1.5"/>
+    <path d="M20 24L36 15L52 24V48L36 57L20 48V24Z" stroke="#EA580C" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M20 24L36 33L52 24M36 33V57" stroke="#FB923C" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="36" cy="33" r="4.2" fill="#FDBA74"/>
+    <circle cx="36" cy="15" r="3" fill="#FB923C"/>
+    <circle cx="36" cy="57" r="3" fill="#FB923C"/>
   </g>
 
-  <text x="184" y="138" fill="#ECFDF5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="34" font-weight="700" letter-spacing="-0.5">LatticeJS</text>
-  <text x="184" y="168" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" letter-spacing="1.5">v0.1.0 · APPLICATION GRAPH RUNTIME</text>
+  <text x="184" y="138" fill="#FAF6F4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="34" font-weight="700" letter-spacing="-0.5">LatticeJS</text>
+  <text x="184" y="168" fill="#FB923C" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" letter-spacing="1.5">v0.1.0 · APPLICATION GRAPH RUNTIME</text>
 
-  <text x="88" y="276" fill="#ECFDF5" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.2">Inspectable TypeScript</text>
-  <text x="88" y="344" fill="#34D399" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.2">Backend Architecture.</text>
+  <text x="88" y="276" fill="#FAF6F4" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.2">Inspectable TypeScript</text>
+  <text x="88" y="344" fill="#FB923C" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.2">Backend Architecture.</text>
 
-  <text x="88" y="408" fill="#C6D6CD" font-family="system-ui, -apple-system, sans-serif" font-size="23">Zero runtime dependencies in core · 5 DI scopes · OpenAPI 3.1 + AsyncAPI 3.0</text>
-  <text x="88" y="442" fill="#84968C" font-family="system-ui, -apple-system, sans-serif" font-size="22">Transactional Outbox, Compensating Sagas, 8 Official Adapters &amp; Static AST Build</text>
+  <text x="88" y="408" fill="#D8CBC5" font-family="system-ui, -apple-system, sans-serif" font-size="23">Zero runtime dependencies in core · 5 DI scopes · OpenAPI 3.1 + AsyncAPI 3.0</text>
+  <text x="88" y="442" fill="#9A877E" font-family="system-ui, -apple-system, sans-serif" font-size="22">Transactional Outbox, Compensating Sagas, 8 Official Adapters &amp; Static AST Build</text>
 
   <!-- Stat pills -->
   <g transform="translate(88, 492)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">
-    <rect width="196" height="44" rx="10" fill="#090E0B" stroke="#10B981" stroke-opacity="0.45"/>
-    <text x="18" y="28" fill="#6EE7B7">27.6ms cold start</text>
+    <rect width="196" height="44" rx="10" fill="#120D0B" stroke="#EA580C" stroke-opacity="0.45"/>
+    <text x="18" y="28" fill="#FDBA74">27.6ms cold start</text>
 
-    <rect x="214" width="212" height="44" rx="10" fill="#090E0B" stroke="#10B981" stroke-opacity="0.45"/>
-    <text x="232" y="28" fill="#ECFDF5">0 external core deps</text>
+    <rect x="214" width="212" height="44" rx="10" fill="#120D0B" stroke="#EA580C" stroke-opacity="0.45"/>
+    <text x="232" y="28" fill="#FAF6F4">0 external core deps</text>
 
-    <rect x="444" width="206" height="44" rx="10" fill="#090E0B" stroke="#10B981" stroke-opacity="0.45"/>
-    <text x="462" y="28" fill="#ECFDF5">427 CI tests passing</text>
+    <rect x="444" width="206" height="44" rx="10" fill="#120D0B" stroke="#EA580C" stroke-opacity="0.45"/>
+    <text x="462" y="28" fill="#FAF6F4">427 CI tests passing</text>
 
-    <rect x="668" width="236" height="44" rx="10" fill="#10B981" fill-opacity="0.16" stroke="#10B981"/>
-    <text x="688" y="28" fill="#6EE7B7">latticejs.avijits.in</text>
+    <rect x="668" width="236" height="44" rx="10" fill="#EA580C" fill-opacity="0.16" stroke="#EA580C"/>
+    <text x="688" y="28" fill="#FDBA74">latticejs.avijits.in</text>
   </g>
 </svg>

@@ -24,7 +24,7 @@ function VizFrame({ children, className }: { children: ReactNode; className?: st
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-45"
         style={{
-          backgroundImage: "radial-gradient(rgb(16 185 129 / 0.22) 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(rgb(234 88 12 / 0.22) 1px, transparent 1px)",
           backgroundSize: "16px 16px",
         }}
       />
@@ -89,7 +89,7 @@ export function GraphResolveViz() {
           cx="140"
           cy="84"
           r="20"
-          fill="rgb(16 185 129 / 0.1)"
+          fill="rgb(234 88 12 / 0.1)"
           stroke="var(--signal-emerald)"
           strokeOpacity="0.45"
           strokeWidth="1"
@@ -216,7 +216,7 @@ export function RouteMatchViz() {
           width="52"
           height="20"
           rx="5"
-          fill="rgb(16 185 129 / 0.14)"
+          fill="rgb(234 88 12 / 0.14)"
           stroke="var(--signal-emerald)"
           strokeWidth="1.3"
         />
@@ -255,7 +255,7 @@ export function RouteMatchViz() {
           width="82"
           height="22"
           rx="5"
-          fill="rgb(16 185 129 / 0.18)"
+          fill="rgb(234 88 12 / 0.18)"
           stroke="var(--signal-emerald)"
           strokeWidth="1.4"
           style={{ animation: "viz-pulse 2.2s ease-in-out infinite" }}
@@ -318,7 +318,7 @@ export function ContractGateViz() {
                   <path
                     d="M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5"
                     fill="none"
-                    stroke="#f43f5e"
+                    stroke="#ea580c"
                     strokeWidth="1.6"
                     strokeLinecap="round"
                     style={cssVars({
@@ -366,7 +366,7 @@ export function SagaUnwindViz() {
         <path
           d="M 158 62 L 222 62"
           fill="none"
-          stroke="#f43f5e"
+          stroke="#ea580c"
           strokeWidth="1.6"
           strokeDasharray="3 3"
         />
@@ -459,8 +459,8 @@ export function SagaUnwindViz() {
             width="58"
             height="32"
             rx="6"
-            fill="rgb(244 63 94 / 0.14)"
-            stroke="#f43f5e"
+            fill="rgb(234 88 12 / 0.14)"
+            stroke="#ea580c"
             strokeWidth="1.4"
             style={{ animation: "viz-pulse 2s ease-in-out infinite" }}
           />
@@ -476,7 +476,7 @@ export function SagaUnwindViz() {
             x="235"
             y="72"
             textAnchor="middle"
-            fill="#fda4af"
+            fill="#fdba74"
             className="font-mono text-[7.5px]"
           >
             fail ✕
@@ -612,7 +612,7 @@ export function TenantLanesViz() {
                 width="58"
                 height="22"
                 rx="5"
-                fill="rgb(16 185 129 / 0.1)"
+                fill="rgb(234 88 12 / 0.1)"
                 stroke="var(--signal-emerald)"
                 strokeOpacity="0.5"
                 strokeWidth="1.1"

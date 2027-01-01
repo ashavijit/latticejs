@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, Check, Mail, Sparkles } from "lucide-react"
+import { Check, Mail, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { cn } from "@/lib/utils"
@@ -36,7 +36,7 @@ export function DhAppHub() {
           ))}
         </div>
 
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-signal-emerald/45 bg-raised p-6 text-center shadow-[0_0_50px_-16px_rgb(16_185_129_/_0.5)]">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-signal-emerald/45 bg-raised p-6 text-center shadow-[0_0_50px_-16px_rgb(234_88_12_/_0.5)]">
           <div className="flex size-12 items-center justify-center rounded-xl border border-signal-emerald/50 bg-signal-emerald/15 font-mono text-sm font-bold text-signal-emerald">
             IR
           </div>
@@ -100,16 +100,16 @@ export function DhCodeDiff() {
           ]}
         />
       </div>
-      <div className="overflow-x-auto bg-[#070d0a] p-4 font-code text-xs leading-6">
+      <div className="overflow-x-auto bg-code-well p-4 font-code text-xs leading-6">
         {filtered.map((line) => {
           if (line.kind === "ctx") {
             return (
               <div
                 key={`${line.kind}-${line.text}`}
-                className="flex gap-3 rounded px-2 text-[#cbd5e1]"
+                className="flex gap-3 rounded px-2 text-ink-subtle"
               >
-                <span className="w-4 select-none text-[#4d6257]"> </span>
-                <pre className="whitespace-pre text-[#cbd5e1]">{line.text}</pre>
+                <span className="w-4 select-none text-ink-faint"> </span>
+                <pre className="whitespace-pre text-ink-subtle">{line.text}</pre>
               </div>
             )
           }
@@ -119,8 +119,8 @@ export function DhCodeDiff() {
               className={cn(
                 "flex gap-3 rounded px-2",
                 line.kind === "add"
-                  ? "border-l-2 border-signal-emerald bg-signal-emerald/12 text-[#86efac]"
-                  : "border-l-2 border-rose-400/70 bg-rose-500/12 text-rose-300 line-through decoration-rose-400/60",
+                  ? "border-l-2 border-signal-emerald bg-signal-emerald/12 text-[var(--diff-add-ink)]"
+                  : "border-l-2 border-rose-500/70 bg-rose-500/12 text-[var(--diff-del-ink)] line-through decoration-rose-500/60",
               )}
             >
               <span className="w-4 select-none font-semibold">
@@ -175,7 +175,7 @@ export function DhCardRing() {
               className={cn(
                 "rounded-xl border p-4 text-left transition-all",
                 isFront
-                  ? "border-signal-emerald bg-raised shadow-[0_12px_32px_-12px_rgb(16_185_129_/_0.45)]"
+                  ? "border-signal-emerald bg-raised shadow-[0_12px_32px_-12px_rgb(234_88_12_/_0.45)]"
                   : "border-line bg-canvas/60 opacity-75 hover:opacity-100",
               )}
             >
@@ -196,23 +196,23 @@ export function DhCardRing() {
 export function DhLogoSheet() {
   return (
     <div
-      className="relative flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-2xl border border-signal-emerald/35 bg-[#040806] p-6"
+      className="relative flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-2xl border border-signal-emerald/35 bg-well p-6"
       style={{
-        backgroundImage: "radial-gradient(circle, rgb(16 185 129 / 0.25) 1px, transparent 1.2px)",
+        backgroundImage: "radial-gradient(circle, rgb(234 88 12 / 0.24) 1px, transparent 1.2px)",
         backgroundSize: "14px 14px",
       }}
     >
-      <div className="relative flex size-16 items-center justify-center rounded-2xl border border-signal-emerald/60 bg-gradient-to-br from-[#065f46] to-[#10b981] font-mono text-xl font-bold text-white shadow-[0_0_40px_rgb(16_185_129_/_0.5)]">
+      <div className="relative flex size-16 items-center justify-center rounded-2xl border border-signal-emerald/60 bg-gradient-to-br from-[#9a3412] to-[#ea580c] font-mono text-xl font-bold text-[#fff7ed] shadow-[0_0_40px_rgb(234_88_12_/_0.42)]">
         L/JS
       </div>
-      <span className="mt-3 font-mono text-xs uppercase tracking-widest text-[#a7f3d0]">
+      <span className="mt-3 font-mono text-xs uppercase tracking-widest text-metric-green">
         latticejs · Application Graph IR
       </span>
     </div>
   )
 }
 
-/** Stepper and Timeline components in emerald green (designs.here stepper & timeline). */
+/** Stepper and Timeline components in oxidized rust (designs.here stepper & timeline). */
 export function DhStepperAndTimeline() {
   const steps = [
     { label: "Install & define AppModule", state: "done" as const, note: "Zero runtime deps" },
@@ -262,7 +262,7 @@ export function DhStepperAndTimeline() {
                 step.state === "done"
                   ? "bg-signal-emerald"
                   : step.state === "current"
-                    ? "bg-[#6ee7b7]"
+                    ? "bg-[#fdba74]"
                     : "bg-ink-faint",
               )}
             />
@@ -296,26 +296,20 @@ export function DhCtaBanner({
       <div className="dh-ruled-inner py-14 sm:py-16">
         <div className="dh-cta-panel flex flex-col items-start justify-between gap-8 p-8 sm:p-12 lg:flex-row lg:items-center">
           <div className="max-w-xl">
-            <span className="font-mono text-xs uppercase tracking-widest text-[#d1fae5]">
+            <span className="font-mono text-xs uppercase tracking-widest text-metric-green">
               latticejs v0.1.0 · MIT
             </span>
-            <h2 className="mt-3 text-3xl font-medium tracking-tight text-white sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
               {title}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#ecfdf5]/90 sm:text-base">{text}</p>
+            <p className="mt-3 text-sm leading-relaxed text-ink-subtle sm:text-base">{text}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link href={primaryHref}>
-              <DhRimButton className="border-white/30 bg-white text-[#022c22]">
-                {primaryLabel}
-              </DhRimButton>
+              <DhDitherButton>{primaryLabel}</DhDitherButton>
             </Link>
-            <Link
-              href={secondaryHref}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/35 bg-black/25 px-4 font-mono text-xs text-white transition-colors hover:bg-black/40"
-            >
-              <span>{secondaryLabel}</span>
-              <ArrowRight className="size-3.5" />
+            <Link href={secondaryHref}>
+              <DhRimButton>{secondaryLabel}</DhRimButton>
             </Link>
           </div>
         </div>
@@ -420,7 +414,7 @@ export function DhEcosystemInteractiveCards() {
           className="h-14 border-b border-line"
           style={{
             background:
-              "radial-gradient(circle, rgb(16 185 129 / 0.45) 1px, transparent 1.2px) 0 0 / 6px 6px, linear-gradient(90deg, #065f46, #10b981)",
+              "radial-gradient(circle, rgb(234 88 12 / 0.45) 1px, transparent 1.2px) 0 0 / 6px 6px, linear-gradient(90deg, #9a3412, #ea580c)",
           }}
         />
         <div className="p-5">
@@ -454,14 +448,14 @@ export function DhEcosystemInteractiveCards() {
         </div>
       </div>
 
-      {/* Email Dither Template Preview (recoloured emerald instead of blue) */}
+      {/* Email Dither Template Preview (Oxidized Rust accent) */}
       <div className="overflow-hidden rounded-2xl border border-line bg-well">
-        <div className="flex items-center justify-between border-b border-line bg-[#065f46] px-4 py-3 text-white">
+        <div className="flex items-center justify-between border-b border-line bg-[#c2410c] px-4 py-3 text-white">
           <span className="flex items-center gap-2 font-mono text-xs font-medium">
             <Mail className="size-3.5" />
-            Release Dispatch Email (Emerald)
+            Release Dispatch Email (Oxidized Rust)
           </span>
-          <Sparkles className="size-3.5 text-[#a7f3d0]" />
+          <Sparkles className="size-3.5 text-[#fed7aa]" />
         </div>
         <div className="space-y-3 p-5 text-xs">
           <p className="font-mono font-semibold text-ink">latticejs@0.1.0 is ready</p>

@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, Clock, Hash, Layers } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ReadingPath } from "@/components/blog/reading-path"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { DhCtaBanner } from "@/components/dh/blocks"
 import { DhBadge } from "@/components/dh/primitives"
 import { Card } from "@/components/ui/card"
@@ -64,17 +65,22 @@ export default function BlogsPage() {
             </p>
           </header>
 
-          <dl className="grid grid-cols-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-well sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            {stats.map((stat) => (
-              <div key={stat.label} className="flex flex-col gap-1.5 p-5">
-                <dt className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                  <stat.icon className="size-3.5 text-signal-emerald" />
-                  {stat.label}
-                </dt>
-                <dd className="font-mono text-2xl font-semibold text-ink">{stat.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <DhBackgroundSurface
+            variant="embers"
+            className="rounded-2xl border border-signal-emerald/35"
+          >
+            <dl className="grid grid-cols-2 divide-y divide-line sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              {stats.map((stat) => (
+                <div key={stat.label} className="flex flex-col gap-1.5 p-5">
+                  <dt className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-signal-emerald">
+                    <stat.icon className="size-3.5 text-signal-emerald" />
+                    {stat.label}
+                  </dt>
+                  <dd className="font-mono text-2xl font-semibold text-ink">{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </DhBackgroundSurface>
 
           {tags.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">

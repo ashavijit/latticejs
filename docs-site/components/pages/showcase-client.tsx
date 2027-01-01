@@ -103,7 +103,7 @@ export function ComponentsShowcaseClient() {
   const [sideActive, setSideActive] = useState("core")
   const [dockActive, setDockActive] = useState("core")
   const [morphTab, setMorphTab] = useState("Charts")
-  const [chip, setChip] = useState("Emerald")
+  const [chip, setChip] = useState("Rust")
 
   const show = (section: string) => group === "All" || group === section
 
@@ -113,15 +113,15 @@ export function ComponentsShowcaseClient() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <DhBadge tone="emerald">LatticeJS Design System · v0.1.0</DhBadge>
-            <DhStatusDot state="live" label="Emerald design tokens active" />
+            <DhStatusDot state="live" label="Oxidized Rust design tokens active" />
           </div>
           <h1 className="text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            Emerald <span className="font-pixel text-signal-emerald">UI</span> &amp; Devtools
+            Oxidized Rust <span className="font-pixel text-signal-emerald">UI</span> &amp; Devtools
             Component System
           </h1>
           <p className="max-w-3xl text-base leading-relaxed text-ink-muted">
             Interactive buttons, <span className="font-pixel text-ink">status</span> islands, form
-            controls, telemetry charts, workflow approvals, and green atmospheric panels unified
+            controls, telemetry charts, workflow approvals, and rust atmospheric panels unified
             under LatticeJS.
           </p>
           <MorphingSearchChips
@@ -150,7 +150,7 @@ export function ComponentsShowcaseClient() {
                 <DhDitherButton>Dither Action</DhDitherButton>
               </Magnetic>
               <DhRimButton>Rim Button</DhRimButton>
-              <DhButton>Solid Emerald</DhButton>
+              <DhButton>Solid Rust</DhButton>
               <DhDitherButton quiet>Quiet Dither</DhDitherButton>
               <DhStatusIsland />
               <DynamicIslandWidget />
@@ -222,7 +222,7 @@ export function ComponentsShowcaseClient() {
               <DhDropdownMenu />
               <DhOverlayPair />
               <DhNotchToolbar />
-              <DhTooltip tip="Emerald hover tooltip">
+              <DhTooltip tip="Rust hover tooltip">
                 <DhRimButton arrow={false}>Hover Tooltip</DhRimButton>
               </DhTooltip>
             </div>
@@ -248,7 +248,7 @@ export function ComponentsShowcaseClient() {
                 {
                   id: "a1",
                   title: "How are --dh-* CSS tokens scoped?",
-                  body: "Mapped globally in globals.css to emerald green (#10b981 dark / #059669 light) without touching base geometry.",
+                  body: "Mapped globally in globals.css to Oxidized Rust & Charred Iron (#ea580c dark / #c2410c light) without touching base geometry.",
                 },
                 {
                   id: "a2",
@@ -309,10 +309,10 @@ export function ComponentsShowcaseClient() {
               <LatticeDonutChart
                 title="Boot Phase Allocation"
                 segments={[
-                  { label: "Load", value: 22, color: "#065f46" },
-                  { label: "Graph", value: 13, color: "#059669" },
-                  { label: "DI", value: 17, color: "#10b981" },
-                  { label: "HTTP", value: 19, color: "#34d399" },
+                  { label: "Load", value: 22, color: "#7c2d12" },
+                  { label: "Graph", value: 13, color: "#c2410c" },
+                  { label: "DI", value: 17, color: "#ea580c" },
+                  { label: "HTTP", value: 19, color: "#fdba74" },
                 ]}
               />
               <LatticeFunnelChart />
@@ -339,7 +339,7 @@ export function ComponentsShowcaseClient() {
                 onChange={setMorphTab}
               />
               <MorphingSearchChips
-                chips={["Emerald", "Graph IR", "Static AST"]}
+                chips={["Rust", "Graph IR", "Static AST"]}
                 selected={chip}
                 onToggle={setChip}
               />
@@ -358,11 +358,11 @@ export function ComponentsShowcaseClient() {
                   className="text-sm font-semibold text-signal-emerald"
                 />
                 <p className="mt-2 text-xs text-ink-muted">
-                  <WaveReveal text="Move cursor across TiltCard for emerald specular lighting." />
+                  <WaveReveal text="Move cursor across TiltCard for rust specular lighting." />
                 </p>
                 <p className="mt-3 font-mono text-lg font-bold text-ink">
                   <TextShimmer>
-                    <NumberTicker value={427} suffix=" green tests" />
+                    <NumberTicker value={427} suffix=" verified tests" />
                   </TextShimmer>
                 </p>
               </TiltCard>
@@ -435,11 +435,11 @@ export function ComponentsShowcaseClient() {
           </div>
         ) : null}
 
-        {/* 6. All 17 Procedural Green Backgrounds */}
+        {/* 6. All 17 Procedural Rust Backgrounds */}
         {show("Backgrounds") ? (
           <div className="flex flex-col gap-6 border-t border-line pt-8">
             <h2 className="font-mono text-sm font-semibold uppercase tracking-wider text-signal-emerald">
-              06 · 17 Procedural Emerald Surfaces (designs.here Backgrounds)
+              06 · 17 Procedural Rust Surfaces (designs.here Backgrounds)
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {ALL_BACKGROUND_VARIANTS.map((variant) => (

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { DhBackgroundSurface } from "@/components/dh/backgrounds"
 import { DhCtaBanner, DhStepperAndTimeline } from "@/components/dh/blocks"
 import { DhBadge, DhStatusDot } from "@/components/dh/primitives"
 import { LatticeStatusBar } from "@/components/kit/charts"
@@ -101,6 +102,19 @@ export function StatusPageClient() {
             </div>
             <DhStatusDot state="live" label="All Core Suites Green" />
           </div>
+
+          <DhBackgroundSurface
+            variant="grain-glow"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-signal-emerald/35 px-6 py-4 font-mono text-xs"
+          >
+            <div className="flex items-center gap-3">
+              <span className="size-2.5 rounded-full bg-signal-emerald shadow-[0_0_10px_#ea580c]" />
+              <span className="text-ink">
+                Release train v0.1.0 · 7 packages + 8 adapters · 427/427 assertions passing
+              </span>
+            </div>
+            <span className="text-signal-emerald">biome + tsc + vitest green</span>
+          </DhBackgroundSurface>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <LatticeStatusBar passed={40} total={40} title="40 Vitest Test Suites Passing" />

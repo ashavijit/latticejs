@@ -37,15 +37,15 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
         flexDirection: "column",
         justifyContent: "space-between",
         padding: 72,
-        backgroundColor: "#101010",
+        backgroundColor: "#0a0706",
         backgroundImage:
-          "radial-gradient(120% 95% at 4% -18%, rgba(16,185,129,0.5) 0%, rgba(16,185,129,0.12) 26%, rgba(16,185,129,0) 60%)",
-        color: "#eeeeee",
+          "radial-gradient(120% 95% at 4% -18%, rgba(234,88,12,0.5) 0%, rgba(234,88,12,0.12) 26%, rgba(234,88,12,0) 60%)",
+        color: "#faf6f4",
         fontFamily: "sans-serif",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 12, height: 12, borderRadius: 999, background: "#10b981" }} />
+        <div style={{ width: 12, height: 12, borderRadius: 999, background: "#ea580c" }} />
         <div style={{ fontSize: 22, letterSpacing: 6, color: "#eeeeee" }}>LATTICE</div>
       </div>
 

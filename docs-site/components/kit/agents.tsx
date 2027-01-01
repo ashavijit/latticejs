@@ -64,10 +64,10 @@ export function ContextMeter({
   limit?: number
 }) {
   const segments = [
-    { label: "Modules", count: 14, color: "#059669" },
-    { label: "Providers", count: 87, color: "#10b981" },
-    { label: "Routes + WS", count: 42, color: "#34d399" },
-    { label: "Events + Queues", count: 18, color: "#6ee7b7" },
+    { label: "Modules", count: 14, color: "#7c2d12" },
+    { label: "Providers", count: 87, color: "#c2410c" },
+    { label: "Routes + WS", count: 42, color: "#ea580c" },
+    { label: "Events + Queues", count: 18, color: "#fdba74" },
   ]
   const used = segments.reduce((s, item) => s + item.count, 0)
   return (
@@ -182,7 +182,7 @@ export function DocsAssistantBox() {
           <motion.span
             animate={{ scale: [1, 1.16, 1] }}
             transition={{ duration: 2.4, repeat: Infinity }}
-            className="size-3 rounded-full bg-signal-emerald shadow-[0_0_12px_#10b981]"
+            className="size-3 rounded-full bg-signal-emerald shadow-[0_0_12px_#ea580c]"
           />
           <span className="font-mono text-xs font-semibold text-ink">
             LatticeJS Graph Context Assistant

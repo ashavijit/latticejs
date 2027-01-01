@@ -65,7 +65,7 @@ export function MetricTile({
           <div className="flex flex-col gap-1.5">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#059669] to-[#34d399]"
+                className="h-full rounded-full bg-gradient-to-r from-[#9a3412] to-[#fb923c]"
                 style={{ width: `${Math.max(4, Math.min(100, budgetPct))}%` }}
               />
             </div>

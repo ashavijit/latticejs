@@ -96,14 +96,14 @@ function tokenizeLine(line: string): readonly Token[] {
 }
 
 const TOKEN_CLASSES: Record<Token["kind"], string> = {
-  plain: "text-[#e2ece6]",
-  keyword: "text-[#f472b6]",
-  string: "text-[#fbbf24]",
-  comment: "text-[#6e8579] italic",
-  type: "text-[#38bdf8]",
-  decorator: "text-[#34d399]",
-  number: "text-[#a78bfa]",
-  punct: "text-[#8ea699]",
+  plain: "text-[var(--tok-plain)]",
+  keyword: "text-[var(--tok-keyword)]",
+  string: "text-[var(--tok-string)]",
+  comment: "text-[var(--tok-comment)] italic",
+  type: "text-[var(--tok-type)]",
+  decorator: "text-[var(--tok-decorator)]",
+  number: "text-[var(--tok-number)]",
+  punct: "text-[var(--tok-punct)]",
 }
 
 /** Multi-token syntax highlighter for interactive code showcase panels & diffs. */
@@ -123,7 +123,7 @@ export function CodeHighlight({
   return (
     <pre
       className={cn(
-        "overflow-x-auto bg-[#070d0a] p-4 font-code text-xs leading-6 text-[#e2ece6]",
+        "overflow-x-auto bg-code-well p-4 font-code text-xs leading-6 text-[var(--tok-plain)]",
         className,
       )}
     >
@@ -131,7 +131,7 @@ export function CodeHighlight({
         {lines.map((line) => (
           <div key={line.id} className="whitespace-pre">
             {showLineNumbers ? (
-              <span className="mr-4 inline-block w-5 select-none text-right text-[#4d6257]">
+              <span className="mr-4 inline-block w-5 select-none text-right text-ink-faint">
                 {line.num}
               </span>
             ) : null}

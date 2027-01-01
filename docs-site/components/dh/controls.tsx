@@ -46,7 +46,7 @@ export function DhStatusIsland({
     >
       {state === "rest" ? (
         <span className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-[#22c55e]" aria-hidden="true" />
+          <span className="size-2 rounded-full bg-signal-emerald" aria-hidden="true" />
           <span>{rest}</span>
         </span>
       ) : null}
@@ -57,7 +57,7 @@ export function DhStatusIsland({
         </span>
       ) : null}
       {state === "done" ? (
-        <span className="flex items-center gap-1.5 text-[#34d399]">
+        <span className="flex items-center gap-1.5 text-signal-emerald">
           <svg
             viewBox="0 0 16 16"
             width="14"
@@ -443,7 +443,7 @@ export function DhNotchToolbar({ onSearch }: { onSearch?: () => void }) {
   const [filter, setFilter] = useState("")
   const [showInput, setShowInput] = useState(false)
   return (
-    <div className="inline-flex items-center gap-2 rounded-2xl border border-signal-emerald/35 bg-[#07130d] px-3 py-2 text-[#ecfdf5] shadow-xl">
+    <div className="inline-flex items-center gap-2 rounded-2xl border border-signal-emerald/35 bg-raised px-3 py-2 text-ink shadow-xl">
       {showInput ? (
         <div className="flex items-center gap-2">
           <Search className="size-3.5 text-signal-emerald" />
@@ -452,7 +452,7 @@ export function DhNotchToolbar({ onSearch }: { onSearch?: () => void }) {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter modules..."
-            className="w-40 bg-transparent font-mono text-xs text-[#ecfdf5] outline-none placeholder:text-[#84968c]"
+            className="w-40 bg-transparent font-mono text-xs text-ink outline-none placeholder:text-ink-muted"
           />
           <button
             type="button"
@@ -460,7 +460,7 @@ export function DhNotchToolbar({ onSearch }: { onSearch?: () => void }) {
               setFilter("")
               setShowInput(false)
             }}
-            className="text-xs text-[#84968c] hover:text-white"
+            className="text-xs text-ink-muted hover:text-ink"
           >
             <X className="size-3.5" />
           </button>
@@ -470,16 +470,16 @@ export function DhNotchToolbar({ onSearch }: { onSearch?: () => void }) {
           <button
             type="button"
             onClick={() => setShowInput(true)}
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-xs hover:bg-white/10"
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-xs hover:bg-well"
           >
             <Search className="size-3.5 text-signal-emerald" />
             <span>Filter</span>
           </button>
-          <span className="h-4 w-px bg-white/15" />
+          <span className="h-4 w-px bg-line-strong" />
           <button
             type="button"
             onClick={onSearch}
-            className="flex items-center gap-2 rounded-lg px-2 py-1 font-mono text-xs hover:bg-white/10"
+            className="flex items-center gap-2 rounded-lg px-2 py-1 font-mono text-xs hover:bg-well"
           >
             <span>Palette</span>
             <DhKeyChip keys={["⌘", "K"]} />
@@ -525,7 +525,7 @@ export function DhFormSuite() {
             type="checkbox"
             checked={aotEnabled}
             onChange={(e) => setAotEnabled(e.target.checked)}
-            className="size-4 rounded border-line-strong accent-[#10b981]"
+            className="size-4 rounded border-line-strong accent-[#ea580c]"
           />
           <span>Emit dist/aot.manifest.json during build</span>
         </label>
@@ -541,7 +541,7 @@ export function DhFormSuite() {
             max={32}
             value={concurrency}
             onChange={(e) => setConcurrency(Number(e.target.value))}
-            className="accent-[#10b981]"
+            className="accent-[#ea580c]"
           />
         </div>
 
@@ -556,7 +556,7 @@ export function DhFormSuite() {
             max={250}
             value={rangeLow}
             onChange={(e) => setRangeLow(Number(e.target.value))}
-            className="accent-[#10b981]"
+            className="accent-[#ea580c]"
           />
         </div>
 
@@ -633,7 +633,7 @@ export function DhTooltip({ tip, children }: { tip: string; children: ReactNode 
     >
       {children}
       {show ? (
-        <span className="pointer-events-none absolute -top-9 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-md border border-signal-emerald/40 bg-[#07130d] px-2.5 py-1 font-mono text-[11px] text-[#ecfdf5] shadow-lg">
+        <span className="pointer-events-none absolute -top-9 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-md border border-signal-emerald/40 bg-raised px-2.5 py-1 font-mono text-[11px] text-ink shadow-lg">
           {tip}
         </span>
       ) : null}
