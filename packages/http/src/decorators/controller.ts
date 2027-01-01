@@ -32,7 +32,10 @@ type ClassContext = ClassDecoratorContext & MetadataCarrier
  * }
  * ```
  */
-export function Controller(prefix = "/", options: ControllerOptions = {}) {
+export function Controller(
+  prefix = "/",
+  options: ControllerOptions = {},
+): (value: Constructor, context: ClassContext) => void {
   const injectable = Injectable(options)
 
   return function decorate(value: Constructor, context: ClassContext): void {

@@ -41,7 +41,9 @@ export interface CacheModuleOptions {
  * }
  * ```
  */
-export const CacheModule = {
+export const CacheModule: {
+  forRoot(options?: CacheModuleOptions): ModuleDefinition
+} = {
   forRoot(options: CacheModuleOptions = {}): ModuleDefinition {
     const adapter = options.adapter ?? new MemoryCacheAdapter(options.memory ?? {})
 

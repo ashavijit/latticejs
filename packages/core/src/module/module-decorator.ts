@@ -23,7 +23,9 @@ const registry = new WeakMap<object, ModuleDefinition>()
  * class UserModule {}
  * ```
  */
-export function Module(options: ModuleOptions = {}) {
+export function Module(
+  options: ModuleOptions = {},
+): (value: Constructor, context: ClassDecoratorContext) => void {
   return function decorate(value: Constructor, _context: ClassDecoratorContext): void {
     registry.set(value, createModuleDefinition(value, options))
   }

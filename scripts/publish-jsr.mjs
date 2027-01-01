@@ -81,6 +81,33 @@ function stageSinglePackage() {
   writeFileSync(
     join(STAGE_DIR, "index.ts"),
     [
+      "/**",
+      " * LatticeJS — a modular TypeScript application runtime centered on the Application Graph.",
+      " *",
+      " * Re-exports {@link module:core}, {@link module:data}, and {@link module:http}.",
+      " *",
+      " * @example",
+      " * ```ts",
+      ' * import { Application, Injectable, Module } from "@latticejs/latticejs/core"',
+      ' * import { Controller, Get, HttpModule } from "@latticejs/latticejs/http"',
+      " *",
+      " * @Injectable()",
+      " * class HealthService {",
+      " *   status(): { ok: boolean } { return { ok: true } }",
+      " * }",
+      " *",
+      ' * @Controller("/ping")',
+      " * class PingController {",
+      " *   static deps = [HealthService]",
+      " *   constructor(private readonly health: HealthService) {}",
+      " *   @Get() ping(): { ok: boolean } { return this.health.status() }",
+      " * }",
+      " *",
+      " * @Module({ imports: [HttpModule.forRoot({ port: 3000 })], providers: [HealthService], controllers: [PingController] })",
+      " * class AppModule {}",
+      " * ```",
+      " * @module",
+      " */",
       'export * from "./core/index.ts"',
       'export * from "./data/index.ts"',
       'export * from "./http/index.ts"',
@@ -88,9 +115,42 @@ function stageSinglePackage() {
     ].join("\n"),
     "utf8",
   )
-  writeFileSync(join(STAGE_DIR, "core.ts"), 'export * from "./core/index.ts"\n', "utf8")
-  writeFileSync(join(STAGE_DIR, "data.ts"), 'export * from "./data/index.ts"\n', "utf8")
-  writeFileSync(join(STAGE_DIR, "http.ts"), 'export * from "./http/index.ts"\n', "utf8")
+  writeFileSync(
+    join(STAGE_DIR, "core.ts"),
+    [
+      "/**",
+      " * Core runtime: `Application`, modules, five-scope DI, lifecycle hooks, context, tenancy, logger, config, errors, and the Application Graph IR.",
+      " * @module core",
+      " */",
+      'export * from "./core/index.ts"',
+      "",
+    ].join("\n"),
+    "utf8",
+  )
+  writeFileSync(
+    join(STAGE_DIR, "data.ts"),
+    [
+      "/**",
+      " * Contracts (DTO schemas & JSON Schema 2020-12), Standard Schema interop, cache manager, database transactions, and layered config.",
+      " * @module data",
+      " */",
+      'export * from "./data/index.ts"',
+      "",
+    ].join("\n"),
+    "utf8",
+  )
+  writeFileSync(
+    join(STAGE_DIR, "http.ts"),
+    [
+      "/**",
+      " * Radix router, controllers, request pipeline, built-in middleware, Node HTTP adapter, health probes, OpenAPI 3.1, and RFC 6455 WebSockets.",
+      " * @module http",
+      " */",
+      'export * from "./http/index.ts"',
+      "",
+    ].join("\n"),
+    "utf8",
+  )
 
   const readmePath = existsSync(join(ROOT, "packages/latticejs/README.md"))
     ? join(ROOT, "packages/latticejs/README.md")

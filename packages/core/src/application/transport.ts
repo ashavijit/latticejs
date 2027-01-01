@@ -1,4 +1,4 @@
-import { token } from "../di/token.js"
+import { type Token, token } from "../di/token.js"
 
 /** Where a transport ended up listening. */
 export interface TransportAddress {
@@ -25,7 +25,7 @@ export interface Transport {
  *
  * A provider bound to this token is discovered automatically by {@link Application.listen}.
  */
-export const TRANSPORT = token<Transport>("Transport")
+export const TRANSPORT: Token<Transport> = token<Transport>("Transport")
 
 /** Reports whether a resolved instance satisfies the transport contract. */
 export function isTransport(value: unknown): value is Transport {

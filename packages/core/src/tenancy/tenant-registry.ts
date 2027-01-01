@@ -1,4 +1,4 @@
-import { token } from "../di/token.js"
+import { type Token, token } from "../di/token.js"
 import type { Tenant } from "./tenant.js"
 
 /**
@@ -15,7 +15,7 @@ export interface TenantRegistry {
 }
 
 /** Token every registry implementation binds to. */
-export const TENANT_REGISTRY = token<TenantRegistry>("TenantRegistry")
+export const TENANT_REGISTRY: Token<TenantRegistry> = token<TenantRegistry>("TenantRegistry")
 
 /**
  * A registry backed by a fixed list.

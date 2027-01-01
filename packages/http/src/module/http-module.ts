@@ -12,6 +12,7 @@ import {
   TENANT_REGISTRY,
   TENANT_RESOLVER,
   TenantScopeManager,
+  type Token,
   token,
 } from "latticejs-core"
 import type { AdapterOptions, HttpAdapter } from "../adapter/adapter.js"
@@ -117,7 +118,9 @@ const MODULE_ID = "module:http"
  * class AppModule {}
  * ```
  */
-export const HttpModule = {
+export const HttpModule: {
+  forRoot(options?: HttpModuleOptions): ModuleDefinition
+} = {
   /**
    * @throws {TypeError} Immediately, for a stage configuration that cannot be honoured — a
    * credentialed CORS wildcard, for instance. The stages are built once here purely to
@@ -147,7 +150,7 @@ export const HttpModule = {
 }
 
 /** The socket server — resolve it to reach a path's hub for server-initiated pushes. */
-export const SOCKETS = token<SocketServer>("SocketServer")
+export const SOCKETS: Token<SocketServer> = token<SocketServer>("SocketServer")
 
 function createHttpPlugin(options: HttpModuleOptions): Plugin {
   const router = new Router()

@@ -1,4 +1,4 @@
-import { token } from "../di/token.js"
+import { type Token, token } from "../di/token.js"
 
 /**
  * Transport-agnostic signals a resolver may look at.
@@ -22,7 +22,7 @@ export interface TenantResolver {
 }
 
 /** Token the active resolver binds to. */
-export const TENANT_RESOLVER = token<TenantResolver>("TenantResolver")
+export const TENANT_RESOLVER: Token<TenantResolver> = token<TenantResolver>("TenantResolver")
 
 /**
  * Reads the tenant from a request header.

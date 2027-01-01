@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { token } from "latticejs-core"
+import { type Token, token } from "latticejs-core"
 import { type CacheAdapter, type CacheSetOptions, isStale } from "./adapter.js"
 
 export interface GetOrSetOptions extends CacheSetOptions {}
@@ -254,7 +254,7 @@ export class CacheManager {
 }
 
 /** The application-wide cache. */
-export const CACHE = token<CacheManager>("Cache")
+export const CACHE: Token<CacheManager> = token<CacheManager>("Cache")
 
 /**
  * The cache namespaced to the current tenant.
@@ -262,4 +262,4 @@ export const CACHE = token<CacheManager>("Cache")
  * Tenant-scoped, so a key written while serving one customer is unreachable while serving
  * another.
  */
-export const TENANT_CACHE = token<CacheManager>("TenantCache")
+export const TENANT_CACHE: Token<CacheManager> = token<CacheManager>("TenantCache")

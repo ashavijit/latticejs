@@ -169,7 +169,7 @@ Local verification commands:
 
 ```bash
 pnpm jsr:dry-run   # Stage .jsr-dist/ and validate @latticejs/latticejs without publishing
-pnpm jsr:publish   # Stage .jsr-dist/ and publish (uses --allow-slow-types until explicit types are added)
+pnpm jsr:publish   # Stage .jsr-dist/ and publish (strict mode, no slow types)
 ```
 
 ## Related Reading

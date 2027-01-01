@@ -1,5 +1,5 @@
 import type { Container } from "../di/container.js"
-import { token } from "../di/token.js"
+import { type Token, token } from "../di/token.js"
 import { LatticeErrorCode } from "../errors/error-codes.js"
 import { LatticeError } from "../errors/lattice-error.js"
 import type { ApplicationGraph } from "../graph/nodes.js"
@@ -8,13 +8,14 @@ import type { ModuleDefinition } from "../module/types.js"
 import type { Logger } from "../observability/logger.js"
 
 /** The dependency injection container, injectable like any other provider. */
-export const CONTAINER = token<Container>("Container")
+export const CONTAINER: Token<Container> = token<Container>("Container")
 
 /** The application logger, already carrying the service name. */
-export const LOGGER = token<Logger>("Logger")
+export const LOGGER: Token<Logger> = token<Logger>("Logger")
 
 /** The frozen Application Graph. */
-export const APPLICATION_GRAPH = token<ApplicationGraph>("ApplicationGraph")
+export const APPLICATION_GRAPH: Token<ApplicationGraph> =
+  token<ApplicationGraph>("ApplicationGraph")
 
 /**
  * Late-bound references to runtime objects that cannot exist when the graph is built.

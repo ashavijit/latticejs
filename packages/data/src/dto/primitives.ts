@@ -318,7 +318,11 @@ export function never(): Schema<never> {
 }
 
 /** Coercing validators for query strings, environment variables and form payloads. */
-export const coerce = {
+export const coerce: {
+  readonly number: () => NumberSchema
+  readonly boolean: () => Schema<boolean>
+  readonly date: () => Schema<Date>
+} = {
   /** Coerces a numeric string (e.g. `"42"`) or number into a finite number. */
   number(): NumberSchema {
     return buildNumber({ coerce: true })

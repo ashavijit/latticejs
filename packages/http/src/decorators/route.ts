@@ -8,8 +8,11 @@ import { pushClassStage, routeRecord } from "./metadata.js"
 type MethodContext = ClassMethodDecoratorContext & MetadataCarrier
 type AnyContext = (ClassMethodDecoratorContext | ClassDecoratorContext) & MetadataCarrier
 
-function route(method: string) {
-  return function build(path = "/") {
+type MethodDecoratorFn = (value: unknown, context: MethodContext) => void
+type RouteDecoratorFactory = (path?: string) => MethodDecoratorFn
+
+function route(method: string): RouteDecoratorFactory {
+  return function build(path = "/"): MethodDecoratorFn {
     return function decorate(_value: unknown, context: MethodContext): void {
       if (context.kind !== "method") {
         throw new LatticeError(
@@ -37,19 +40,19 @@ function route(method: string) {
 }
 
 /** Handles `GET` on a path relative to the controller prefix. */
-export const Get = route(HttpMethod.GET)
+export const Get: RouteDecoratorFactory = route(HttpMethod.GET)
 /** Handles `POST`. Responses default to 201 when the handler returns a value. */
-export const Post = route(HttpMethod.POST)
+export const Post: RouteDecoratorFactory = route(HttpMethod.POST)
 /** Handles `PUT`. */
-export const Put = route(HttpMethod.PUT)
+export const Put: RouteDecoratorFactory = route(HttpMethod.PUT)
 /** Handles `PATCH`. */
-export const Patch = route(HttpMethod.PATCH)
+export const Patch: RouteDecoratorFactory = route(HttpMethod.PATCH)
 /** Handles `DELETE`. */
-export const Delete = route(HttpMethod.DELETE)
+export const Delete: RouteDecoratorFactory = route(HttpMethod.DELETE)
 /** Handles `HEAD`. */
-export const Head = route(HttpMethod.HEAD)
+export const Head: RouteDecoratorFactory = route(HttpMethod.HEAD)
 /** Handles `OPTIONS`. */
-export const Options = route(HttpMethod.OPTIONS)
+export const Options: RouteDecoratorFactory = route(HttpMethod.OPTIONS)
 
 /**
  * Fixes the success status for a handler.
@@ -61,7 +64,7 @@ export const Options = route(HttpMethod.OPTIONS)
  * subscribe(ctx: HttpContext) {}
  * ```
  */
-export function HttpCode(status: number) {
+export function HttpCode(status: number): MethodDecoratorFn {
   return function decorate(_value: unknown, context: MethodContext): void {
     routeRecord(context, String(context.name)).statusCode = status
   }
@@ -86,7 +89,7 @@ export function HttpCode(status: number) {
  * }
  * ```
  */
-export function Contract(contract: RouteContract) {
+export function Contract(contract: RouteContract): MethodDecoratorFn {
   return function decorate(_value: unknown, context: MethodContext): void {
     routeRecord(context, String(context.name)).contract = contract
   }
@@ -109,7 +112,9 @@ export function Contract(contract: RouteContract) {
  * }
  * ```
  */
-export function Use(...stages: readonly NamedStage[]) {
+export function Use(
+  ...stages: readonly NamedStage[]
+): (value: unknown, context: AnyContext) => void {
   return function decorate(_value: unknown, context: AnyContext): void {
     if (context.kind === "class") {
       for (const stage of stages) pushClassStage(context, stage)

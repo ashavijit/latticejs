@@ -1,7 +1,7 @@
 import { currentContext, requireContext } from "../context/storage.js"
 import type { Container } from "../di/container.js"
 import { Scope } from "../di/scope.js"
-import { token } from "../di/token.js"
+import { type Token, token } from "../di/token.js"
 import { LatticeErrorCode } from "../errors/error-codes.js"
 import { LatticeError } from "../errors/lattice-error.js"
 import { defineModule } from "../module/define-module.js"
@@ -32,9 +32,8 @@ export interface TenancyOptions {
 }
 
 /** The resolved tenancy configuration, injectable for transports and health checks. */
-export const TENANCY_OPTIONS = token<Required<Pick<TenancyOptions, "required">> & TenancyOptions>(
-  "TenancyOptions",
-)
+export const TENANCY_OPTIONS: Token<Required<Pick<TenancyOptions, "required">> & TenancyOptions> =
+  token<Required<Pick<TenancyOptions, "required">> & TenancyOptions>("TenancyOptions")
 
 /**
  * Turns a single deployment into a multi-tenant one.
@@ -64,7 +63,9 @@ export const TENANCY_OPTIONS = token<Required<Pick<TenancyOptions, "required">> 
  * class AppModule {}
  * ```
  */
-export const TenancyModule = {
+export const TenancyModule: {
+  forRoot(options: TenancyOptions): ModuleDefinition
+} = {
   forRoot(options: TenancyOptions): ModuleDefinition {
     const registry = Array.isArray(options.registry)
       ? new InMemoryTenantRegistry(options.registry)

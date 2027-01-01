@@ -1,4 +1,4 @@
-import { token } from "latticejs-core"
+import { type Token, token } from "latticejs-core"
 
 /** A stored value together with what the cache knows about it. */
 export interface CacheEntry<T = unknown> {
@@ -54,7 +54,7 @@ export interface CacheAdapter {
 }
 
 /** Token the active cache adapter binds to. */
-export const CACHE_ADAPTER = token<CacheAdapter>("CacheAdapter")
+export const CACHE_ADAPTER: Token<CacheAdapter> = token<CacheAdapter>("CacheAdapter")
 
 /** Reports whether an entry is past its expiry and must not be served. */
 export function isExpired(entry: CacheEntry, now: number): boolean {

@@ -1,4 +1,4 @@
-import { token } from "latticejs-core"
+import { type Token, token } from "latticejs-core"
 
 /** Isolation the caller asks the database for. */
 export type IsolationLevel =
@@ -100,14 +100,14 @@ export interface Database {
 }
 
 /** The application database. */
-export const DATABASE = token<Database>("Database")
+export const DATABASE: Token<Database> = token<Database>("Database")
 
 /**
  * The database for the current tenant.
  *
  * Tenant-scoped. Bound only when the tenancy options supply a per-tenant connection.
  */
-export const TENANT_DATABASE = token<Database>("TenantDatabase")
+export const TENANT_DATABASE: Token<Database> = token<Database>("TenantDatabase")
 
 /**
  * Reads and writes for one kind of thing.

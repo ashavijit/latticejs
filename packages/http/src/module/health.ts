@@ -73,7 +73,14 @@ async function withTimeout(check: Promise<boolean>, timeoutMs: number): Promise<
 }
 
 /** Builds the three probe handlers over the shared state. */
-export function healthHandlers(state: HealthState, timeoutMs: number) {
+export function healthHandlers(
+  state: HealthState,
+  timeoutMs: number,
+): {
+  live: () => { status: string }
+  ready: (context: HttpContext) => Promise<HealthReport>
+  full: (context: HttpContext) => Promise<HealthReport>
+} {
   const report = async (): Promise<HealthReport> => {
     if (state.shuttingDown) return { status: "shutting-down", checks: {} }
     if (state.container === undefined) return { status: "unhealthy", checks: {} }

@@ -53,7 +53,9 @@ interface WithStaticDeps {
  * }
  * ```
  */
-export function Injectable(options: InjectableOptions = {}) {
+export function Injectable(
+  options: InjectableOptions = {},
+): (value: Constructor, context: ClassDecoratorContext) => void {
   return function decorate(value: Constructor, context: ClassDecoratorContext): void {
     const metadata: InjectableMetadata = {
       scope: options.scope ?? Scope.Singleton,

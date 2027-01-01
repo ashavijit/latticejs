@@ -20,7 +20,9 @@ export interface DatabaseModuleOptions {
  * class AppModule {}
  * ```
  */
-export const DatabaseModule = {
+export const DatabaseModule: {
+  forRoot(options?: DatabaseModuleOptions): ModuleDefinition
+} = {
   forRoot(options: DatabaseModuleOptions = {}): ModuleDefinition {
     const adapter = options.adapter ?? new MemoryDatabase()
 
