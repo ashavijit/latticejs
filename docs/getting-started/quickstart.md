@@ -31,12 +31,21 @@ Available flags for `lattice new <directory>`:
 
 ## Option B: Manual Setup from Scratch
 
-Create a new directory and install the core packages:
+Create a new directory and install the core packages from **JSR** (`@latticejs/latticejs`, bundling `core`, `data`, and `http` with subpath exports):
 
 ```bash
 mkdir notes-service && cd notes-service
 npm init -y
 npm pkg set type="module"
+npx jsr add @latticejs/latticejs          # or: pnpm dlx jsr add / deno add jsr:@latticejs/latticejs
+npm install -D typescript tsx vitest @types/node
+```
+
+When using the JSR package, import subpaths from `@latticejs/latticejs/core`, `@latticejs/latticejs/data`, and `@latticejs/latticejs/http` (or import everything from `@latticejs/latticejs`).
+
+Alternatively, install the individual npm packages (when published on npm):
+
+```bash
 npm install latticejs-core latticejs-data latticejs-http
 npm install -D typescript tsx vitest @types/node latticejs-cli latticejs-devtools
 ```

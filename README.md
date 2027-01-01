@@ -24,6 +24,7 @@
 
 <p align="center">
   <a href="https://github.com/ashavijit/latticejs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ashavijit/latticejs/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://jsr.io/@latticejs/latticejs"><img alt="JSR" src="https://jsr.io/badges/@latticejs/latticejs"></a>
   <a href="#license"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ee6018.svg"></a>
   <img alt="Node >= 20.11" src="https://img.shields.io/badge/node-%3E%3D20.11-1d1a18.svg">
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6.svg">
@@ -86,16 +87,44 @@ The same application can be written without a single decorator using `defineServ
 
 ## Status
 
-**`v0.1.0` release candidate — implemented and tested (`427` passing tests / `433` total).**
+**`v0.1.0` — published on JSR as [`@latticejs/latticejs`](https://jsr.io/@latticejs/latticejs) (`427` passing tests / `433` total).**
 All six canonical packages, the `latticejs` meta-package, and eight official adapters (`redis`,
 `postgres`, `fastify`, `express`, `bun`, `nats` + JetStream, `kafka`, `sqs`) are implemented with
-CI running against live Redis, Postgres, and NATS service containers, automated Changesets & tag
-releases (`publish.yml`), benchmarks, RFC 6455 WebSockets, durable workflows, persistent job queues,
-AsyncAPI 3.0 & OpenAPI 3.1 emission, interactive Devtools UI (`lattice ui`), static AST analysis
-(`lattice build --static`), and a static-exported Next.js + MDX docs site deployed to Cloudflare
-Workers at [`https://latticejs.avijits.in`](https://latticejs.avijits.in). See
+CI running against live Redis, Postgres, and NATS service containers, automated Changesets & tag-based
+releases (`publish-jsr.yml` for JSR via OIDC and `publish.yml` for npm on `v*` tags), benchmarks,
+RFC 6455 WebSockets, durable workflows, persistent job queues, AsyncAPI 3.0 & OpenAPI 3.1 emission,
+interactive Devtools UI (`lattice ui`), static AST analysis (`lattice build --static`), and a
+static-exported Next.js + MDX docs site deployed to Cloudflare Workers at
+[`https://latticejs.avijits.in`](https://latticejs.avijits.in). See
 [`docs/plan/STATUS.md`](docs/plan/STATUS.md) for the live status page and
 [`CHANGELOG.md`](CHANGELOG.md) for recent changes.
+
+---
+
+## Install
+
+Install the single all-in-one package from **[JSR](https://jsr.io/@latticejs/latticejs)** (bundles
+`core`, `data`, and `http` with subpath exports `.`, `./core`, `./data`, and `./http`):
+
+```bash
+# Node.js / npm
+npx jsr add @latticejs/latticejs
+
+# pnpm
+pnpm dlx jsr add @latticejs/latticejs
+
+# Deno
+deno add jsr:@latticejs/latticejs
+```
+
+```ts
+import { Application, Injectable, Module } from "@latticejs/latticejs/core"
+import { dto, string } from "@latticejs/latticejs/data"
+import { Controller, Get } from "@latticejs/latticejs/http"
+```
+
+Or install individual packages from npm once published (`latticejs-core`, `latticejs-data`,
+`latticejs-http`, `latticejs-events`, `latticejs-devtools`, `latticejs-cli`).
 
 ---
 
@@ -154,7 +183,16 @@ pnpm build                # dual ESM/CJS builds + declarations
 pnpm test                 # Vitest suite
 pnpm verify:full          # check + typecheck + build + test with coverage
 pnpm bench                # cold-start and HTTP overhead benchmarks
+pnpm jsr:dry-run          # stage .jsr-dist/ and dry-run @latticejs/latticejs publish
+pnpm jsr:publish          # stage .jsr-dist/ and publish @latticejs/latticejs to JSR
 ```
+
+### Releases (Tag-Based)
+
+Releases are driven by Changesets (`release.yml`) and published when a `v*` git tag is pushed:
+
+- **JSR (`.github/workflows/publish-jsr.yml`):** Triggers on `v*` tags or manual `workflow_dispatch` (supports `dry_run`). Runs `pnpm jsr:publish` via [`scripts/publish-jsr.mjs`](scripts/publish-jsr.mjs) using GitHub OIDC (`id-token: write`) to stage `packages/{core,data,http}/src` into `.jsr-dist/` (rewriting `latticejs-*` and relative `.js` imports to `.ts`) and publish `@latticejs/latticejs`. Versions already present on JSR are skipped.
+- **npm (`.github/workflows/publish.yml`):** Triggers on `v*` tags or manual `workflow_dispatch` and publishes all `packages/*` and `adapters/*` packages when `NPM_TOKEN` is configured.
 
 Inspect any LatticeJS app directly from its graph:
 

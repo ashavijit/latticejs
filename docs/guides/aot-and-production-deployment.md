@@ -156,6 +156,22 @@ livenessProbe:
 
 Because `beforeApplicationShutdown` marks `/health/ready` as `503` immediately while `HttpTransport` waits `shutdownGraceMs`, kube-proxy drains endpoints safely before the process exits.
 
+## Tag-Based Releases (JSR & npm)
+
+LatticeJS separates version-bump PRs from registry publishing:
+
+1. **Changesets PR (`.github/workflows/release.yml`):** On pushes to `main`, `changesets/action` opens or updates a Version Packages PR and syncs per-package changelogs.
+2. **Push a `v*` tag to publish** (for example, `git tag v0.1.1 && git push origin v0.1.1`):
+   - **JSR (`.github/workflows/publish-jsr.yml`):** Uses GitHub Actions OIDC (`id-token: write`, no secrets) to run `pnpm jsr:publish`. The helper script `scripts/publish-jsr.mjs` reads `packages/latticejs/package.json`'s `version`, skips publishing if that version already exists on JSR, stages `packages/{core,data,http}/src` into the gitignored `.jsr-dist/` directory (rewriting `latticejs-*` and relative `.js` imports to `.ts`), and publishes `@latticejs/latticejs` with exports `.`, `./core`, `./data`, and `./http`. Also supports manual `workflow_dispatch` with a `dry_run` input.
+   - **npm (`.github/workflows/publish.yml`):** Runs `pnpm verify`, `pnpm build`, and publishes `packages/*` and `adapters/*` to npm using the `NPM_TOKEN` repository secret.
+
+Local verification commands:
+
+```bash
+pnpm jsr:dry-run   # Stage .jsr-dist/ and validate @latticejs/latticejs without publishing
+pnpm jsr:publish   # Stage .jsr-dist/ and publish (uses --allow-slow-types until explicit types are added)
+```
+
 ## Related Reading
 
 - [Application Graph IR & Diagnostics](/docs/concepts/application-graph) — How `ApplicationGraph` checksums and node IDs work.

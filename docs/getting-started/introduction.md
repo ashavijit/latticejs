@@ -30,6 +30,8 @@ LatticeJS splits concerns across six canonical packages plus eight official adap
 | `latticejs-cli` | 16 CLI commands (`new`, `generate`, `dev`, `build --static`, `ui`, `graph`, `doctor`, `diff`, `impact`, `openapi`, `asyncapi`) | `defineLatticeConfig`, CLI binary `lattice` | Core + Devtools |
 | `latticejs` | Convenience umbrella package re-exporting disjoint symbols of `core`, `data`, and `http` | Re-exports `latticejs-core`, `latticejs-data`, `latticejs-http` | Umbrella |
 
+> **JSR distribution:** On [JSR (`jsr.io/@latticejs/latticejs`)](https://jsr.io/@latticejs/latticejs), the runtime is published as a single scoped package `@latticejs/latticejs` bundling `core`, `data`, and `http` with subpath exports (`.`, `./core`, `./data`, `./http`). Releases are published on `v*` git tags via `.github/workflows/publish-jsr.yml` using GitHub Actions OIDC.
+
 ## Complete Hello-Graph Example
 
 The example below defines a schema contract, a service, a controller, and an HTTP application module, then boots the graph, resolves incoming HTTP calls, and closes cleanly:
