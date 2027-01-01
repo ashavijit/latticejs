@@ -7,7 +7,7 @@
     "latticejs-core": "workspace:*",
     "latticejs-data": "workspace:*",
     "latticejs-http": "workspace:*",
-    "autocannon": "^7.15.0",
+    "autocannon": "^9.0.0",
     "fastify": "^5.12.1"
   }
 }
