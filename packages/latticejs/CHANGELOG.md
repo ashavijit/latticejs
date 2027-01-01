@@ -1,5 +1,14 @@
 # latticejs
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies
+  - latticejs-core@0.1.1
+  - latticejs-data@0.1.1
+  - latticejs-http@0.1.1
+
 ## 0.3.0
 
 ### Patch Changes

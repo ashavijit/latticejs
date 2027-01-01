@@ -1,6 +1,6 @@
 {
   "name": "latticejs-events",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed events with validated payloads, retry, dead-lettering and a transactional outbox.",
   "type": "module",
   "license": "MIT",

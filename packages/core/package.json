@@ -1,6 +1,6 @@
 {
   "name": "latticejs-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Application, modules, dependency injection, lifecycle, context and the Application Graph.",
   "type": "module",
   "license": "MIT",

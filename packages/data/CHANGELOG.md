@@ -1,5 +1,13 @@
 # latticejs-data
 
+## 0.1.1
+
+### Patch Changes
+
+- Add explicit public type annotations across `latticejs-core`, `latticejs-data`, and `latticejs-http` to eliminate JSR slow-type warnings and enable automatic `.d.ts` generation for Node.js consumers, and add module docs for all `@latticejs/latticejs` JSR entrypoints (`.`, `./core`, `./data`, `./http`).
+- Updated dependencies
+  - latticejs-core@0.1.1
+
 ## 0.3.0
 
 ### Patch Changes

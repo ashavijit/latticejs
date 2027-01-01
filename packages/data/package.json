@@ -1,6 +1,6 @@
 {
   "name": "latticejs-data",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Contracts (DTO), database abstraction, cache and configuration schema.",
   "type": "module",
   "license": "MIT",

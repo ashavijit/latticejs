@@ -1,5 +1,13 @@
 # latticejs-cli
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies
+  - latticejs-core@0.1.1
+  - latticejs-devtools@0.1.1
+
 ## 0.3.0
 
 ### Minor Changes
