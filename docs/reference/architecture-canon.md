@@ -1,6 +1,6 @@
 # Architecture Canon & Design Invariants
 
-Every API, compiler choice, and package boundary in LatticeJS (`v0.1.0`) follows a compact set of non-negotiable architectural invariants. Understanding these invariants explains *why* LatticeJS omits globals like `reflect-metadata`, enforces explicit imports, and isolates core away from transport/database code.
+Every API, compiler choice, and package boundary in LatticeJS (`v0.1.1`) follows a compact set of non-negotiable architectural invariants. Understanding these invariants explains *why* LatticeJS omits globals like `reflect-metadata`, enforces explicit imports, and isolates core away from transport/database code.
 
 ## 1. Strict Six-Package Boundary DAG
 

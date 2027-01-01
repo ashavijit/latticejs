@@ -1,10 +1,10 @@
 # Framework Comparison
 
-An engineering comparison between **LatticeJS (`v0.1.0`)**, **NestJS**, **Fastify**, **Express**, and **Hono**, focusing on dependency graphs, runtime safety, cold starts, transport abstractions, and developer tooling.
+An engineering comparison between **LatticeJS (`v0.1.1`)**, **NestJS**, **Fastify**, **Express**, and **Hono**, focusing on dependency graphs, runtime safety, cold starts, transport abstractions, and developer tooling.
 
 ## Architecture & Capability Matrix
 
-| Dimension | LatticeJS (`v0.1.0`) | NestJS | Fastify | Express | Hono |
+| Dimension | LatticeJS (`v0.1.1`) | NestJS | Fastify | Express | Hono |
 | --- | --- | --- | --- | --- | --- |
 | **Intermediate Representation** | First-class immutable `ApplicationGraph` JSON IR | Runtime-only DI tree built across modules | Encapsulated plugin tree | Flat mutable middleware array | Flat route matcher + context |
 | **Core Runtime Deps** | **0 external deps** (`node:*` built-ins only) | `reflect-metadata`, RxJS, `class-*` ecosystems | Fastify plugin & schema ecosystem | Node HTTP + Connect middleware stack | **0 deps** (Web Standards) |
@@ -66,7 +66,7 @@ Compare wiring a reliable domain event + background receipt queue across framewo
 
 ### 5. Bundle Weight, Dependency Graph & Cold Start Profile
 
-| Characteristic | LatticeJS (`v0.1.0`) | NestJS (`v10+`) |
+| Characteristic | LatticeJS (`v0.1.1`) | NestJS (`v10+`) |
 | --- | --- | --- |
 | Third-party packages inside `core` | **0 dependencies** (`node:*` only) | `reflect-metadata`, `rxjs`, `tslib`, `iterare`, platform adapters |
 | Metadata resolution at HTTP runtime | Zero reflection on request path | Dynamic container + metadata scanner lookups |

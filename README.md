@@ -87,7 +87,7 @@ The same application can be written without a single decorator using `defineServ
 
 ## Status
 
-**`v0.1.0` — published on JSR as [`@latticejs/latticejs`](https://jsr.io/@latticejs/latticejs) (`427` passing tests / `433` total).**
+**`v0.1.1` — published on JSR as [`@latticejs/latticejs`](https://jsr.io/@latticejs/latticejs) (`427` passing tests / `433` total).**
 All six canonical packages, the `latticejs` meta-package, and eight official adapters (`redis`,
 `postgres`, `fastify`, `express`, `bun`, `nats` + JetStream, `kafka`, `sqs`) are implemented with
 CI running against live Redis, Postgres, and NATS service containers, automated Changesets & tag-based

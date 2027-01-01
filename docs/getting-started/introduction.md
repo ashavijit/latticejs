@@ -1,6 +1,6 @@
 # Introduction to LatticeJS
 
-LatticeJS (`v0.1.0`) is a modular TypeScript application runtime built around a single, immutable **Application Graph** (`ApplicationGraph`). Instead of relying on global `reflect-metadata` state that only becomes coherent after constructors execute, LatticeJS lowers every module, provider, controller, HTTP route, WebSocket gateway, domain event, workflow saga, job queue, and tenant variant into a declarative JSON intermediate representation (IR) before instantiating services.
+LatticeJS (`v0.1.1`) is a modular TypeScript application runtime built around a single, immutable **Application Graph** (`ApplicationGraph`). Instead of relying on global `reflect-metadata` state that only becomes coherent after constructors execute, LatticeJS lowers every module, provider, controller, HTTP route, WebSocket gateway, domain event, workflow saga, job queue, and tenant variant into a declarative JSON intermediate representation (IR) before instantiating services.
 
 Because every framework subsystem reads the same graph, runtime behavior and static developer tooling cannot diverge:
 
@@ -162,7 +162,7 @@ console.log(graph.routes.map((r) => r.id)) // ["route:GET /echo/:text", "route:G
 
 - **Node.js `>= 20.11`:** Primary runtime across `NodeHttpAdapter`, `FastifyHttpAdapter`, `ExpressHttpAdapter`, `PostgresDatabase`, `RedisClient`, `NatsClient`, `KafkaEventBridge`, and `SqsEventBridge`.
 - **Bun `>= 1.1`:** Supported via `BunHttpAdapter` (`latticejs-adapter-bun`), running the full middleware pipeline and `@Contract` layer natively over `Bun.serve()`.
-- **Package stability (`v0.1.0`):** Every public symbol documented under `/docs/packages/*` is covered by Vitest unit and export-collision tests (`packages/latticejs/tests/meta.test.ts`), and framework error codes under `LatticeErrorCode` are frozen once shipped.
+- **Package stability (`v0.1.1`):** Every public symbol documented under `/docs/packages/*` is covered by Vitest unit and export-collision tests (`packages/latticejs/tests/meta.test.ts`), and framework error codes under `LatticeErrorCode` are frozen once shipped.
 
 ## Next Steps
 

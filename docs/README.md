@@ -1,6 +1,6 @@
 # LatticeJS Documentation Index
 
-LatticeJS (`v0.1.0`) is a modular TypeScript backend application runtime centered around a single immutable **Application Graph** (`ApplicationGraph`). Instead of scattering configuration and wiring across runtime reflection metadata, LatticeJS lowers modules, providers, contracts, routes, events, workflows, queues, and tenant variants into one graph IR that drives the DI container, HTTP router, OpenAPI/AsyncAPI generators, and CLI Devtools together.
+LatticeJS (`v0.1.1`) is a modular TypeScript backend application runtime centered around a single immutable **Application Graph** (`ApplicationGraph`). Instead of scattering configuration and wiring across runtime reflection metadata, LatticeJS lowers modules, providers, contracts, routes, events, workflows, queues, and tenant variants into one graph IR that drives the DI container, HTTP router, OpenAPI/AsyncAPI generators, and CLI Devtools together.
 
 Every page in this repository's documentation is derived directly from and verified against the TypeScript source code across `packages/*`, `adapters/*`, and `examples/*`.
 
