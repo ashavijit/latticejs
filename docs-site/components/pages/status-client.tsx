@@ -10,7 +10,7 @@ const PACKAGES = [
     name: "latticejs",
     version: "0.1.0",
     role: "Meta-package (core + http + data)",
-    href: "/docs/adapters/readme",
+    href: "/docs/getting-started/introduction",
   },
   {
     name: "latticejs-core",

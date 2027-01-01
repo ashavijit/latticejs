@@ -1,28 +1,53 @@
-# LatticeJS Documentation
+# LatticeJS Documentation Index
 
-Complete open-source documentation for LatticeJS `v0.1.0`, organized by lifecycle stage and architectural boundary. Every page below renders directly from repository markdown into static assets at [`https://latticejs.avijits.in`](https://latticejs.avijits.in).
+LatticeJS (`v0.1.0`) is a modular TypeScript backend application runtime centered around a single immutable **Application Graph** (`ApplicationGraph`). Instead of scattering configuration and wiring across runtime reflection metadata, LatticeJS lowers modules, providers, contracts, routes, events, workflows, queues, and tenant variants into one graph IR that drives the DI container, HTTP router, OpenAPI/AsyncAPI generators, and CLI Devtools together.
 
----
+Every page in this repository's documentation is derived directly from and verified against the TypeScript source code across `packages/*`, `adapters/*`, and `examples/*`.
 
-## Folder Map
+## Section 1 — Getting Started
 
-- **[Getting Started](getting-started/quickstart.md)** — five-minute installation, `AppModule` setup, project & workspace structure, runnable reference applications (`rest-api`, `saas`, `event-driven`, `orm-integrations`), and framework comparisons.
-- **[Core Packages](packages/core.md)** — detailed reference specs for `latticejs-core`, `latticejs-http`, `latticejs-data`, `latticejs-events`, `latticejs-cli` (15 commands), and `latticejs-devtools`.
-- **[Official Adapters](adapters/README.md)** — clean infrastructure drivers for HTTP (`bun`, `express`, `fastify`), data & cache (`postgres`, `redis`), and messaging/queues (`nats` + JetStream, `kafka`, `sqs`).
-- **[Core Concepts](concepts/modules-and-di.md)** — 12 focused technical guides covering 5-scope DI, Application Graph IR, multi-tenancy, compressed radix routing, DTO validation, OpenAPI 3.1 & AsyncAPI 3.0, RFC 6455 WebSockets, caching & savepoint transactions, transactional outbox & sagas, persistent job queues, static AST AOT builds, and testing/hardening.
-- **[Engineering Guides](guides/FRAMEWORK-GUIDE.md)** — deep walkthrough, API design invariants, coding conventions, testing guide, performance budget (`B1`–`B9`), release workflow, and contribution policy.
-- **[Reference](CANON.md)** — constitutional CANON, glossary, graph algorithms, and dependency DAG rules.
-- **[Architecture Decision Records](adr/README.md)** — numbered ADRs `0001` through `0008`.
-- **[Status & Roadmap](plan/STATUS.md)** — live implementation telemetry (`427` passing tests / `40` suites) and phased roadmaps.
+- [Introduction to LatticeJS](/docs/getting-started/introduction) — Framework philosophy, zero-dependency core architecture, and six-package boundaries.
+- [Quickstart](/docs/getting-started/quickstart) — Installation, Node 20.11+ & Stage 3 decorator setup, CLI scaffolding (`lattice new`), first contracted API, and Vitest verification.
+- [Project Structure](/docs/getting-started/project-structure) — Recommended folder architecture, `lattice.config.ts`, `dist/` build artifacts, and cross-module barrel rules.
+- [Framework Comparison](/docs/getting-started/comparison) — Side-by-side comparison against NestJS, Fastify, Express, and Hono with honest architectural trade-offs.
+- [Reference Examples](/docs/getting-started/examples) — Walkthrough of `rest-api`, `saas`, `event-driven`, and `orm-integrations` (Drizzle, Kysely, Prisma).
 
----
+## Section 2 — Core Concepts
 
-## Fast CLI Cheatsheet
+- [Modules & Dependency Injection](/docs/concepts/modules-and-di) — `@Module`, `defineModule`, `@Injectable`, `defineService`, `token`, 5 scopes, conditional & `tenantProvider` bindings.
+- [Application Graph IR & Diagnostics](/docs/concepts/application-graph) — `ApplicationGraph` JSON schema, `buildGraph`, `validateGraph`, `diffGraphs`, `dependentsOf`, and `runDoctor`.
+- [Application Lifecycle & Error Model](/docs/concepts/lifecycle-and-errors) — Exact execution sequence for all 13 lifecycle hooks, LIFO rollback on startup errors, `AppError`, and `LatticeError`.
+- [Routing, Pipeline & Middleware](/docs/concepts/routing-and-pipeline) — Compressed `RadixTree`, decorators & functional `RouteBuilder`, `NamedStage` composition, and all 11 built-in pipeline stages.
+- [Contracts, DTOs & Schemas](/docs/concepts/contracts-and-schemas) — `dto()`, primitive/combinator validators, `coerce`, JSON Schema 2020-12, `StandardSchemaV1` bridge (Zod/Valibot/ArkType), and `validate()`.
+- [Configuration & Ambient Context](/docs/concepts/configuration-and-context) — Typed environment validation via `defineConfig` + `env.*` and `AsyncLocalStorage` context propagation (`currentContext`, `requireContext`).
+- [Multi-Tenancy & Isolation](/docs/concepts/tenancy-and-isolation) — `TenancyModule`, 5 tenant resolvers, `TenantRegistry`, `TenantScopeManager` eviction, `TENANT_DATABASE`, and `TENANT_CACHE`.
+- [Testing & Security Hardening](/docs/concepts/testing-and-hardening) — `createTestApp`, `createTestServer`, token `overrides`, body size ceilings, security headers, and slowloris protection.
 
-```bash
-lattice dev --ui              # run dev server with live Devtools explorer
-lattice doctor --strict       # run 7 advisory graph & module boundary checks
-lattice openapi --out oa.json # emit OpenAPI 3.1 from live or static graph
-lattice asyncapi --out aa.json# emit AsyncAPI 3.0 for events, queues, and WS
-lattice build --static        # AST-only static analysis + dist/aot.manifest.json
-```
+## Section 3 — Guides & Feature Integrations
+
+- [Database Integration & Transactions](/docs/guides/database-and-transactions) — `DatabaseModule`, `Repository`, nested savepoint transactions, isolation levels, and Drizzle/Kysely/Prisma recipes.
+- [Caching & Rate Limiting](/docs/guides/caching-and-rate-limiting) — `CacheModule`, `CacheManager` stampede coalescing, stale-while-revalidate, tag invalidation, and rate limit buckets.
+- [Domain Events, Outbox & Sagas](/docs/guides/events-outbox-and-sagas) — `EventsModule`, typed `event()`, `EventBus` DLQs, atomic transactional `Outbox`, and compensating `WorkflowEngine`.
+- [Job Queues & WebSockets](/docs/guides/queues-and-websockets) — `QueuesModule` lease recovery & worker concurrency alongside native RFC 6455 WebSocket rooms & authorization.
+- [OpenAPI 3.1 & AsyncAPI 3.0](/docs/guides/openapi-and-asyncapi) — Zero-drift spec synthesis straight from `ApplicationGraph` nodes and DTO components.
+- [Static AST, AOT Boot & Production Operations](/docs/guides/aot-and-production-deployment) — `lattice build --static`, `bootAot()`, SHA-256 verification, health probes, and graceful shutdown.
+
+## Section 4 — Package API Reference
+
+- [`latticejs-core`](/docs/packages/core) — Core exports, classes, tokens, error codes, lifecycle interfaces, config builders, and AOT functions.
+- [`latticejs-http`](/docs/packages/http) — HTTP module, decorators, functional builder, adapters, built-in middleware, errors, WebSockets, and testing server.
+- [`latticejs-data`](/docs/packages/data) — DTO validator primitives/combinators, JSON Schema serialization, Standard Schema bridge, Cache, and Database APIs.
+- [`latticejs-events`](/docs/packages/events) — Events, Outbox, Queues, Workflows, Retry policies, and AsyncAPI APIs.
+- [`latticejs-cli`](/docs/packages/cli) — All 16 CLI commands, exit codes, configuration helpers, and schematic generators.
+- [`latticejs-devtools`](/docs/packages/devtools) — Static TS analyzer (`analyzeProject`), `runDoctor` rules, `diffGraphs`, impact queries, and UI server.
+
+## Section 5 — Official Adapters & Extensibility
+
+- [HTTP Transport Adapters](/docs/adapters/http-adapters) — `BunHttpAdapter`, `FastifyHttpAdapter`, `ExpressHttpAdapter`, and implementing a custom `HttpAdapter`.
+- [Data & Cache Adapters](/docs/adapters/data-adapters) — `PostgresDatabase`, `RedisClient`, zero-dep RESP3 protocol, `RedisCacheAdapter`, and `RedisRateLimitStore`.
+- [Messaging Bridges & Plugins](/docs/adapters/messaging-adapters) — `NatsClient`/`JetStreamClient`, `KafkaEventBridge`, `SqsEventBridge`, `RedisEventBridge`, and `definePlugin`.
+
+## Section 6 — Architecture & Migration
+
+- [Architecture Canon](/docs/reference/architecture-canon) — Locked invariants: 6-package boundaries, Stage 3 decorators vs metadata reflection, dual API parity, and single Graph IR.
+- [Benchmarks, Performance Budgets & Migration](/docs/reference/performance-and-migration) — B1–B9 latency budgets, benchmark methodology (`27.6ms` / `14%`), and migrating from NestJS/Express to `v0.1.0`.

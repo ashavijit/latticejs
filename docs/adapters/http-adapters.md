@@ -1,72 +1,118 @@
-# HTTP Server Adapters
+# HTTP Transport Adapters
 
-Swap the underlying HTTP server engine while preserving identical Radix route matching, 11-stage middleware execution, DTO contract validation, multi-tenancy resolution, OpenAPI 3.1 emission, and `/health` / `/live` / `/ready` probes. Every HTTP adapter implements the `HttpAdapter` interface from `latticejs-http`.
+LatticeJS decouples your routes, DTO contracts, 11-stage middleware pipeline, health probes, and dependency injection container from the underlying HTTP server through a slim `HttpAdapter` interface. Swapping servers requires a single configuration line inside `HttpModule.forRoot({ adapter })` without modifying a single controller or test.
 
-**Packages:** `latticejs-adapter-fastify`, `latticejs-adapter-express`, `latticejs-adapter-bun` (`v0.1.0`)
-
----
-
-## 1. `latticejs-adapter-fastify` (Fastify v5 + WebSockets)
-
-Runs the full Lattice pipeline inside Fastify v5 while preserving WebSocket `onUpgrade` socket dispatch (`defineSocket()`).
-
-```ts
-import { FastifyHttpAdapter } from "latticejs-adapter-fastify"
-import { HttpModule } from "latticejs-http"
-
-export const AppHttpModule = HttpModule.forRoot({
-  port: 3000,
-  host: "0.0.0.0",
-  adapter: new FastifyHttpAdapter({
-    trustProxy: true,
-    bodyLimitBytes: 1_048_576,
-  }),
-})
+```bash
+# Install any official HTTP adapter alongside latticejs-http:
+npm install latticejs-adapter-bun      # Web standard Request/Response on Bun.serve()
+npm install latticejs-adapter-fastify  # Fastify v5 + plugin interoperability
+npm install latticejs-adapter-express  # Express v4/v5 mounting interoperability
 ```
 
-**Why use Fastify adapter:** Take advantage of Fastify's Node stream ecosystem and HTTP internals while keeping your application portable and free of Fastify-specific handler boilerplate.
+## 1. `NodeHttpAdapter` (Built-In Default)
 
----
+Shipped directly inside `latticejs-http` with zero third-party dependencies. Executes Lattice's RadixTree dispatch and streaming pipeline directly over Node's `node:http` (`createServer`) with native RFC 6455 upgrade delegation (`onUpgrade`), keep-alive socket tracking, and configurable `shutdownGraceMs` drain.
 
-## 2. `latticejs-adapter-express` (Express Interop)
+## 2. `BunHttpAdapter` (`latticejs-adapter-bun`)
 
-Adapts Express requests and responses cleanly to Lattice's normalized `HttpRequest` / `HttpResponse` abstractions so teams migrating legacy Express apps can adopt typed contracts, modules, and DI incrementally.
+Runs the Lattice pipeline natively on `Bun.serve()` via Web standard `Request`/`Response` adapters (`BunAdapterRequest`, `BunAdapterResponse`), eliminating Node HTTP emulation overhead when running under Bun `>= 1.1`.
 
 ```ts
+import { Application, Module } from "latticejs-core"
+import { HttpModule } from "latticejs-http"
+import { BunHttpAdapter } from "latticejs-adapter-bun"
+import { OrdersModule } from "./orders/orders.module.js"
+
+@Module({
+  name: "app",
+  imports: [
+    HttpModule.forRoot({
+      port: 3000,
+      adapter: new BunHttpAdapter({ keepAliveTimeout: 5_000 }),
+      security: {},
+    }),
+    OrdersModule,
+  ],
+})
+export class AppModule {}
+
+const app = await Application.create(AppModule)
+await app.listen(3000)
+```
+
+For headless unit testing under Node (`vitest run`), pass a custom `{ serve }` implementation in `new BunHttpAdapter({ serve })` (`BunAdapterOptions`) without requiring a global `Bun` runtime.
+
+## 3. `FastifyHttpAdapter` (`latticejs-adapter-fastify`)
+
+Integrates Fastify v5 through an `onRequest` hook + `reply.hijack()`, handing the raw socket stream back to Lattice after Fastify's server lifecycle runs. You keep Fastify ecosystem plugins, custom hooks, and logging (`new FastifyHttpAdapter({ instance })`) while preserving Lattice's compressed radix tree, `@Contract()` validation, `Scope.Tenant` / `Scope.Request` containers, and OpenAPI synthesis:
+
+```ts
+import Fastify from "fastify"
+import { Module } from "latticejs-core"
+import { HttpModule } from "latticejs-http"
+import { FastifyHttpAdapter } from "latticejs-adapter-fastify"
+import { OrdersModule } from "./orders/orders.module.js"
+
+const fastify = Fastify({ logger: false, trustProxy: true })
+// Register any third-party Fastify plugin directly via `instance`
+const adapter = new FastifyHttpAdapter({ instance: fastify })
+
+@Module({
+  name: "app",
+  imports: [
+    HttpModule.forRoot({
+      port: 3000,
+      adapter,
+      openapi: { path: "/openapi.json" },
+    }),
+    OrdersModule,
+  ],
+})
+export class AppModule {}
+```
+
+Notice `FastifyHttpAdapter` exposes `.instance` (`FastifyInstance`) and attaches upgrade handlers directly onto `instance.server`, so RFC 6455 `defineSocket()` WebSockets work seamlessly alongside Fastify.
+
+## 4. `ExpressHttpAdapter` (`latticejs-adapter-express`)
+
+Runs Lattice controllers and contracts inside an existing Express application (`app.use(...)`), enabling gradual migration of legacy Express codebases into modular Lattice domains without rewriting everything on day one:
+
+```ts
+import express from "express"
 import { ExpressHttpAdapter } from "latticejs-adapter-express"
 import { HttpModule } from "latticejs-http"
 
-HttpModule.forRoot({
-  port: 3000,
-  adapter: new ExpressHttpAdapter({
-    trustProxy: true,
-  }),
+const expressApp = express()
+// Legacy Express endpoints continue working alongside Lattice routes
+expressApp.get("/legacy-ping", (_req, res) => res.json({ legacy: true }))
+
+const adapter = new ExpressHttpAdapter({ app: expressApp })
+
+@Module({
+  name: "app",
+  imports: [HttpModule.forRoot({ port: 3000, adapter })],
 })
+export class AppModule {}
 ```
 
----
+## Implementing a Custom `HttpAdapter`
 
-## 3. `latticejs-adapter-bun` (`Bun.serve()` Native)
-
-Runs Lattice handlers directly on `Bun.serve()` using native Web standard `Request` and `Response` primitives with zero Node HTTP emulation overhead. Also accepts a structural `serve` override in `BunAdapterOptions` so Node test runners (`vitest`) can typecheck and unit-test adapter behavior cleanly.
+Every HTTP transport implements the interface defined in `packages/http/src/adapter/adapter.ts`:
 
 ```ts
-import { BunHttpAdapter } from "latticejs-adapter-bun"
-import { HttpModule } from "latticejs-http"
-
-HttpModule.forRoot({
-  port: 3000,
-  adapter: new BunHttpAdapter(),
-})
+export interface HttpAdapter {
+  readonly name: string
+  bind(dispatch: Dispatch): void
+  listen(options: ListenOptions): Promise<TransportAddress>
+  close(gracePeriodMs?: number): Promise<void>
+  onUpgrade?(handler: UpgradeHandler): void
+}
 ```
 
----
+Translate incoming server request headers, method, normalized path, query (`parseQuery`), body, and client IP (`clientAddress`) into `HttpRequest` / `HttpResponse`, invoke `await dispatch(req, res)`, and trigger `AbortController` on premature client disconnect so streaming handlers abort cleanly.
 
-## Adapter Behavior Comparison
+## Related Reading
 
-| Feature | Node Default (`NodeHttpAdapter`) | Fastify v5 | Express | Bun (`Bun.serve()`) |
-| --- | --- | --- | --- | --- |
-| Radix Router & Contracts | Identical | Identical | Identical | Identical |
-| Abort Signal & Client Disconnect | Supported | Supported | Supported | `request.signal` native |
-| Graceful Drain (`close(ms)`) | Supported | Supported | Supported | `server.stop()` timeout race |
-| RFC 6455 WebSocket `onUpgrade` | Built-in | Supported | HTTP transport | WebSocket native / `HttpModule` |
+- [Routing, Pipeline & Middleware](/docs/concepts/routing-and-pipeline) — How `dispatch(req, res)` executes the 11-stage pipeline.
+- [API Reference: `latticejs-http`](/docs/packages/http) — Complete `AdapterOptions`, `HttpRequest`, and `HttpResponse` definitions.
+- [Benchmarks & Performance Budgets](/docs/reference/performance-and-migration) — Measuring adapter overhead against raw `node:http`.

@@ -1,51 +1,126 @@
-# Multi-Tenancy and Isolation
+# Multi-Tenancy & Isolation
 
-LatticeJS treats multi-tenancy as a first-class runtime primitive rather than an afterthought glued into request middleware. Active tenant identity isolates dependency injection containers, database repositories, cache keys, and async event correlations end to end.
+LatticeJS elevates multi-tenancy from ad-hoc middleware into first-class runtime primitives across DI resolution, request context, database pools, and cache keys. One deployment serves isolated customers without cross-tenant leaks or hidden global state.
 
-**Packages:** `latticejs-core` (`TenancyModule`, `createTenant`, `headerResolver`), `latticejs-data` (`CacheModule`), `latticejs-http`
+## Enabling Tenancy (`TenancyModule.forRoot`)
 
----
-
-## 1. Configuring TenancyModule and Resolvers
-
-Configure `TenancyModule.forRoot()` with any built-in tenant resolver (header, subdomain, path prefix, query param, JWT claim, or custom predicate) and a strict registry:
+Import `TenancyModule.forRoot()` once inside your root `AppModule`. It registers `TENANCY_OPTIONS`, `TENANT_REGISTRY`, `TENANT_RESOLVER`, `TenantScopeManager`, and a request-scoped `TENANT` token (`Scope.Request`), and instructs `HttpTransport` automatically to resolve tenants on every inbound request.
 
 ```ts
-import { createTenant, headerResolver, Module, Scope, Injectable, TenancyModule } from "latticejs-core"
-
-@Injectable({ scope: Scope.TENANT })
-export class PricingStrategy {
-  discountPct() {
-    return 0
-  }
-}
+import {
+  compositeResolver,
+  claimResolver,
+  createTenant,
+  headerResolver,
+  Module,
+  subdomainResolver,
+  TenancyModule,
+} from "latticejs-core"
 
 @Module({
-  name: "saas",
+  name: "app",
   imports: [
     TenancyModule.forRoot({
-      resolver: headerResolver("x-tenant-id"),
+      resolver: compositeResolver([
+        claimResolver("org_id"),
+        headerResolver("x-tenant-id"),
+        subdomainResolver({ baseDomain: "app.example.com" }),
+      ]),
       registry: [
-        createTenant("acme", { tier: "enterprise" }),
+        createTenant("acme", { tier: "enterprise", metadata: { plan: "annual" } }),
         createTenant("globex", { tier: "starter" }),
       ],
-      required: true,
+      scopes: {
+        maxTenants: 250,
+        idleTimeoutMs: 600_000,
+      },
+      required: true, // Reject requests lacking a known active tenant
     }),
   ],
-  providers: [PricingStrategy],
 })
-export class SaasModule {}
+export class AppModule {}
 ```
 
-When `required: true` is configured, incoming HTTP requests missing a resolvable or registered tenant identifier are rejected automatically before invoking controller handlers.
+### Configuration Options (`TenancyOptions`)
 
----
+| Field | Default | Description |
+| --- | --- | --- |
+| `registry` | *Required* | `TenantRegistry` implementation (database/Redis backed) or plain `Tenant[]` wrapped in `InMemoryTenantRegistry` |
+| `resolver` | *Required* | Resolver extracting candidate `tenantId` from request headers, path, subdomain, JWT claims, or custom logic |
+| `scopes` | LRU defaults | `TenantScopeManagerOptions`: `maxTenants` capacity and `idleTimeoutMs` before calling `dispose()` on tenant instances |
+| `required` | `true` | Rejects unresolved work instead of silently falling back to a default tenant (prevents accidental data leaks) |
+| `defaultTenant` | `undefined` | Fallback `Tenant` used only when `required: false` and no identifier was supplied |
 
-## 2. Per-Tenant Provider Variants and Advisory Rules
+## Built-In Tenant Resolvers
 
-Because `Scope.TENANT` instances are keyed and lifecycle-managed per tenant ID inside `ScopeManager`, enterprise tenants can resolve specialized providers (`EnterprisePricing`) while standard tenants resolve default implementations cleanly:
+Five resolvers ship directly in `latticejs-core`:
 
-- **Scope widening guard:** Bootstrap graph validation guarantees no `SINGLETON` can accidentally capture a `TENANT`-scoped service (`Singleton -> Tenant` throws immediately at boot).
-- **`variant-without-fallback` check:** `lattice doctor` inspects tenant-scoped variant maps and emits an advisory warning if a provider configures tenant overrides without a safe default fallback binding.
-- **Automatic cache namespacing:** `CacheModule` automatically includes the active tenant prefix inside Redis and memory keys, eliminating accidental cross-tenant reads under shared clusters.
-- **Event correlation propagation:** Events emitted inside a tenant request automatically capture tenant metadata inside `EventInstance.correlation`, carrying isolation seamlessly across async boundaries.
+1. **`headerResolver(names)`** — Reads a header string or ordered list of fallback headers (for example `headerResolver(["x-tenant-id", "x-org-id"])`).
+2. **`subdomainResolver({ baseDomain })`** — Extracts the tenant prefix from `Host` (for example `acme.app.example.com -> "acme"`).
+3. **`pathResolver(options)`** — Extracts tenant segment from URL prefixes (for example `/t/:tenant/projects`).
+4. **`claimResolver(claimName)`** — Extracts tenant id from `ctx.user[claimName]` populated by authentication middleware.
+5. **`compositeResolver([...resolvers])`** — Evaluates resolvers in order and accepts the first match.
+
+## Per-Tenant DI Implementations (`tenantProvider`)
+
+Rather than scattering `if (tenant.id === "acme")` branches across controllers and services, register per-tenant implementations behind a single token via `tenantProvider()`. Every variant is emitted as a real `VariantMap` node in `ApplicationGraph`:
+
+```ts
+import { defineService, Scope, tenantProvider, token } from "latticejs-core"
+
+export interface PricingStrategy {
+  calculateCents(seats: number): number
+}
+
+export const PRICING_STRATEGY = token<PricingStrategy>("PricingStrategy")
+
+export const StandardPricing = defineService({
+  name: "StandardPricing",
+  factory: () => ({ calculateCents: (seats: number) => seats * 1500 }),
+})
+
+export const EnterprisePricing = defineService({
+  name: "EnterprisePricing",
+  factory: () => ({ calculateCents: (seats: number) => seats * 950 }),
+})
+
+export const PricingProvider = tenantProvider({
+  provide: PRICING_STRATEGY,
+  byTenant: { acme: EnterprisePricing },
+  fallback: StandardPricing,
+})
+```
+
+Any service that injects `PRICING_STRATEGY` should run in `Scope.Tenant` or `Scope.Request` (`@Injectable({ scope: Scope.Tenant, deps: [PRICING_STRATEGY] })`), and consuming controllers must be `Scope.Request` (`@Controller("/projects", { scope: Scope.Request })`) so a singleton never captures one tenant's instance across requests.
+
+## Namespaced Databases, Caches & Tenant Helpers
+
+Inside handlers and services:
+- **`requireTenant()`** returns the active `Tenant` (or throws `LATTICE_CONTEXT_UNAVAILABLE` if called outside tenant-bound execution).
+- **`currentTenant()`** safely returns `Tenant | undefined`.
+- **Cache isolation:** Call `cache.namespace(tenant.id)` to prefix keys per tenant cleanly (`"acme:projects:list"` vs `"globex:projects:list"`).
+- **Per-tenant database (`TENANT_DATABASE`):** Bind a `Scope.Tenant` database factory when tenants use isolated Postgres schemas or databases, implementing `Disposable` (`dispose()`) so connections close when evicted from `TenantScopeManager`.
+
+```ts
+import { Injectable, Scope, TENANT, type Tenant } from "latticejs-core"
+import { CACHE, type CacheManager } from "latticejs-data"
+
+@Injectable({ scope: Scope.Tenant, deps: [TENANT, CACHE] })
+export class ProjectsService {
+  readonly #tenantCache: CacheManager
+
+  constructor(private readonly tenant: Tenant, cache: CacheManager) {
+    this.#tenantCache = cache.namespace(tenant.id)
+  }
+
+  async listProjects() {
+    return this.#tenantCache.getOrSet("list", () => loadProjectsFor(this.tenant.id), { ttlMs: 30_000 })
+  }
+}
+```
+
+## Related Reading
+
+- [Modules & Dependency Injection](/docs/concepts/modules-and-di) — Scope rank checking (`Tenant` rank 2 vs `Request` rank 3).
+- [Reference Examples (`examples/saas`)](/docs/getting-started/examples) — Working Postgres + Redis multi-tenant blueprint.
+- [API Reference: `latticejs-core`](/docs/packages/core) — Signatures for `loadTenant`, `TenantScopeManager`, and resolvers.

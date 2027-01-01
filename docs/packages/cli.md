@@ -1,62 +1,116 @@
-# latticejs-cli
+# API Reference: `latticejs-cli`
 
-The `lattice` command line. Zero runtime dependencies — parser, colour, tables and trees
-are all in-package.
+`latticejs-cli` exposes the `lattice` binary (`16` commands) for scaffolding, hot-reload development, static AST analysis, AOT builds, OpenAPI/AsyncAPI emission, architecture review, diffing, impact queries, and launching the standalone Devtools web UI.
 
-**Status:** Implemented and tested · **Written from the code, 2026-08-23** · Depends on core only
-(reads http's OpenAPI output through a `Symbol.for` registry, never a static import)
+```bash
+npm install -D latticejs-cli
+npx lattice --help
+```
 
 ---
 
-## Commands
+## Project Configuration (`lattice.config.ts`)
 
-| Command | Alias | Does |
-| --- | --- | --- |
-| `new <name>` | `n` | Scaffold a project (`minimal`, `rest-api`, `saas` templates) that runs immediately |
-| `generate <kind> <name>` | `g` | Schematics: `module service controller dto resource plugin middleware` — conventional files, `--dry-run`, never overwrites without `--force` |
-| `dev` | `d` | Run the entry file, watch sources, debounce, restart after the previous process exits; `--ui` mounts Devtools |
-| `build` | `b` | Emit `dist/{graph,routes,providers,schemas,aot.manifest}.json` + **`app.config.metadata.json`** (`--static` skips runtime imports) |
-| `start` | | Run the compiled entry with `NODE_ENV=production` and `LATTICE_AOT_MANIFEST` when present |
-| `graph` | | Render the Application Graph: `--format=tree\|mermaid\|json\|dot\|html`, `--out`, `--internal` |
-| `routes` | `r` | The routing table exactly as the runtime matches it, contracts included; `--method`, `--filter` |
-| `openapi` | | Emit the OpenAPI 3.1 document (stdout or `--out`) |
-| `asyncapi` | | Emit the AsyncAPI 3.0 document for events, queues, and WebSockets (stdout or `--out`) |
-| `modules` | `m` | Modules with provider/controller/export/import counts and flags |
-| `doctor` | | Every validation finding with its fix; exit 3 on warnings, `--strict` escalates to 1 |
-| `diff` | | Compare two Application Graphs (`diffGraphs`) |
-| `impact` | | Query dependents, dependencies, and module surface (`dependentsOf`, `dependenciesOf`, `moduleSurface`) |
-| `ui` | | Launch the interactive Devtools web explorer on `http://127.0.0.1:4100/__lattice` |
-| `info` | | Environment + project details for a bug report |
-
-Every command accepts `--json`, `--no-color`, `--cwd`, `--help`. Flags work in kebab- and
-camelCase. Typos get a suggestion (`rotues` → *Did you mean "routes"?*). Exit codes:
-`0` ok · `1` failure · `2` usage · `3` diagnostics.
-
-## Project model
-
-`lattice.config.{ts,js,mts,mjs}` found by walking up from cwd:
+Use `defineLatticeConfig(config)` so CLI commands locate your application entrypoint and root module lazily:
 
 ```ts
+import { defineLatticeConfig } from "latticejs-cli"
+
 export default defineLatticeConfig({
   entry: "src/main.ts",
-  root: () => import("./src/app.module.js").then((m) => m.AppModule),  // lazy: --help stays fast
-  watch: ["src"],
+  root: () => import("./src/app.module.js").then((m) => m.AppModule),
   outDir: "dist",
-  strict: false,
+  watch: ["src"],
 })
 ```
 
-Inspection commands go through `Application.inspect` — the graph is built and plugins
-contribute routes/events, but **nothing is constructed**: no provider, no lifecycle hook,
-no socket. Running `lattice graph` against production config cannot touch your database.
-A TypeScript config under plain Node produces a targeted error (run via `tsx`, or use
-`.js`) rather than `ERR_UNKNOWN_FILE_EXTENSION`.
+### Exit Codes (`ExitCode`)
 
-## app.config.metadata.json
+- `0` (`Ok`) — Command succeeded cleanly.
+- `1` (`Error`) — Runtime failure, invalid graph error, or missing project config.
+- `2` (`InvalidArgs`) — Unknown flag or missing positional argument (`ArgError`).
+- `3` (`WarningEscalated`) — Advisory warnings encountered with `--strict`.
 
-Written to the project root by `lattice build`. JSONC: a real `// AUTO generated dont edit`
-banner plus the same warning in a `"//"` key for comment-stripping readers (`parseJsonc` is
-exported). Deterministically sorted, so diffs show real changes only. Contains: generator +
-versions, project, runtime, root module, counts (framework-internal modules excluded),
-every module/provider/route (with contracts and tenant variants) and every diagnostic with
-its fix. Derived and disposable — nothing reads it back into the runtime.
+---
+
+## Complete Command Reference (All 16 Commands)
+
+### 1. Scaffolding & Code Generation
+
+- **`lattice new <directory>`**
+  Scaffolds a full starter project (`package.json`, `tsconfig.json`, `lattice.config.ts`, `src/`, `tests/`).
+  Flags: `--functional`, `--dry-run`, `--force`.
+- **`lattice generate <schematic> <name>`** (alias `lattice g`)
+  Generates boilerplate modules, controllers, services, DTOs, guards, or events.
+  Schematics (`SCHEMATICS`): `module`, `controller`, `service`, `dto`, `event`, `guard`, `resource`.
+  Flags: `--module <name>`, `--dry-run`, `--force`.
+
+### 2. Development & Production Execution
+
+- **`lattice dev`**
+  Starts `entry` under watch mode restarting cleanly when files under `watch` change.
+  Flags: `--ui` (mounts live Devtools UI), `--ui-port <n>`.
+- **`lattice build`**
+  Constructs the Application Graph and emits disposable deterministic artifacts into `outDir` (`graph.json`, `routes.json`, `providers.json`, `schemas.json`, `aot.manifest.json`, and optional `app.config.metadata.json`).
+  Flags:
+  - `--static` — Parses TypeScript ASTs (`analyzeProject`) with **zero runtime execution** and zero database/env connections.
+  - `--strict` — Fails build on any validation warning.
+  - `--out-dir <dir>` (`-o`) — Custom build artifact directory (default `dist`).
+  - `--no-metadata` — Skips generating `app.config.metadata.json`.
+- **`lattice start`**
+  Executes the production entrypoint using Node directly.
+
+### 3. Inspection, API Specs & Visual Devtools
+
+- **`lattice graph`**
+  Exports the full `ApplicationGraph` including modules, providers, tenant variants, routes (HTTP + WS), events, workflows, queues, and dependency edges.
+  Flags: `--format tree|mermaid|dot|json|html`, `--include-internal`, `--out <file>`, `--static`.
+- **`lattice routes`**
+  Prints the compiled route table (`METHOD`, `PATH`, `HANDLER`, `CONTRACTS`).
+  Flags: `--method <METHOD>`, `--path <substring>`, `--json`.
+- **`lattice modules`**
+  Lists every module alongside its exports, providers, controllers, and global/internal flags.
+- **`lattice openapi`**
+  Emits the derived **OpenAPI 3.1.0** document JSON from routes and DTO schemas.
+  Flags: `--out <file>`, `--title <str>`, `--version <str>`, `--pretty`.
+- **`lattice asyncapi`**
+  Emits the derived **AsyncAPI 3.0.0** document JSON across events, queues, and WebSockets.
+  Flags: `--out <file>`, `--title <str>`, `--version <str>`, `--pretty`.
+- **`lattice ui`**
+  Starts the standalone interactive Devtools web explorer (`createDevtoolsHandler`) serving `/__lattice` and `/__lattice/api/{graph,doctor,mermaid,dot,state}`.
+  Flags: `--port <n>` (default `4100`), `--host <addr>` (default `127.0.0.1`).
+- **`lattice info`**
+  Displays workspace metadata, Lattice version, root module, node counts, and checksum.
+
+### 4. Architecture Verification & CI Gates
+
+- **`lattice doctor`**
+  Runs `runDoctor(graph)` advisory checks (`uncontracted-route`, `orphan-event`, `unused-export`, `god-module`, `deep-import-chain`).
+  Flags: `--strict` (exits `3` if warnings found), `--static [graph.json]`, `--json`.
+- **`lattice diff <before.json> <after.json>`**
+  Compares two serialized `graph.json` snapshots (`diffGraphs`) and prints added, removed, and mutated node IDs. Exits non-zero cleanly when differences exist under CI drift checks.
+- **`lattice impact <nodeId>`**
+  Computes direct dependencies (`dependenciesOf`) and transitive downstream blast radius (`dependentsOf`) for any provider, route, or event node ID (for example `provider:orders/OrdersService`).
+
+## Example CI Verification Script
+
+```bash
+# 1. Zero-secret static AOT build
+npx lattice build --static --no-metadata
+
+# 2. Enforce clean graph architecture & contract coverage
+npx lattice doctor --static dist/graph.json --strict
+
+# 3. Export up-to-date API contracts
+npx lattice openapi --out=dist/openapi.json
+npx lattice asyncapi --out=dist/asyncapi.json
+
+# 4. Launch visual explorer locally during development
+npx lattice ui --port=4100
+```
+
+## Related Reading
+
+- [Static AST, AOT Boot & Deployment](/docs/guides/aot-and-production-deployment) — CI automation & `bootAot` usage.
+- [API Reference: `latticejs-devtools`](/docs/packages/devtools) — Underlying programmatic APIs behind `lattice cli`.
+- [Application Graph IR](/docs/concepts/application-graph) — Complete breakdown of `graph.json` node structures.

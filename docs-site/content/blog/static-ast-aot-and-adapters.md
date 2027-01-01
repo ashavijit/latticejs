@@ -1,57 +1,89 @@
 ---
-title: Static AST Analysis, AOT Manifests, and Swappable Adapters
-description: Inside LatticeJS v0.1.0 — how analyzeProject(), bootAot(), and eight official infrastructure adapters keep core dependency-free at 27.6ms cold start, including trade-offs to weigh.
-date: 2026-12-25
-series: Architecture Deep Dives
-part: 2
-tags: aot, adapters, performance, tooling
+title: "Zero-Side-Effect Static AST Builds, AOT Boot & Multi-Adapter Transport Portability"
+description: "How LatticeJS extracts ApplicationGraph JSON directly from TypeScript ASTs in CI, enforces SHA-256 checksums via bootAot(), and swaps HTTP, database, and broker adapters cleanly."
+date: "2026-12-26"
+tags: "static-analysis, aot, adapters, postgres, redis, nats, bun"
+series: "Engineering"
+part: 5
 ---
 
-# Static AST Analysis, AOT Manifests, and Swappable Adapters
+# Zero-Side-Effect Static AST Builds, AOT Boot & Multi-Adapter Transport Portability
 
-A foundational invariant in LatticeJS is that infrastructure clients and CLI inspection tools must never pollute your domain runtime or require running external containers just to verify architecture.
+Continuous integration pipelines should never require production database passwords, Redis clusters, or Stripe API keys just to verify routing tables, OpenAPI schemas, or dependency graphs. Yet in traditional Node backends, inspecting application metadata means `import()`-ing `AppModule` and hoping module initializers do not crash when `process.env.DATABASE_URL` is absent.
 
-## 1. Zero-side-effect AST analysis (`lattice build --static`)
+LatticeJS solves this cleanly by pairing **static AST graph extraction (`analyzeProject`)** with **checksum-verified AOT boot (`bootAot`)** and **decoupled infrastructure adapters**.
 
-While `Application.inspect()` executes metadata registration safely without constructing providers, locked-down CI environments often forbid importing application entrypoints at all during docs generation or schema checks. Passing `--static` to `lattice build` invokes `analyzeProject()` inside `latticejs-devtools`:
+## 1. Zero-Side-Effect CI Analysis (`lattice build --static`)
 
-```ts
-import { analyzeProject, buildArtifacts, runDoctor } from "latticejs-devtools"
-
-const staticGraph = await analyzeProject({ root: process.cwd() })
-const findings = runDoctor(staticGraph, {
-  rules: ["uncontracted-route", "orphan-event", "variant-without-fallback"],
-})
-
-const artifacts = buildArtifacts(staticGraph)
-// Emits dist/graph.json, dist/routes.json, dist/providers.json, dist/schemas.json, dist/aot.manifest.json
-```
-
-Because `analyzeProject()` walks the TypeScript AST directly, no `.env` file is required, no top-level script runs, and every extracted node preserves exact source coordinates for IDE and CI reporting.
-
-## 2. Production startup via AOT manifest (`bootAot`)
-
-Once `dist/aot.manifest.json` is written alongside a cryptographic checksum during your CI build step, starting production instances with `LATTICE_AOT_MANIFEST=dist/aot.manifest.json` lets `bootAot()` validate the manifest checksum and hydrate wiring immediately (`27.6ms` measured cold start on `examples/rest-api` against a `<100ms` CI budget):
+`packages/devtools/src/analysis.ts` walks your TypeScript project AST directly using the compiler API (`typescript` AST nodes) without executing a single constructor, module factory, or `forRoot()` side effect:
 
 ```bash
-lattice build --static --outDir dist
-LATTICE_AOT_MANIFEST=dist/aot.manifest.json node dist/main.js
+# Runs cleanly offline in CI with zero env secrets or database connections:
+npx lattice build --static --strict
 ```
 
-## 3. Eight adapters wired downward
+What `buildArtifacts(graph)` generates inside `dist/`:
+1. **`dist/graph.json`:** Sorted canonical `ApplicationGraph` JSON IR (`GRAPH_VERSION = 1`).
+2. **`dist/routes.json`:** Every discovered HTTP & WebSocket endpoint plus DTO contract names.
+3. **`dist/providers.json`:** All providers, scopes (`singleton`..`transient`), visibility, and constructor dependencies.
+4. **`dist/schemas.json`:** DTO contracts referenced across controllers and events.
+5. **`dist/aot.manifest.json`:** Topologically sorted startup order + canonical `sha256` checksum of the graph.
 
-`latticejs-core` maintains zero third-party runtime dependencies. Infrastructure integrations live cleanly under `adapters/` and implement narrow contracts downward:
+Because static AST analysis intentionally skips runtime execution, you can run `reconcileGraphs(staticGraph, runtimeGraph)` in integration tests to verify that any complex conditional or dynamic factory providers match what CI sees statically.
 
-- **HTTP Servers (`latticejs-http`):** Swap `NodeHttpAdapter` with `latticejs-adapter-bun` (`Bun.serve()`), `latticejs-adapter-express`, or `latticejs-adapter-fastify` without changing controllers, radix routes, or `@Contract()` DTO checks.
-- **Data & Cache (`latticejs-data`):** Use `latticejs-adapter-postgres` (`pg` pooling, savepoints, `statement_timeout`) and `latticejs-adapter-redis` (zero-dep RESP pipelining, Lua rate limiter), or pass compiled queries from **Drizzle**, **Kysely**, or **Prisma** into atomic LatticeJS transactions.
-- **Messaging & Queues (`latticejs-events`):** Connect `EventBus` and `Outbox` relays across `latticejs-adapter-nats` (including durable JetStream streams), `latticejs-adapter-kafka`, and `latticejs-adapter-sqs`.
+## 2. Preventing Artifact Drift at Production Startup (`bootAot`)
 
-## 4. Why this architecture works — and why NOT to use AOT/Adapters everywhere
+In containerized deployments, stale Docker layer caches or partial hotfixes occasionally leave build manifests out of sync with compiled JavaScript. Booting through `bootAot()` (`packages/core/src/runtime/aot.ts`) prevents silent drift:
 
-**Why it works:**
-- Swapping storage or transports without touching domain services keeps unit tests instant (`InMemoryRepository` in Vitest, verified live Postgres/Redis/NATS containers in CI).
-- Static AST + `reconcileGraphs()` catches mismatches between compiled artifacts and live wiring before deployment.
+```ts
+import { readFileSync } from "node:fs"
+import { type AotManifest, bootAot } from "latticejs-core"
+import { AppModule } from "./app.module.js"
 
-**When NOT to adopt static AOT or adapter indirection:**
-- **Heavy dynamic runtime module loading:** If an app constructs arbitrary dynamic modules at runtime from database plugins or eval strings, `analyzeProject()` cannot statically infer dynamic module topology — fall back to runtime `Application.inspect()` without `--static`.
-- **Single-vendor serverless lambdas:** If a single AWS Lambda exclusively calls one SQS client directly and never runs multi-module DI, `latticejs-core`'s adapter abstraction offers less benefit than calling the raw SDK client directly.
+const manifest = JSON.parse(readFileSync("./dist/aot.manifest.json", "utf8")) as AotManifest
+
+const app = await bootAot(AppModule, manifest, {
+  name: "billing-api",
+  verifyChecksum: true,
+})
+
+await app.listen(Number(process.env["PORT"] ?? 3000))
+```
+
+Inside `bootAot()`, `verifyAotManifest()` computes `computeGraphChecksum(app.graph)` over the canonical serialized graph and checks equality against `manifest.checksum`. Any mismatch immediately closes partially initialized resources and throws `LATTICE_AOT_STALE_ARTIFACT` with the expected vs actual hashes.
+
+## 3. Infrastructure Portability Across 8 Official Adapters
+
+Because controllers and domain services depend purely on abstract tokens and interfaces (`DATABASE`, `CACHE`, `EVENT_BUS`, `HttpAdapter`), swapping runtime infrastructure stays isolated to root `AppModule` wiring:
+
+### HTTP Transports (`latticejs-adapter-{bun,fastify,express}`)
+
+```ts
+// Swap Node's default http server for native Bun.serve() or Fastify v5 in 1 line:
+import { BunHttpAdapter } from "latticejs-adapter-bun"
+import { FastifyHttpAdapter } from "latticejs-adapter-fastify"
+
+HttpModule.forRoot({
+  port: 3000,
+  adapter: process.versions.bun ? new BunHttpAdapter() : new FastifyHttpAdapter(),
+  openapi: { path: "/openapi.json" },
+})
+```
+
+### Zero-Dependency Data & Messaging (`postgres`, `redis`, `nats`, `kafka`, `sqs`)
+
+- **Postgres (`PostgresDatabase`):** Executes nested `db.transaction()` blocks using real PostgreSQL savepoints (`SAVEPOINT sp_n`) and translates constraint violations (`23505`) cleanly into `UniqueViolation`.
+- **Redis (`RedisCacheAdapter`, `RedisRateLimitStore`, `RedisEventBridge`):** Implements RESP3 wire encoding directly over Node TCP/TLS sockets with zero third-party Redis dependencies, preserving `staleWhileRevalidateMs` and atomic tag invalidations.
+- **NATS & JetStream (`NatsClient`, `JetStreamClient`, `NatsEventBridge`):** Native NATS TCP protocol + persistent consumer streams with zero external dependencies.
+- **Kafka & SQS (`KafkaEventBridge`, `SqsEventBridge`):** Topic partitioning / consumer groups for KafkaJS, plus Standard/FIFO long-polling & visibility timeout management for AWS SQS / LocalStack, all using unique `origin` IDs to eliminate cross-pod echo loops.
+
+## Why Separate Static AST + Adapters vs Framework Monoliths?
+
+- **Why do this?** CI stays fast and hermetic (`23ms` static build in `examples/event-driven` with zero containers booted), and production pods swap transports or brokers without rewriting tests (every adapter honors the same `MemoryDatabase` / `MemoryCacheAdapter` / `EventBus` semantics).
+- **Why not rely exclusively on static AST?** Highly dynamic factories computing providers from runtime JSON config files cannot be inferred purely from AST syntax — which is why `lattice build` (runtime `inspectProject`) and `lattice build --static` (`analyzeProject`) coexist cleanly alongside `reconcileGraphs()`.
+
+## Next Steps
+
+- [Static AST, AOT Boot & Deployment Guide](/docs/guides/aot-and-production-deployment)
+- [Official HTTP Adapters](/docs/adapters/http-adapters) & [Data Adapters](/docs/adapters/data-adapters)
+- [Official Messaging Bridges & Plugins](/docs/adapters/messaging-adapters)

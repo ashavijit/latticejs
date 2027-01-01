@@ -1,59 +1,130 @@
-# Contracts and DTO Validation
+# Contracts, DTOs & Schemas
 
-Define a schema once using `dto()` in `latticejs-data` to obtain static TypeScript type inference (`Infer<>`), zero-dependency runtime input parsing, allowlist response serialization, JSON Schema 2020-12 emission, OpenAPI 3.1 fragments, and AsyncAPI 3.0 payload schemas.
+In LatticeJS, request validation, TypeScript inference, response stripping, and OpenAPI/AsyncAPI schema generation come from a single declaration: **`dto()`**. Rather than installing third-party reflection packages (`class-validator` + `class-transformer` + Swagger decorators), one schema definition drives every surface simultaneously.
 
-**Package:** `latticejs-data` · **Decision:** [ADR-0006](../adr/0006-own-schema-core-with-standard-schema-bridge.md)
+## Declaring Typed DTO Contracts (`dto()`)
 
----
-
-## 1. Zero-Dependency Schema Core (`dto()`)
+`packages/data/src/dto/` exports zero-dependency composable schema builders alongside `dto(shape, options)`:
 
 ```ts
-import { boolean, coerce, dto, optional, string, uuid } from "latticejs-data"
+import {
+  array,
+  coerce,
+  dto,
+  email,
+  enums,
+  integer,
+  type Infer,
+  string,
+  url,
+  uuid,
+} from "latticejs-data"
 
 export const CreateOrderDto = dto(
   {
-    customerId: uuid(),
-    sku: string({ minLength: 2, maxLength: 64 }),
-    quantity: coerce.number({ min: 1, max: 100 }),
-    expedited: optional(boolean()),
+    customerEmail: email().lowercase(),
+    plan: enums(["starter", "pro", "enterprise"]),
+    quantity: integer().min(1).max(100),
+    webhookUrl: url().optional(),
+    tags: array(string().trim().min(1)).max(5).default([]),
   },
-  { name: "CreateOrder" },
+  {
+    name: "CreateOrder",
+    strict: true, // Reject unknown extra JSON keys with 422
+    description: "Payload accepted by POST /orders",
+  },
 )
+
+export const ListOrdersQueryDto = dto(
+  {
+    limit: coerce.number().int().min(1).max(100).default(25),
+    activeOnly: coerce.boolean().optional(),
+  },
+  { name: "ListOrdersQuery" },
+)
+
+export type CreateOrderInput = Infer<typeof CreateOrderDto>
+export type ListOrdersQuery = Infer<typeof ListOrdersQueryDto>
 ```
 
-Attaching `CreateOrderDto` to an HTTP controller route via `@Contract({ params, query, body, response })`:
-1. Validates inbound HTTP params, query strings, and JSON bodies automatically before controller methods run.
-2. Throws a structured `ValidationError` reporting exact field paths and expected constraints on invalid input (mapped cleanly to `400 Bad Request` / `422 Unprocessable Entity`).
-3. Serializes responses through an explicit allowlist when `response` is configured, ensuring accidental internal database columns or secrets are never leaked over JSON responses.
+### Key Primitives and Combinators
 
----
+- **Primitives:** `string()`, `number()`, `integer()`, `boolean()`, `date()`, `email()`, `uuid()`, `url()`, `literal(value)`, `enums([...])`, `unknown()`, `never()`.
+- **String refinements:** `.min(n)`, `.max(n)`, `.length(n)`, `.nonempty()`, `.pattern(regex)`, `.trim()`, `.lowercase()`.
+- **Modifiers:** `.optional()`, `.nullable()`, `.default(valueOrFn)`, `.describe(text)`.
+- **Coercion helpers (`coerce`):** `coerce.string()`, `coerce.number()`, `coerce.boolean()`, `coerce.date()` convert query parameters and headers cleanly (`"42" -> 42`, `"true" -> true`) without altering strict JSON body parsing.
+- **Combinators:** `object(shape, { unknownKeys })`, `array(item, { min, max })`, `record(keySchema, valueSchema)`, `tuple([...])`, `union([...])`, `lazy(() => Schema)`.
 
-## 2. Standard Schema v1 Bridge (Zod, Valibot, ArkType)
+## Wiring Contracts to HTTP Routes
 
-Because LatticeJS keeps core dependencies at zero, teams who already standardize on **Zod**, **Valibot**, or **ArkType** do not lose framework ergonomics. Any validator implementing **Standard Schema v1** (`~standard`) plugs straight into `@Contract()` alongside native `dto()` definitions:
+Attach `params`, `query`, `body`, and `response` schemas with `@Contract(...)` (or the contract argument of `routes().post(...)`):
 
 ```ts
-import { z } from "zod"
-import { Controller, Contract, Post } from "latticejs-http"
+import { Contract, type ContractContext, Controller, Get, Post } from "latticejs-http"
+import { CreateOrderDto, ListOrdersQueryDto, OrderDto, OrderParamsDto } from "./orders.dto.js"
 
-const WebhookPayload = z.object({
-  eventId: z.string().uuid(),
-  amountCents: z.number().int().positive(),
-})
+@Controller("/orders")
+export class OrdersController {
+  static deps = [OrdersService]
+  constructor(private readonly orders: OrdersService) {}
 
-@Controller("/webhooks")
-export class WebhookController {
-  @Post("/stripe")
-  @Contract({ body: WebhookPayload })
-  receive(ctx: { request: { body: z.infer<typeof WebhookPayload> } }) {
-    return { accepted: ctx.request.body.eventId }
+  @Get()
+  @Contract({ query: ListOrdersQueryDto, response: array(OrderDto) })
+  list(ctx: ContractContext<{ query: typeof ListOrdersQueryDto }>) {
+    // ctx.request.query.limit is guaranteed number (default 25)
+    return this.orders.findMany(ctx.request.query)
+  }
+
+  @Post()
+  @Contract({ body: CreateOrderDto, response: OrderDto })
+  create(ctx: ContractContext<{ body: typeof CreateOrderDto }>) {
+    // Unknown keys and invalid types fail with HTTP 422 before entering this method
+    return this.orders.create(ctx.request.body)
   }
 }
 ```
 
----
+### Request Validation & Response Stripping
 
-## 3. OpenAPI 3.1 & AsyncAPI 3.0 Projection
+1. **Single-pass merged validation:** `validate(contract)` checks `params`, `query`, and `body` together and collects all issues with dot-prefixed paths (`"body.customerEmail"`, `"query.limit"`) into a single `ValidationError` (`422 Unprocessable Entity`, `code: "LATTICE_VALIDATION_FAILED"`).
+2. **Automatic response field stripping:** When `contract.response` is declared, Lattice serializes the return value through `contract.response.serialize(data)`, stripping undeclared internal database columns (such as `passwordHash` or internal audit flags) before bytes hit the socket.
+3. **JSON Schema & OpenAPI:** Every named DTO (`dto(..., { name: "Order" })`) automatically registers as `#/components/schemas/Order` in OpenAPI 3.1 (`buildOpenApiDocument`) and AsyncAPI 3.0 (`buildAsyncApiDocument`).
 
-Both native `dto()` fields and bridged schemas expose JSON Schema descriptors via `toOpenApi()` and `componentRef()`, letting `lattice openapi` and `lattice asyncapi` emit named schema components automatically.
+## Standard Schema v1 Bridge (Zod, Valibot, ArkType)
+
+Prefer Zod v3.24+, Valibot v1+, or ArkType for domain validation? Wrap any spec-compliant Standard Schema v1 validator with `fromStandardSchema()` without rewriting existing schemas:
+
+```ts
+import { z } from "zod"
+import { fromStandardSchema } from "latticejs-data"
+import { Contract, type ContractContext, Controller, Post } from "latticejs-http"
+
+const ZodCustomer = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+})
+
+const CustomerSchema = fromStandardSchema(ZodCustomer, { name: "ZodCustomer" })
+
+@Controller("/customers")
+export class CustomersController {
+  @Post()
+  @Contract({ body: CustomerSchema })
+  upsert(ctx: ContractContext<{ body: typeof CustomerSchema }>) {
+    return ctx.request.body
+  }
+}
+```
+
+`isStandardSchema(value)` inspects `~standard.version === 1` automatically inside `validate()`, so you can mix native `dto()` schemas and Standard Schema validators inside the same `@Contract()` definition.
+
+## Troubleshooting Common Validation Issues
+
+- **Why did `GET /items?limit=10` fail with `"Expected a number, received string"`?** HTTP query values arrive as strings. Use `coerce.number().int()` instead of `integer()` on `query` and `params` DTOs.
+- **Why did extra fields survive in JSON responses?** Attach `response: YourDto` inside `@Contract({ ... })` or call `YourDto.deserialize(obj)` manually when outside HTTP routes.
+
+## Related Reading
+
+- [OpenAPI 3.1 & AsyncAPI 3.0](/docs/guides/openapi-and-asyncapi) — How DTOs emit component `$ref` schemas automatically.
+- [Routing, Pipeline & Middleware](/docs/concepts/routing-and-pipeline) — Order of execution between `bodyParser`, `validate`, and handlers.
+- [API Reference: `latticejs-data`](/docs/packages/data) — Full primitive, combinator, and error type reference.

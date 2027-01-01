@@ -1,67 +1,108 @@
 # Project Structure
 
-Organize LatticeJS applications around vertical feature modules rather than technical layers scattered across global registries.
+Organizing a LatticeJS codebase cleanly keeps module graphs flat, build times low, and architectural rules verifiable with `lattice doctor` and `lattice diff`.
 
----
+## Application Repository Layout
 
-## Standard application layout
+Structure production applications around **vertical domain modules** rather than global layers (`controllers/`, `services/`, `repositories/`). Every feature folder owns its module declaration, controllers, services, contracts, events, and unit tests:
 
 ```text
-my-lattice-app/
-├── lattice.config.ts           # CLI entry & lazy AppModule loader
-├── package.json
-├── tsconfig.json               # experimentalDecorators: false (Stage 3)
+orders-service/
+├── lattice.config.ts              # CLI entrypoint & lazy AppModule loader
+├── package.json                   # ESM ("type": "module"), package exports & scripts
+├── tsconfig.json                  # Target ES2023, NodeNext, Stage 3 decorators
+├── vitest.config.ts               # Unit + integration tests
 ├── src/
-│   ├── main.ts                 # Application.create(AppModule) + listen()
-│   ├── app.module.ts           # Root module importing HttpModule, DatabaseModule, features
+│   ├── main.ts                    # Entry: Application.create(AppModule) + listen() or bootAot()
+│   ├── app.module.ts              # Root composition module importing infra + domains
+│   ├── config.ts                  # Typed defineConfig({ env fields }) schema
 │   ├── common/
-│   │   ├── filters/            # Exception filters
-│   │   └── middleware/         # Custom pipeline stages
+│   │   ├── stages/                # Custom reusable pipeline NamedStage middleware
+│   │   └── plugins/               # Optional custom Plugin definitions
 │   └── modules/
-│       ├── users/
-│       │   ├── users.module.ts
-│       │   ├── users.controller.ts
-│       │   ├── users.service.ts
-│       │   └── users.dto.ts
-│       └── orders/
-│           ├── orders.module.ts
-│           ├── orders.controller.ts
-│           ├── orders.service.ts
-│           └── orders.events.ts
+│       ├── orders/
+│       │   ├── orders.module.ts       # @Module({ providers, controllers, exports })
+│       │   ├── orders.controller.ts   # HTTP transport handlers & @Contract decorators
+│       │   ├── orders.service.ts      # Business logic + @Injectable + lifecycle hooks
+│       │   ├── orders.dto.ts          # dto() schemas & inferred TypeScript types
+│       │   └── orders.events.ts       # Typed event(), defineWorkflow(), defineQueue()
+│       └── billing/
+│           ├── billing.module.ts      # Explicit exports control cross-module visibility
+│           ├── billing.controller.ts
+│           └── billing.service.ts
 └── tests/
-    └── app.test.ts             # createTestApp(AppModule) + provider overrides
+    ├── orders.test.ts             # HTTP + Outbox + Workflow tests via createTestServer()
+    └── architecture.test.ts       # Asserts runDoctor(graph) warnings stay empty
 ```
 
----
+## Role of `lattice.config.ts`
 
-## Monorepo workspace structure
+Every CLI command (`lattice dev`, `lattice build`, `lattice graph`, `lattice doctor`, `lattice ui`) walks up from `process.cwd()` looking for `lattice.config.{ts,mts,js,mjs}` via `findConfig()`.
 
-Inside LatticeJS itself (`latticejs`):
+```ts
+import { defineLatticeConfig } from "latticejs-cli"
 
-```text
-latticejs/
-├── packages/
-│   ├── core/          # DI, modules, Application Graph IR, tenancy, lifecycle
-│   ├── http/          # Radix router, pipeline, middleware, OpenAPI 3.1, WebSockets
-│   ├── data/          # dto(), JSON Schema / Standard Schema, cache, transactions
-│   ├── events/        # EventBus, Outbox, compensating Workflows, JobQueue, AsyncAPI 3.0
-│   ├── cli/           # `lattice` binary (15 commands + Devtools UI)
-│   ├── devtools/      # Doctor, diffGraphs, impact, Mermaid/DOT/HTML renderers, AST analyzer
-│   └── latticejs/     # Meta-package re-exporting core, http, data
-├── adapters/
-│   ├── bun/           # Bun.serve() HTTP adapter
-│   ├── express/       # Express HTTP adapter
-│   ├── fastify/       # Fastify v5 HTTP adapter
-│   ├── postgres/      # pg pool, savepoint transactions, repository
-│   ├── redis/         # Zero-dep RESP client, cache, Lua rate-limit, event bridge
-│   ├── nats/          # Zero-dep NATS text protocol & JetStream bridge
-│   ├── kafka/         # Kafka topic event bridge & outbox relay
-│   └── sqs/           # AWS SQS / LocalStack queue bridge
-├── examples/
-│   ├── rest-api/      # CRUD REST API with contracts & OpenAPI
-│   ├── saas/          # Multi-tenant providers with Postgres & Redis
-│   ├── event-driven/  # Outbox + compensating saga + job queue + WebSockets
-│   └── orm-integrations/ # Drizzle, Kysely, and Prisma transaction bridges
-├── docs/              # Markdown corpus (single source of truth)
-└── docs-site/         # Static Next.js + MDX documentation application
+export default defineLatticeConfig({
+  entry: "src/main.ts",
+  root: () => import("./src/app.module.js").then((m) => m.AppModule),
+  outDir: "dist",
+  watch: ["src"],
+})
 ```
+
+Notice `root` is a lazy loader function `() => Promise<ModuleRef>` rather than a direct static value so commands like `lattice build --static` can analyze `src/` ASTs or read metadata without prematurely executing module side effects when `--static` is supplied.
+
+### Multi-File Build Artifacts (`dist/`)
+
+Running `lattice build` (or `lattice build --static`) populates `outDir` with deterministic, disposable JSON files derived exclusively from `ApplicationGraph`:
+
+| File | Produced By | Purpose |
+| --- | --- | --- |
+| `dist/graph.json` | `serializeGraph(graph)` | Canonical sorted `ApplicationGraph` JSON IR |
+| `dist/routes.json` | `buildArtifacts(graph)` | Complete HTTP & WebSocket routing table + contract names |
+| `dist/providers.json` | `buildArtifacts(graph)` | All provider nodes, scopes, visibility, and dependencies |
+| `dist/schemas.json` | `buildArtifacts(graph)` | Named DTO/schema summary referenced across routes and events |
+| `dist/aot.manifest.json` | `buildArtifacts(graph)` | Precomputed topological boot order + `sha256` graph checksum |
+| `app.config.metadata.json` | `renderMetadata(...)` | Optional JSONC summary tracking module/provider deltas in git |
+
+## Cross-Module Visibility & Barrel Conventions
+
+LatticeJS enforces encapsulation strictly at module boundaries:
+
+1. **Private by default:** Providers listed inside `@Module({ providers: [...] })` can only be injected inside that module unless explicitly listed in `exports: [...]`.
+2. **Import explicitly:** Even exported providers are invisible to another module unless the consuming module lists the exporting module in `imports` (or the exporting module sets `global: true`).
+3. **Export tokens, not classes, across boundaries:** Export `export const BILLING_PORT = token<BillingPort>("BillingPort")` inside `billing.module.ts` so `orders` never couples directly to internal billing storage classes.
+4. **Keep domain logic adapter-free:** Services depend on `DATABASE` (`Repository`), `CACHE` (`CacheManager`), `EVENT_BUS` (`EventBus`), or `JOB_QUEUE` (`JobQueue`) rather than importing `pg`, `ioredis`, or `kafkajs` directly. Root `AppModule` binds adapters cleanly during composition.
+
+```ts
+// Correct modular boundary: OrdersModule imports BillingModule and depends only on exported tokens
+@Module({
+  name: "billing",
+  providers: [StandardFeePolicy, BillingRepo, { provide: BILLING_PORT, useClass: BillingService }],
+  exports: [BILLING_PORT],
+})
+export class BillingModule {}
+
+@Module({
+  name: "orders",
+  imports: [BillingModule], // Only BILLING_PORT is visible inside orders; BillingRepo stays private
+  providers: [OrdersService],
+  controllers: [OrdersController],
+})
+export class OrdersModule {}
+```
+
+## Checking LatticeJS Monorepo Layout
+
+If you contribute directly to LatticeJS itself, the monorepo mirrors the architectural layering rule:
+
+- `packages/*`: `core`, `data`, `http`, `events`, `devtools`, `cli`, and umbrella `latticejs`.
+- `adapters/*`: `bun`, `express`, `fastify`, `postgres`, `redis`, `nats`, `kafka`, `sqs`.
+- `examples/*`: end-to-end Vitest-backed blueprints (`rest-api`, `saas`, `event-driven`, `orm-integrations`).
+- `benchmarks/`: hardware-normalized cold-start (`cold-start.mjs`) and HTTP overhead (`http-overhead.mjs`) harnesses.
+
+## Related Reading
+
+- [Application Graph IR](/docs/concepts/application-graph) — How `buildGraph()` lowers your directory of modules into `ApplicationGraph`.
+- [CLI Reference (`latticejs-cli`)](/docs/packages/cli) — Full command flags for `new`, `generate`, `build --static`, and `doctor`.
+- [Reference Examples](/docs/getting-started/examples) — Inspect four working folder layouts directly in `examples/`.

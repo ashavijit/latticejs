@@ -286,7 +286,7 @@ export function Hero() {
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/docs" className="inline-flex items-center gap-1.5 hover:text-[#34d399]">
               <Layers className="size-3.5" />
-              <span>50+ Documentation Pages</span>
+              <span>30 Structured Doc Guides</span>
             </Link>
             <Link
               href="/benchmarks"

@@ -1,48 +1,103 @@
-# Application Graph IR
+# Application Graph IR & Diagnostics
 
-Every subsystem in LatticeJS reads and writes a single canonical intermediate representation: the **Application Graph**. Instead of scattering metadata across runtime `Reflect` globals, every decorator and functional definition compiles into a serializable, deterministic JSON graph.
+Every subsystem in LatticeJS reads one canonical data structure: the **Application Graph** (`ApplicationGraph`, `GRAPH_VERSION = 1`). Before instantiating a single controller or opening a socket, `buildGraph()` lowers modules, providers, HTTP/WS routes, domain events, saga workflows, queues, and edges into pure serializable JSON.
 
-**Package:** `latticejs-core` · **Spec:** [ADR-0003](../adr/0003-application-graph-as-ir.md)
+## Graph Schema (`ApplicationGraph`)
 
----
-
-## 1. Anatomy of an Application Graph
-
-Calling `await Application.inspect(AppModule)` or running static AST analysis builds a frozen `ApplicationGraph` containing deterministic collections:
-
-| Node Collection | Stable ID Pattern | Key Properties |
-| --- | --- | --- |
-| `modules` | `module:<name>` | `imports`, `exports`, visibility flags, internal status |
-| `providers` | `provider:<module>/<token>` | `scope`, dependencies, tenant variants |
-| `routes` | `route:<METHOD> <path>` | HTTP method, radix path, controller, `@Contract()` DTO refs, WebSocket flags |
-| `events` | `event:<name>` | Payload DTO schema ref, emitters, consumers |
-| `workflows` | `workflow:<name>` | Step ordering, compensation flags, triggers |
-| `queues` | `queue:<name>` | Worker concurrency, retry policy, DLQ bindings |
-
-Edges connect nodes explicitly (`imports`, `exports`, `depends_on`, `handles`, `emits`, `consumes`, `processes`) so structural queries never inspect prototype chains or execute user constructors.
-
----
-
-## 2. Side-Effect-Free Inspection in Code and CI
-
-`Application.inspect(RootModule)` collects metadata and runs the eight graph validators without instantiating singletons, opening database pools, or binding network sockets:
+Defined in `packages/core/src/graph/nodes.ts`, an `ApplicationGraph` contains zero functions, class references, or live connections — meaning `parseGraph(serializeGraph(graph))` round-trips byte-identically:
 
 ```ts
-import { Application, parseGraph, serializeGraph } from "latticejs-core"
-import { diffGraphs, runDoctor } from "latticejs-devtools"
-import { AppModule } from "./app.module.js"
-
-const { graph, diagnostics } = await Application.inspect(AppModule)
-const jsonSnapshot = serializeGraph(graph)
-
-// Later in CI against a baseline checked into git:
-const baseline = parseGraph(previousBaselineJson)
-const diff = diffGraphs(baseline, graph)
-const findings = runDoctor(graph)
+export interface ApplicationGraph {
+  readonly version: number
+  readonly root: string
+  readonly modules: readonly ModuleNode[]
+  readonly providers: readonly ProviderNode[]
+  readonly routes: readonly RouteNode[]
+  readonly events: readonly EventNode[]
+  readonly workflows: readonly WorkflowNode[]
+  readonly queues: readonly QueueNode[]
+  readonly dependencies: readonly DependencyEdge[]
+}
 ```
 
----
+### Node Identifier Format
 
-## 3. Deterministic Snapshots (`app.config.metadata.json`)
+Every element in the graph receives a deterministic, human-readable identifier:
 
-Running `lattice build` writes `dist/graph.json` alongside a root `app.config.metadata.json` (`JSONC` with an auto-generated warning header). Collections are lexicographically sorted by stable node ID so git pull requests highlight real architectural changes rather than map iteration noise.
+- **Modules:** `module:<name>` (for example `module:orders`, `module:app`)
+- **Providers & Controllers:** `provider:<module>/<tokenName>` (for example `provider:orders/OrdersService`)
+- **Routes:** `route:<METHOD> <path>` (for example `route:POST /orders` or `route:WS /ws/orders`)
+- **Events:** `event:<eventName>` (for example `event:OrderPlaced`)
+- **Workflows:** `workflow:<workflowName>` (for example `workflow:order-fulfillment`)
+- **Queues:** `queue:<queueName>` (for example `queue:send-receipt`)
+- **Edges:** `<from> -> <to>` tagged with `EdgeKind` (`"provides" | "imports" | "handles" | "emits" | "consumes" | "triggers"`)
+
+## Inspecting vs Booting (`Application.inspect`)
+
+Call `Application.inspect(AppModule)` when you want to construct, validate, and query the full graph (including OpenAPI and AsyncAPI plugin contributions) without instantiating service constructors, running database pools, or binding ports:
+
+```ts
+import { Application } from "latticejs-core"
+import { dependentsOf, diffGraphs, renderGraphMermaid, runDoctor } from "latticejs-devtools"
+import { AppModule } from "./app.module.js"
+
+const { graph, issues } = await Application.inspect(AppModule, { allowInvalid: true })
+
+console.log(`Modules: ${graph.modules.length}, Providers: ${graph.providers.length}`)
+console.log("Validation issues:", issues)
+
+// Run advisory architecture rules
+const findings = runDoctor(graph)
+for (const finding of findings) {
+  console.log(`[${finding.severity}] ${finding.rule} at ${finding.location}: ${finding.message}`)
+}
+
+// Compute transitive downstream impact of changing OrdersService
+const affected = dependentsOf(graph, "provider:orders/OrdersService")
+console.log("Downstream impact:", affected.map((node) => node.id))
+
+// Export diagram for pull-request documentation
+console.log(renderGraphMermaid(graph))
+```
+
+## Bootstrap Validation vs Advisory Doctor
+
+LatticeJS separates **fatal structural validation** (core) from **advisory architecture review** (devtools):
+
+### 1. Core Validator (`validateGraph` / `assertGraphValid`)
+
+Runs automatically inside `Application.create()`. Errors throw `LatticeError` and block boot:
+
+| Rule / Code | Condition | Fix Action |
+| --- | --- | --- |
+| `LATTICE_CIRCULAR_DEPENDENCY` | Provider A injects B which transitively injects A | Extract a shared module/service or invert the dependency via events |
+| `LATTICE_UNRESOLVED_DEPENDENCY` | Required dependency token is missing from scope | Register provider in owning module or import the exporting module |
+| `LATTICE_MODULE_BOUNDARY_VIOLATION` | Consumer injects a private unexported provider from another module | Add provider/token to the owning module's `exports` array |
+| `LATTICE_SCOPE_WIDENING` | Narrower lifetime (`Request`/`Tenant`) injected into wider (`Singleton`) | Narrow the consumer scope or widen the dependency |
+| `LATTICE_DUPLICATE_PROVIDER` | Two providers register the same token in one module | Rename or consolidate to one binding |
+
+### 2. Devtools Doctor (`runDoctor`)
+
+Non-blocking architecture checks running in CI (`lattice doctor`), flagging technical debt before modules tangle:
+
+1. `unused-export` — Provider exported in `Module.exports` with zero external consumers.
+2. `orphan-event` — Declared `event()` node has zero local `@OnEvent` subscribers (info advisory).
+3. `uncontracted-route` — HTTP controller method lacks `@Contract()` DTO validation and schema docs (warning).
+4. `deep-import-chain` — Module import chain exceeds depth threshold (`default: 6`).
+5. `god-module` — Module registers more providers than healthy threshold (`default: 15`).
+6. `missing-health-probe` — stateful infrastructure exists with no `OnHealthCheck` implementation.
+7. Custom rules & threshold overrides via `runDoctor(graph, { thresholds: { godModuleProviders: 10, importChainDepth: 4 } })`.
+
+## Structural Graph Diffs in CI (`diffGraphs`)
+
+Standard git diffs show modified syntax lines, not architectural regressions. By comparing `dist/graph.json` from `main` against a feature branch (`lattice diff main.json pr.json`), reviewers immediately see:
+
+- Newly exposed routes lacking DTO contracts
+- New cross-module edges or unintended global exports
+- Changed provider scopes or dropped workflow compensation steps
+
+## Related Reading
+
+- [Static AST, AOT Boot & Deployment](/docs/guides/aot-and-production-deployment) — Generate `graph.json` and `aot.manifest.json` without executing code.
+- [API Reference: `latticejs-devtools`](/docs/packages/devtools) — Complete signatures for `runDoctor`, `diffGraphs`, `dependentsOf`, and `renderDevtoolsHtml`.
+- [API Reference: `latticejs-cli`](/docs/packages/cli) — Inspect graphs visually via `lattice graph` and `lattice ui`.

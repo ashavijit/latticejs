@@ -84,7 +84,7 @@ const MODULES: readonly ModuleSpec[] = [
     category: "adapters",
     summary:
       "Savepoints, zero-dep RESP/NATS, JetStream persistence, KafkaJS bridge, AWS/LocalStack SQS.",
-    href: "/docs/adapters/readme",
+    href: "/docs/adapters/data-adapters",
     deps: "depends downward",
   },
 ]

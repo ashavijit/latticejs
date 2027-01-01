@@ -17,9 +17,9 @@
 <p align="center">
   <a href="https://latticejs.avijits.in">Docs</a> ·
   <a href="docs/getting-started/quickstart.md">Quickstart</a> ·
-  <a href="docs/adapters/README.md">Adapters</a> ·
+  <a href="docs/adapters/http-adapters.md">Adapters</a> ·
   <a href="docs/getting-started/examples.md">Examples</a> ·
-  <a href="docs/plan/STATUS.md">Status</a>
+  <a href="docs/packages/core.md">API Reference</a>
 </p>
 
 <p align="center">
@@ -175,28 +175,17 @@ lattice build --static    # AST-only static analysis + AOT manifest build
 ## Documentation & Examples
 
 - **Live docs site:** [`https://latticejs.avijits.in`](https://latticejs.avijits.in) (deployed from `docs/` + `docs-site/`)
+- **Complete index (30 guides):** [`docs/README.md`](docs/README.md)
 - **Quickstart & Project Structure:** [`docs/getting-started/quickstart.md`](docs/getting-started/quickstart.md) & [`docs/getting-started/project-structure.md`](docs/getting-started/project-structure.md)
-- **Core Packages & Official Adapters:** [`docs/packages/`](docs/packages/) & [`docs/adapters/`](docs/adapters/README.md)
+- **Core Concepts:** [`docs/concepts/`](docs/concepts/modules-and-di.md) (5-Scope DI, Graph IR, Lifecycle, Routing, DTOs, Tenancy, Testing)
+- **Core Packages & Official Adapters:** [`docs/packages/`](docs/packages/core.md) & [`docs/adapters/`](docs/adapters/http-adapters.md)
 - **Examples & ORMs:** [`docs/getting-started/examples.md`](docs/getting-started/examples.md) (`examples/rest-api`, `examples/saas`, `examples/event-driven`, `examples/orm-integrations`)
-- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (see [ADR-0008](docs/adr/0008-unscoped-package-names.md) on unscoped `latticejs-*` package names)
-
----
-
-## Documentation
-
-Start at [`docs/plan/STATUS.md`](docs/plan/STATUS.md) for current implementation state or [`docs/plan/00-overview.md`](docs/plan/00-overview.md) for the index.
-
-- [`docs/CANON.md`](docs/CANON.md) — locked architectural decisions (single source of truth).
-- [`docs/packages/`](docs/packages/) — package-by-package documentation.
-- [`docs/guides/`](docs/guides/) — code guide, API design, internals, testing, performance, release, and contributing.
-- [`docs/adr/`](docs/adr/) — architecture decision records.
+- **Architecture Canon & Benchmarks:** [`docs/reference/architecture-canon.md`](docs/reference/architecture-canon.md) & [`docs/reference/performance-and-migration.md`](docs/reference/performance-and-migration.md)
 - [`CHANGELOG.md`](CHANGELOG.md) — auto-synced from `.changeset/*.md` on every push to `main`.
-
----
 
 ## Contributing
 
-Read [`docs/guides/CONTRIBUTING.md`](docs/guides/CONTRIBUTING.md). A pre-commit hook runs
+Read [`docs/concepts/testing-and-hardening.md`](docs/concepts/testing-and-hardening.md) and [`docs/reference/architecture-canon.md`](docs/reference/architecture-canon.md). A pre-commit hook runs
 `biome check --staged` automatically; public API changes should include a changeset via
 `pnpm changeset`.
 

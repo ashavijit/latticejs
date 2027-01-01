@@ -98,7 +98,7 @@ export function BenchmarksPageClient() {
                 { id: "budgets", label: "B1–B7 CI Matrix" },
               ]}
             />
-            <Link href="/docs/guides/performance">
+            <Link href="/docs/reference/performance-and-migration">
               <DhRimButton>Read Budget Specification</DhRimButton>
             </Link>
           </div>

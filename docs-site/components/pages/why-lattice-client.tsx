@@ -322,11 +322,11 @@ export function WhyLatticePageClient() {
                 </div>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Link
-                    href="/docs/guides/contributing"
+                    href="/docs/getting-started/introduction"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-signal-emerald px-3.5 py-2 font-mono text-xs font-medium text-dh-on-accent"
                   >
                     <ShieldCheck className="size-3.5" />
-                    <span>Read Contributing Guide</span>
+                    <span>Read Framework Introduction</span>
                     <ArrowRight className="size-3.5" />
                   </Link>
                   <a

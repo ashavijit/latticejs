@@ -76,8 +76,8 @@ export function ArchitecturePageClient() {
               <Link href="/docs/concepts/application-graph">
                 <DhDitherButton>Read Graph IR Spec</DhDitherButton>
               </Link>
-              <Link href="/docs/adr/readme">
-                <DhRimButton>Browse All 8 ADRs</DhRimButton>
+              <Link href="/docs/reference/architecture-canon">
+                <DhRimButton>Read Architecture Canon</DhRimButton>
               </Link>
             </div>
           </div>

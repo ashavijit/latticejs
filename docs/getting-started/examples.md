@@ -1,58 +1,89 @@
-# Reference Examples & ORMs
+# Reference Examples
 
-All four reference applications under `examples/` are tested in Vitest alongside the core packages and work both in-memory and with live infrastructure.
+The repository ships four complete reference applications under `examples/`. All four compile cleanly with `tsc`, run against Vitest integration suites in CI, expose `lattice.config.ts` where applicable, and run identically in-memory locally or against real infrastructure containers.
 
----
+## 1. `examples/rest-api` — Modular Contracted CRUD API
 
-## 1. `examples/rest-api`
+A clean baseline REST service illustrating modular separation, DTO contracts, caching, persistence, security headers, and OpenAPI 3.1 emission.
 
-Modular CRUD REST service wired cleanly around contracts, DTO schemas, caching, and repository persistence.
-
-- Demonstrates: `HttpModule.forRoot({ openapi, security })`, `DatabaseModule`, `CacheModule`, controller routes, typed `dto()` schemas, and CLI inspection via `lattice.config.ts`.
-- Run locally:
+- **Key concepts demonstrated:**
+  - Vertical slicing (`src/users/users.module.ts`, `users.controller.ts`, `users.service.ts`, `users.dto.ts`)
+  - `HttpModule.forRoot({ port: 3000, security: {}, openapi: { path: "/openapi.json" } })`
+  - `DatabaseModule.forRoot()` + `CacheModule.forRoot()`
+  - Strict validation rejecting bad payloads with structured `422 Unprocessable Entity` issue paths
+- **Files:** `examples/rest-api/src/app.module.ts`, `examples/rest-api/src/users/*`, `examples/rest-api/tests/rest-api.test.ts`
 
 ```bash
 pnpm --filter latticejs-example-rest-api start
+npx vitest run examples/rest-api
 ```
 
----
+## 2. `examples/saas` — Multi-Tenant Isolation & Live Postgres/Redis
 
-## 2. `examples/saas`
+A multi-tenant B2B workspace API proving how tenant-scoped DI, per-tenant strategy overrides, and namespaced caches compose cleanly behind `TenancyModule`.
 
-Multi-tenant B2B application demonstrating per-tenant DI resolution (`EnterprisePricing` vs `StandardPricing`), tenant registry headers (`x-tenant-id`), Postgres repository storage, and Redis caching.
+- **Key concepts demonstrated:**
+  - `TenancyModule.forRoot({ resolver: headerResolver("x-tenant-id"), registry: [createTenant("acme", { tier: "enterprise" }), createTenant("globex", { tier: "starter" })], required: true })`
+  - `tenantProvider({ provide: PRICING_STRATEGY, byTenant: { acme: EnterprisePricing }, fallback: StandardPricing })` producing explicit graph variant nodes (`acme` vs `fallback`)
+  - `ProjectsController` declared at `Scope.Request` injecting `Scope.Tenant` `ProjectsService` while `Application.create` enforces zero scope widening
+  - Seamless toggle between in-memory test doubles and live `PostgresDatabase` (`PG_URL`) + `RedisCacheAdapter` (`REDIS_URL`) when `SAAS_USE_LIVE_STORES=1`
 
-- Demonstrates:
-  - `TenancyModule.forRoot({ resolver: headerResolver("x-tenant-id"), registry, required: true })`
-  - Tenant-scoped providers wired through `PRICING_STRATEGY`
-  - Optional live backing stores (`SAAS_USE_LIVE_STORES=1`, `PG_URL`, `REDIS_URL`) falling back seamlessly to in-memory stores for local runs and CI.
+```bash
+# Run in-memory integration test
+npx vitest run examples/saas
 
----
+# Run with real Postgres + Redis containers
+SAAS_USE_LIVE_STORES=1 \
+PG_URL="postgres://postgres:postgres@127.0.0.1:5432/lattice" \
+REDIS_URL="redis://127.0.0.1:6379" \
+pnpm --filter latticejs-example-saas start
+```
 
-## 3. `examples/event-driven`
+## 3. `examples/event-driven` — Multi-Module Outbox, Sagas, Queues & WebSockets
 
-End-to-end event-driven order pipeline built on `latticejs-events`, `latticejs-http`, and `latticejs-data`.
+Our flagship production blueprint demonstrating asynchronous domain coordination across three domain modules (`OrdersModule`, `BillingModule`, `NotificationsModule`):
 
-- Demonstrates:
-  - Typed domain events (`OrderPlaced`, `OrderFulfilled`, `OrderCompensated`)
-  - Transactional `Outbox` writes synchronized with domain updates
-  - Compensating `WorkflowEngine` steps (`OrderFulfillmentWorkflow`) with rollback handlers
-  - Background worker queues (`QueuesModule.forRoot` polling `SendReceiptQueue`)
-  - Live WebSocket broadcasts (`OrdersSocket`) registered via `HttpModule.forRoot({ sockets: [OrdersSocket] })`
+- **Key concepts demonstrated:**
+  - **Atomic Outbox writes:** `OrdersService.createOrder()` inserts an order row and calls `outbox.publish(OrderPlaced(...), { transaction: tx })` inside the same database transaction — rolling back `failAfterWrite: "abort"` leaves zero orphaned outbox rows.
+  - **Compensating Sagas:** `OrderFulfillmentWorkflow` executes `reserve-inventory -> charge-payment -> create-shipment` and unwinds inventory automatically in reverse order when card payment declines. `InvoiceSettlementWorkflow` triggers off `SettlementScheduled`.
+  - **Tenant Fee Policy:** `BillingService` (`Scope.Tenant`) resolves `FeePolicy` (`@vip` vs fallback) per tenant.
+  - **Background Job Queues:** `SendReceiptQueue` (`concurrency: 2`) and `WebhookDispatchQueue` (`concurrency: 4`).
+  - **RFC 6455 WebSockets:** `/ws/orders` and `/ws/audit` emit real-time room broadcasts on fulfillment/compensation.
+  - **Zero-warning Graph + AsyncAPI 3.0:** Every HTTP endpoint carries `@Contract(...)`, `runDoctor(graph)` reports zero warnings, and `asyncApiDocument(graph)` exports complete channels and DTO schemas.
 
----
+```bash
+npx vitest run examples/event-driven
 
-## 4. `examples/orm-integrations`
+# Inspect static AOT build & interactive local Devtools explorer
+cd examples/event-driven
+npx lattice build --static
+npx lattice ui
+# Open http://127.0.0.1:4100/__lattice
+```
 
-Typed SQL builders and ORMs execute safely inside LatticeJS transactions without creating duplicate connection pools or bypassing outbox atomicity.
+## 4. `examples/orm-integrations` — Drizzle, Kysely & Prisma inside Lattice Transactions
 
-### Drizzle ORM (`src/drizzle-bridge.ts`)
+Demonstrates how external query builders and ORMs share a single SQL `Transaction` boundary with Lattice `Outbox` without creating competing connection pools:
 
-`executeDrizzle(tx, query)` compiles any Drizzle `PgDialect` query via `.toSQL()` and executes it through Lattice's active `Transaction` (`tx.execute`), keeping business writes and `Outbox.publish(..., { transaction: tx })` in one atomic commit/rollback.
+- **Drizzle (`src/drizzle-bridge.ts`):** Uses `PgDialect` (`query.toSQL()`) passed into `tx.execute({ text: compiled.sql, params: compiled.params })`.
+- **Kysely (`src/kysely-bridge.ts`):** Builds queries against `DummyDriver` + `PostgresQueryCompiler` (`createKyselyBuilder()`) and executes compiled queries via `tx.execute(...)`.
+- **Prisma (`src/prisma-bridge.ts`):** `withPrismaOutbox(prisma, fn)` wraps Prisma `$transaction(async (tx) => ...)` alongside `prismaOutboxRepository` so outbox rows commit atomically inside Prisma's interactive transaction.
 
-### Kysely (`src/kysely-bridge.ts`)
+```bash
+npx vitest run examples/orm-integrations
+```
 
-`createKyselyBuilder()` constructs a typed Kysely SQL builder paired with `executeKysely(tx, compiled)` so compiled queries share Lattice's active transaction connection.
+## Verified Commands Matrix
 
-### Prisma (`src/prisma-bridge.ts`)
+| Blueprint | Modules | Transports & Drivers | Test Verification Command |
+| --- | --- | --- | --- |
+| `rest-api` | `app`, `users` | HTTP + OpenAPI + Memory DB/Cache | `npx vitest run examples/rest-api` |
+| `saas` | `app`, `projects` | HTTP + Tenancy + Postgres/Redis adapters | `npx vitest run examples/saas` |
+| `event-driven` | `app`, `orders`, `billing`, `notifications` | HTTP + WS + Outbox + Sagas + Queues | `npx vitest run examples/event-driven` |
+| `orm-integrations` | Bridge helpers | Drizzle, Kysely, Prisma | `npx vitest run examples/orm-integrations` |
 
-`withPrismaOutbox(prisma, fn)` enrolls `OutboxRecord` persistence inside `prisma.$transaction`, while `prismaOutboxRepository(model)` adapts a Prisma model delegate to `Repository<OutboxRecord>` for relay polling.
+## Related Reading
+
+- [Database & Transactions Guide](/docs/guides/database-and-transactions) — Detailed ORM bridge walkthroughs and savepoints.
+- [Events, Outbox & Sagas Guide](/docs/guides/events-outbox-and-sagas) — Deep dive into idempotency and compensating workflows.
+- [Tenancy & Isolation](/docs/concepts/tenancy-and-isolation) — How `saas` resolves tenants and caches scoped providers.

@@ -1,63 +1,137 @@
-# Modules and Dependency Injection
+# Modules & Dependency Injection
 
-LatticeJS replaces hidden process-global decorator registries with explicit, inspectable module graphs and five strictly checked dependency injection scopes.
+LatticeJS replaces runtime metadata reflection (`reflect-metadata` + `emitDecoratorMetadata`) with explicit compile-safe declarations lowered into the **Application Graph** before any service constructor executes. This page explains modules, tokens, provider kinds, all five dependency injection scopes, scope-widening prevention, conditional providers, and per-tenant variants.
 
-**Package:** `latticejs-core` · **Spec:** [ADR-0005](../adr/0005-di-scopes-and-resolution.md)
+## Defining Modules (`@Module` and `defineModule`)
 
----
-
-## 1. Explicit Module Boundaries
-
-Every provider belongs to a module declared via `@Module(...)` or `defineModule(...)`:
-
-- Services in `providers` are **private** to their module by default.
-- Only tokens enumerated in `exports` become visible to importing modules.
-- Re-exporting requires explicit intent — importing Module A never silently leaks Module A's private internals into Module C.
+Every domain feature lives inside a module declaring its `name`, imported modules, `providers`, `controllers`, and `exports`. Decorated classes and functional `defineModule()` definitions produce identical `ModuleDefinition` structures.
 
 ```ts
-import { Injectable, Module, Scope } from "latticejs-core"
+import { defineModule, Module, token } from "latticejs-core"
 
-@Injectable({ scope: Scope.SINGLETON })
-export class PasswordHasher {
-  hash(secret: string) {
-    return `scrypt:${secret}`
+export interface PaymentGateway {
+  charge(orderId: string, cents: number): Promise<string>
+}
+
+export const PAYMENT_GATEWAY = token<PaymentGateway>("PaymentGateway")
+
+// Decorator style (ES Stage 3 decorators)
+@Module({
+  name: "billing",
+  imports: [],
+  providers: [{ provide: PAYMENT_GATEWAY, useClass: StripeGateway }, BillingService],
+  controllers: [BillingController],
+  exports: [PAYMENT_GATEWAY],
+})
+export class BillingModule {}
+
+// Functional style (100% equivalent graph node)
+export const FunctionalBillingModule = defineModule({
+  name: "billing",
+  providers: [StripeGateway, BillingService],
+  exports: [BillingService],
+})
+```
+
+### Visibility and Encapsulation Rules
+
+- **Private by default:** Every provider in `providers` is private to its owning module unless explicitly listed in `exports`.
+- **No implicit leakage:** Importing `BillingModule` into `OrdersModule` grants visibility only to providers listed in `BillingModule.exports`. If `OrdersService` tries to inject `StripeGateway` when only `PAYMENT_GATEWAY` was exported, bootstrap fails immediately with `LATTICE_MODULE_BOUNDARY_VIOLATION`.
+- **Global infrastructure modules:** Built-in infrastructure (`HttpModule`, `DatabaseModule`, `CacheModule`, `EventsModule`, `QueuesModule`, `WorkflowsModule`, `TenancyModule`) set `global: true` so every feature module can inject `DATABASE`, `CACHE`, `EVENT_BUS`, `JOB_QUEUE`, `WORKFLOW_ENGINE`, or `TENANT` once imported in the root module.
+
+## Tokens & Declaring Dependencies
+
+Injection keys (`InjectionToken<T>`) take one of three forms:
+
+1. **Class reference:** `@Injectable({ deps: [OrdersRepo] })` or `static deps = [OrdersRepo]`.
+2. **Typed token:** Created with `token<T>("Description")` for interfaces, primitive values, and replaceable ports.
+3. **Functional service:** Created with `defineService({ name, scope, deps, factory })`.
+
+```ts
+import { defineService, Injectable, Scope, token } from "latticejs-core"
+
+export const CLOCK = token<() => Date>("Clock")
+
+// 1. Class with static deps (or @Injectable({ deps: [...] }))
+@Injectable({ scope: Scope.Singleton, deps: [CLOCK] })
+export class AuditLogger {
+  constructor(private readonly now: () => Date) {}
+
+  record(event: string) {
+    return `${this.now().toISOString()} :: ${event}`
   }
 }
 
-@Module({
-  name: "security",
-  providers: [PasswordHasher],
-  exports: [PasswordHasher],
+// 2. Functional service without decorators
+export const AuditService = defineService({
+  name: "AuditService",
+  scope: Scope.Singleton,
+  deps: [AuditLogger],
+  factory: (logger) => ({
+    logOrder: (id: string) => logger.record(`order:${id}`),
+  }),
 })
-export class SecurityModule {}
 ```
 
----
+### Supported Provider Forms
 
-## 2. Five DI Scopes and Widening Prevention
-
-| Scope | Resolution Lifetime | Allowed Downstream Dependencies |
+| Provider Shape | Syntax | Behavior |
 | --- | --- | --- |
-| `Scope.SINGLETON` | Constructed once in topological order at boot; torn down in LIFO order | `SINGLETON`, `TRANSIENT` |
-| `Scope.TRANSIENT` | Allocated fresh on every injection or `resolve()` call | Any scope matching caller context |
-| `Scope.REQUEST` | Reused within one HTTP request / event execution via `AsyncLocalStorage` | `SINGLETON`, `TRANSIENT`, `REQUEST` |
-| `Scope.SCOPED` | Bound to an explicit child `Container` / `ScopeState` frame | `SINGLETON`, `TRANSIENT`, `SCOPED` |
-| `Scope.TENANT` | Isolated per active tenant resolved by `TenancyModule` | `SINGLETON`, `TRANSIENT`, `TENANT` |
+| Class shorthand | `UserService` | Normalized to `kind: "class"`, reads `static deps` / `@Injectable()` |
+| Explicit class | `{ provide: PORT, useClass: Impl, scope, deps }` | Maps interface token to concrete class implementation |
+| Static value | `{ provide: CONFIG, useValue: obj }` | Immediately cached singleton value (`kind: "value"`) |
+| Factory | `{ provide: POOL, useFactory: (cfg) => ..., inject: [CONFIG], scope }` | Async or sync factory receiving resolved `inject` dependencies |
+| Alias (`useExisting`) | `{ provide: LEGACY_PORT, useExisting: MODERN_PORT }` | Shares the single resolved instance under another token |
+| Conditional | `{ provide: MAIL, when: env("NODE_ENV"), use: { production: SesMail }, fallback: ConsoleMail }` | Selects concrete branch at graph construction time |
+| Tenant variant | `tenantProvider({ provide: PRICING, byTenant: { vip: VipPricing }, fallback: StdPricing })` | Resolves distinct tenant implementations dynamically at runtime |
 
-At bootstrap, `isScopeCompatible(consumerScope, dependencyScope)` checks every dependency edge. If a `SINGLETON` tries to inject a `REQUEST` or `TENANT` service (captive dependency leak), startup aborts immediately and identifies both token IDs.
+## The Five DI Scopes & Scope Widening Prevention
 
----
-
-## 3. Explicit Dependencies Without `reflect-metadata`
-
-Using Stage-3 TypeScript decorators (`experimentalDecorators: false`), classes declare injected constructors via `static deps = [...]` or functional `defineModule()` wiring:
+LatticeJS defines five strictly ordered scopes in `packages/core/src/di/scope.ts`:
 
 ```ts
-@Injectable()
-export class UserAuthService {
-  static deps = [PasswordHasher]
-  constructor(private readonly hasher: PasswordHasher) {}
-}
+export const Scope = {
+  Singleton: "singleton", // Rank 0 — one instance per application
+  Module: "module",       // Rank 1 — one instance per module
+  Tenant: "tenant",       // Rank 2 — one instance per active tenant (LRU managed)
+  Request: "request",     // Rank 3 — one instance per HTTP request / job / event
+  Transient: "transient", // Rank 4 — new instance on every resolution (never cached)
+} as const
 ```
 
-This makes every dependency edge statically parseable by `analyzeProject()` with zero runtime reflection overhead.
+### Why Captive Dependencies Are Caught at Boot
+
+In frameworks without static rank checking, injecting a `Scope.Request` object into a `Scope.Singleton` service either caches request #1 forever (cross-request data leak) or silently demotes the singleton into request scope.
+
+LatticeJS checks `isScopeCompatible(dependentScope, dependencyScope)` (`RANK[dependent] >= RANK[dependency]`, with `Scope.Transient` compatible everywhere because it is uncached) during `validateGraph()`:
+
+```text
+Singleton (0) -> Singleton (0)  ✓ Allowed
+Request (3)   -> Tenant (2)     ✓ Allowed
+Request (3)   -> Singleton (0)  ✓ Allowed
+Singleton (0) -> Tenant (2)     ✗ LATTICE_SCOPE_WIDENING (Aborts bootstrap)
+Singleton (0) -> Request (3)    ✗ LATTICE_SCOPE_WIDENING (Aborts bootstrap)
+Tenant (2)    -> Request (3)    ✗ LATTICE_SCOPE_WIDENING (Aborts bootstrap)
+```
+
+If an invalid edge exists, `Application.create()` throws immediately with both node names and remediation guidance:
+
+```text
+LATTICE_SCOPE_WIDENING
+
+BillingService is singleton-scoped but depends on FeePolicy, which is tenant-scoped.
+
+  at module:billing
+
+Fix: Widen FeePolicy or narrow BillingService (e.g. scope: Scope.Tenant) and mark consuming controllers Scope.Request.
+```
+
+## Disposing Scoped Resources
+
+Providers cached within `Request` or `Tenant` scopes that implement `dispose(): void | Promise<void>` are automatically invoked in strict reverse creation order when `container.closeScope(scope)` runs at the end of a request or tenant eviction.
+
+## Related Reading
+
+- [Application Graph IR](/docs/concepts/application-graph) — How module providers become serializable graph nodes.
+- [Multi-Tenancy & Isolation](/docs/concepts/tenancy-and-isolation) — Deep dive into `tenantProvider()` and `TenantScopeManager`.
+- [API Reference: `latticejs-core`](/docs/packages/core) — Full type signatures for `Container`, `Scope`, `token`, and providers.
