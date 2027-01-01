@@ -114,6 +114,43 @@ All subclasses inherit `AppError` with `expose = true` and serialize cleanly:
 - **RFC 6455 WebSockets:** `defineSocket(options)`, `SocketServer.hub(path)`, `SocketHub` (`.to(room).send(...)`, `.broadcast(...)`), `WebSocketConnection` (`.join()`, `.leave()`, `.send()`, `.close()`).
 - **Testing:** `createTestServer(root, options?)` returns `TestServer` with `.url`, `.app`, `.fetch(path, init?)`, `.close()`.
 
+---
+
+## Middleware Option Types & Defaults
+
+| Stage Factory | Options Interface | Default Behavior |
+| --- | --- | --- |
+| `bodyParser(opts)` | `BodyParserOptions` (`limit`, `json`, `urlencoded`, `text`, `unknown`) | `limit: 1048576` (1 MiB), `unknown: "raw"` |
+| `cors(opts)` | `CorsOptions` (`origin`, `methods`, `allowedHeaders`, `exposedHeaders`, `credentials`, `maxAge`) | `origin: true`, `credentials: false`, refuses `*` + `credentials` |
+| `rateLimit(opts)` | `RateLimitOptions` (`limit`, `windowMs`, `strategy`, `key`, `skip`, `headers`, `maxEntries`, `store`) | `MemoryRateLimitStore`, `maxEntries: 100000` |
+| `timeout(opts)` | `TimeoutOptions` (`ms`, `message`) | `ms: 30000`, aborts `ctx.signal` |
+| `securityHeaders(opts)` | `SecurityHeadersOptions` (`contentSecurityPolicy`, `strictTransportSecurity`, `frameOptions`, `noSniff`, etc.) | Strict CSP `'self'`, `nosniff`, `hidePoweredBy: true` |
+| `compression(opts)` | `CompressionOptions` (`threshold`, `encodings`, `level`, `contentTypes`) | `threshold: 1024`, `["br", "gzip", "deflate"]` |
+| `etag(opts)` | `EtagOptions` (`strength`, `maxBytes`) | Handles `If-None-Match` -> `304` automatically |
+| `cookies(opts)` | `CookieParserOptions` (`secrets?: readonly string[]`) | HMAC-SHA256 verification via `timingSafeEqual` |
+
+## Streaming & Custom Responses on `HttpContext`
+
+For binary downloads, Server-Sent Events (SSE), or raw proxy responses, interact with `ctx.response` directly rather than returning plain objects:
+
+```ts
+import { Controller, Get, HttpContext } from "latticejs-http"
+
+@Controller("/events")
+export class SseController {
+  @Get("/stream")
+  stream(ctx: HttpContext) {
+    ctx.response.status(200)
+    ctx.response.setHeader("content-type", "text/event-stream")
+    ctx.response.setHeader("cache-control", "no-cache")
+    ctx.response.send("data: {\"ok\":true}\n\n")
+    return ctx.response
+  }
+}
+```
+
+Use `statusText(code)` or `defaultSuccessStatus(method)` exported from `latticejs-http` when authoring custom transport serializers.
+
 ## Related Reading
 
 - [Routing, Pipeline & Middleware](/docs/concepts/routing-and-pipeline) — Detailed walkthrough of the 11-stage pipeline.

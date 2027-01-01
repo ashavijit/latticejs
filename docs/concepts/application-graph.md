@@ -96,6 +96,46 @@ Standard git diffs show modified syntax lines, not architectural regressions. By
 - New cross-module edges or unintended global exports
 - Changed provider scopes or dropped workflow compensation steps
 
+```ts
+import { readFileSync } from "node:fs"
+import { Application, parseGraph } from "latticejs-core"
+import { diffGraphs } from "latticejs-devtools"
+import { AppModule } from "./app.module.js"
+
+const baseline = parseGraph(readFileSync("./baseline-graph.json", "utf8"))
+const { graph: current } = await Application.inspect(AppModule)
+const diff = diffGraphs(baseline, current)
+
+console.log("Clean:", diff.clean)
+console.log("Added nodes:", diff.added)
+console.log("Removed nodes:", diff.removed)
+for (const change of diff.changed) {
+  console.log("Modified node:", change.id)
+}
+```
+
+## Inspecting Tenant Variants & Impact Radius (`dependentsOf`)
+
+Because `tenantProvider()` emits distinct `VariantMap` metadata inside `ProviderNode`, both `lattice graph` and `dependentsOf` reveal tenant-specific blast radius statically:
+
+```ts
+import { dependenciesOf, dependentsOf, moduleSurface } from "latticejs-devtools"
+
+// 1. Everything inside module:billing (providers, routes, events, workflows, queues)
+const billingIds = moduleSurface(graph, "module:billing")
+
+// 2. Upstream providers that BillingService requires to run
+const upstream = dependenciesOf(graph, "provider:billing/BillingService")
+
+// 3. Downstream controllers & handlers affected if FeePolicy changes
+const downstream = dependentsOf(graph, "provider:billing/FeePolicy")
+console.log({ billingIds, upstream: upstream.map((p) => p.id), downstream: downstream.map((p) => p.id) })
+```
+
+### Canonical Graph Ordering & Checksum Determinism
+
+`normalizeGraph(graph)` sorts all collections (`modules`, `providers`, `routes`, `events`, `workflows`, `queues`, `dependencies`) lexicographically by `id` before `serializeGraph(graph, 0)` hashes the string into `sha256:...`. As a result, reordering keys in `@Module({ ... })` arrays or swapping file import order across platforms never causes spurious CI diffs or broken `bootAot()` checksums. Use `Application.inspect(AppModule, { allowInvalid: true })` inside CLI tools when visualizing partial graphs before fixing wiring errors.
+
 ## Related Reading
 
 - [Static AST, AOT Boot & Deployment](/docs/guides/aot-and-production-deployment) — Generate `graph.json` and `aot.manifest.json` without executing code.

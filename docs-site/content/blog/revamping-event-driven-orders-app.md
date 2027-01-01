@@ -100,6 +100,53 @@ npx lattice ui --port=4100
 
 Opening `http://127.0.0.1:4100/__lattice` displays the interactive SVG dependency canvas (highlighting `BillingService` -> `FeePolicy@vip`, `OrdersController` -> `OrdersService`, and event triggers), live RSS/heap metrics, AOT topological stages, and zero doctor warnings.
 
+## 4. What Static JSON Artifacts Were Actually Emitted?
+
+Inspecting the generated JSON outputs under `examples/event-driven/dist/` reveals why Devtools and runtime stay 100% synchronized:
+
+```json
+{
+  "schemaVersion": 1,
+  "checksum": "sha256:64064339cf0...",
+  "root": "module:app",
+  "order": [
+    "provider:orders/OrdersLedger",
+    "provider:orders/OrdersService",
+    "provider:orders/OrderProjectionHandlers",
+    "provider:orders/OrdersController",
+    "provider:billing/StandardFeePolicy",
+    "provider:billing/VipFeePolicy",
+    "provider:billing/FeePolicy",
+    "provider:billing/BillingService",
+    "provider:billing/BillingController",
+    "provider:notifications/NotificationSubscribers"
+  ]
+}
+```
+
+And inspecting `/__lattice/api/graph` confirms the complete topology counts across the revamped service:
+- **10 Modules:** `app`, `database`, `events`, `http`, `lattice`, `queues`, `workflows`, plus domain modules `orders`, `billing`, and `notifications`.
+- **21 Providers:** Including explicit `@vip` variant node (`variantOf: "vip"`) alongside singleton projection handlers, tenant-scoped `BillingService`, and request-scoped `BillingController`.
+- **14 Routes & Sockets:** `POST /orders`, `GET /orders`, `GET /orders/stats`, `GET /orders/outbox/pending`, `GET /orders/:id`, `POST /payments/settle`, `GET /payments/ledger`, `GET /notifications/deliveries`, `WS /ws/orders`, `WS /ws/audit`, `/openapi.json`, and `/health/*`.
+- **4 Events, 2 Sagas, 2 Queues, 42 Edges:** All wired and verified inside a single deterministic `vitest run examples/event-driven` test passing in `< 700ms`.
+
+### Verifying Billing & Notifications in `tests/event-driven.test.ts`
+
+```ts
+// Trigger tenant-specific settlement (@vip tenant vs standard fallback)
+const settleRes = await server.fetch("/payments/settle", {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-tenant-id": "vip" },
+  body: JSON.stringify({ orderId: okOrder.id, tenant: "vip", grossCents: 10_000 }),
+})
+expect(settleRes.status).toBe(201)
+
+const statsRes = await server.fetch("/orders/stats")
+expect(statsRes.status).toBe(200)
+```
+
+Notice how `POST /payments/settle` automatically triggers `SettlementScheduled` -> `InvoiceSettlementWorkflow` (`verify-ledger-balance -> compute-net-payout -> record-clearing-batch`), records an audit delivery entry in `NotificationSubscribers`, and keeps every route verifiable in `/openapi.json`.
+
 ## Why Revamp vs Keep Minimal Toy Demos?
 
 - **Why multi-module blueprints matter:** Teams adopting LatticeJS copy patterns directly from `examples/`. Ensuring `examples/event-driven` models tenant variants, dual sagas, 0-warning OpenAPI/AsyncAPI contracts, and `lattice build --static` prevents copying anti-patterns into real production services.

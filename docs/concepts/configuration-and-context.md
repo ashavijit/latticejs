@@ -125,6 +125,47 @@ export async function runCronTask(app: Application) {
 }
 ```
 
+## Generating `.env.example` & Inspecting Expected Env Keys
+
+Because `ConfigDefinition.fields()` walks every nested section recursively (`{ path, field }`), build scripts and operational checks can export exact required environment keys and mark secrets cleanly without duplicating `.env.example` documentation by hand:
+
+```ts
+import { writeFileSync } from "node:fs"
+import { AppConfig } from "./config.js"
+
+const lines = AppConfig.fields().map(({ path, field }) => {
+  const secretTag = field.isSecret ? " # [SECRET]" : ""
+  const optTag = field.required ? "" : " # optional"
+  return `# ${path}${secretTag}${optTag}\n${field.name}=`
+})
+
+writeFileSync(".env.example", `${lines.join("\n")}\n`)
+```
+
+When `AppConfig.load()` encounters missing variables, `LatticeError.format()` prints all invalid paths together cleanly while redacting secret values from logs:
+
+```text
+LATTICE_CONFIG_INVALID
+
+Configuration is invalid (2 problems):
+  DATABASE_URL (database.url) is required
+  PORT (server.port) must be an integer between 1 and 65535
+
+Fix: Set the variables listed above, or give them a `.default(...)` in the config definition.
+```
+
+## Correlation ID Propagation Across Transports & Brokers
+
+Every entry transport (`HttpTransport`, `EventBus`, `JobQueue`, `WorkflowEngine`) reads inbound correlation headers (`x-request-id`, `traceparent`) or mints `traceId` / `spanId` lazily on first access. Downstream systems automatically forward those exact IDs:
+
+- **HTTP responses:** `x-request-id` echoes back on both `2xx` responses and serialized `AppError` JSON bodies.
+- **`EventBus` & `Outbox`:** Persist `context.correlation` inside `OutboxRecord.correlation`, restoring ambient trace/request IDs even minutes later when an asynchronous consumer wakes up on another pod.
+- **Kafka, NATS, SQS, Redis Bridges:** Transmit correlation envelopes across wire frames so log aggregation tools (`logger.info`) group API gateways, outbox workers, and saga steps under one trace query.
+
+### Inspecting Ambient State Inside Services Without Parameter Drilling
+
+Because `Context.state` stays cleanly isolated inside the active `AsyncLocalStorage` frame, custom authentication stages (`ctx.state.set("session", decodedJwt)`) pass verified claims to downstream domain helpers safely without polluting global singletons or mutating request headers. Always access `currentContext()?.state` defensively in helper libraries that might also execute inside headless background cron tasks where HTTP headers do not exist.
+
 ## Related Reading
 
 - [Multi-Tenancy & Isolation](/docs/concepts/tenancy-and-isolation) — How `ctx.tenant` is bound and resolved.

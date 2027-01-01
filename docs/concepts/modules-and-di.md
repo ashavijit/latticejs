@@ -130,6 +130,70 @@ Fix: Widen FeePolicy or narrow BillingService (e.g. scope: Scope.Tenant) and mar
 
 Providers cached within `Request` or `Tenant` scopes that implement `dispose(): void | Promise<void>` are automatically invoked in strict reverse creation order when `container.closeScope(scope)` runs at the end of a request or tenant eviction.
 
+```ts
+import { type Disposable, Injectable, Scope, TENANT, type Tenant } from "latticejs-core"
+
+@Injectable({ scope: Scope.Tenant, deps: [TENANT] })
+export class TenantAuditBuffer implements Disposable {
+  readonly #pending: string[] = []
+
+  constructor(private readonly tenant: Tenant) {}
+
+  append(action: string): void {
+    this.#pending.push(`${this.tenant.id}:${action}`)
+  }
+
+  async dispose(): Promise<void> {
+    if (this.#pending.length > 0) {
+      await flushBatchToStorage(this.tenant.id, this.#pending.splice(0))
+    }
+  }
+}
+```
+
+## Module Composition Recipes & Edge Cases
+
+### Dynamic Infrastructure Binding (`forRoot`)
+
+Modules export plain static methods returning `ModuleDefinition` objects via `defineModule({ name, global, internal, providers, exports })`. Conditional infrastructure wiring belongs cleanly inside `AppModule.imports` without polluting service classes:
+
+```ts
+@Module({
+  name: "app",
+  imports: [
+    DatabaseModule.forRoot(
+      process.env["DATABASE_URL"]
+        ? { adapter: new PostgresDatabase({ url: process.env["DATABASE_URL"], poolSize: 20 }) }
+        : {},
+    ),
+    OrdersModule,
+  ],
+})
+export class AppModule {}
+```
+
+### Resolving Provider Cycles Cleanly
+
+When `OrdersService` and `BillingService` both inject each other (`LATTICE_CIRCULAR_DEPENDENCY`), break the structural cycle using one of three Lattice patterns:
+
+1. **Event decoupling:** Have `OrdersService` emit `OrderPlaced` onto `EVENT_BUS` and let `BillingService` react via `@OnEvent(OrderPlaced)` so `OrdersService` no longer imports `BillingService`.
+2. **Extracted domain core:** Move shared calculations (`LedgerCalculator`) into a leaf `SharedModule` imported by both modules.
+3. **Aliased tokens (`useExisting`):** Bind a smaller read-only token interface via `{ provide: ORDER_READER, useExisting: OrdersService }` when consumers only need non-mutating queries.
+
+### Checking Resolution Inside Non-HTTP Code
+
+When scripts or queue workers outside HTTP handlers need direct DI resolution:
+
+```ts
+const requestScope = app.container.createRequestScope()
+try {
+  const svc = await app.container.resolve(BillingService, { module: "billing", scope: requestScope })
+  await svc.reconcileDaily()
+} finally {
+  await app.container.closeScope(requestScope) // Always triggers Disposable.dispose()
+}
+```
+
 ## Related Reading
 
 - [Application Graph IR](/docs/concepts/application-graph) — How module providers become serializable graph nodes.

@@ -105,6 +105,45 @@ Any thrown non-`AppError` (for instance `new Error("ECONNREFUSED")` or database 
 
 `LatticeError` extends `AppError` with `expose = false`, carrying `code: LatticeErrorCode`, `fix: string`, optional `location`, and `trace`. Calling `error.format()` prints clean multi-line terminal guidance naming the exact broken node and how to fix it. Never create user errors using the `LATTICE_` code prefix.
 
+### Complete Reference of `LatticeErrorCode` Values
+
+Every framework error emits one stable code defined in `packages/core/src/errors/error-codes.ts`:
+
+| Code | Trigger Context |
+| --- | --- |
+| `LATTICE_CIRCULAR_DEPENDENCY` | Provider constructor cycle detected during `buildGraph` / `validateGraph` |
+| `LATTICE_UNRESOLVED_DEPENDENCY` | Missing provider or token in module scope |
+| `LATTICE_DUPLICATE_PROVIDER` | Duplicate provider token registered inside the same module |
+| `LATTICE_SCOPE_WIDENING` | Wider-lived provider (`Singleton`) depends on narrower (`Tenant` / `Request`) |
+| `LATTICE_MODULE_BOUNDARY_VIOLATION` | Consumer injects a private unexported provider from an imported module |
+| `LATTICE_DUPLICATE_MODULE` / `UNKNOWN_MODULE` | Colliding module names or missing module lookup |
+| `LATTICE_CONFIG_INVALID` | One or more `defineConfig()` env variables missing or invalid |
+| `LATTICE_LIFECYCLE_FAILED` | Lifecycle init/shutdown hook threw (includes reverse-unwinding details) |
+| `LATTICE_AOT_STALE_ARTIFACT` | Runtime graph SHA-256 differs from `aot.manifest.json` inside `bootAot()` |
+| `LATTICE_CONTEXT_UNAVAILABLE` | `requireContext()` or `requireTenant()` called outside active ALS unit of work |
+| `LATTICE_SCOPE_UNAVAILABLE` | `Scope.Request` or `Scope.Tenant` provider resolved without an active scope |
+| `LATTICE_ROUTE_CONFLICT` | Overlapping route patterns compiled inside `Router` |
+
+### Writing Safe Custom Error Hierarchies
+
+Domain errors intended for HTTP callers or event DLQ telemetry should subclass `AppError` cleanly with stable HTTP statuses and serializable metadata:
+
+```ts
+import { AppError } from "latticejs-core"
+
+export class QuotaExceededError extends AppError {
+  constructor(orgId: string, limit: number) {
+    super(`Organization ${orgId} exceeded monthly quota (${limit})`, {
+      code: "QUOTA_EXCEEDED",
+      status: 429,
+      details: { orgId, limit },
+    })
+  }
+}
+```
+
+When thrown inside any controller or middleware stage, `toErrorResponse()` maps `QuotaExceededError` directly to HTTP `429`, sets `x-request-id` / `requestId`, and preserves `details` cleanly without exposing stack frames in production.
+
 ## Related Reading
 
 - [Modules & Dependency Injection](/docs/concepts/modules-and-di) — How `Disposable` cleans up request/tenant resources.

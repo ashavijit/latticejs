@@ -70,6 +70,39 @@ You do not need a flag-day rewrite. Wrap your existing Express `app` inside `Exp
 - **Node minimum:** Requires Node.js `>= 20.11` (`crypto.randomUUID`, `AsyncLocalStorage`, native `fetch`, `WebSocket` tests).
 - **AOT manifest strictness:** When booting via `bootAot()`, always re-run `npx lattice build --static` whenever modifying module topology so `dist/aot.manifest.json` SHA-256 checksum matches deployed code.
 
+### 4. Step-by-Step Verification Checklist After Migrating
+
+```bash
+# 1. Confirm zero Stage 3 decorator / TypeScript strict errors
+npx tsc --noEmit
+
+# 2. Verify static AST analysis matches runtime topology cleanly
+npx lattice build --static --no-metadata
+npx lattice doctor --static dist/graph.json --strict
+
+# 3. Inspect all compiled routes & emitted OpenAPI 3.1 / AsyncAPI 3.0 contracts
+npx lattice routes
+npx lattice openapi --out=dist/openapi.json
+npx lattice asyncapi --out=dist/asyncapi.json
+
+# 4. Run benchmarks locally against raw node:http (B2 gate <= 15%)
+node benchmarks/cold-start.mjs
+node benchmarks/http-overhead.mjs --assert
+```
+
+### Troubleshooting Performance Regressions During Migration
+
+- **Unexpected per-request overhead spike?** Verify controllers handling high-volume endpoints do not allocate `Scope.Request` unnecessarily unless reading per-request providers like `TENANT`, and resolve injected dependencies via constructor `static deps` rather than calling `ctx.container.resolve()` inside hot loops.
+- **High memory under `RateLimit` bursts?** Bound `MemoryRateLimitStore` cleanly via `maxEntries` or back distributed pods with `RedisRateLimitStore` from `latticejs-adapter-redis`.
+- **Excessive gzip CPU usage on tiny payloads?** Keep `compression({ threshold: 1024 })` enabled so tiny sub-1KB JSON responses skip Brotli/Gzip buffer work completely.
+- **Cold-start regressions above `100ms`?** Check that synchronous top-level imports in `app.module.ts` avoid eager database handshakes outside `onApplicationBootstrap()`, keeping `Application.create()` strictly declarative until `listen()` opens network sockets.
+
+## Benchmarking Checklist for Adapter Authors
+
+1. Wire your `HttpAdapter` cleanly against `benchmarks/servers/lattice-app.mjs` (`router` + 24-item JSON catalog serialization).
+2. Run `autocannon -c 50 -d 5` across both bare framework/runtime baseline and Lattice adapter wrapper.
+3. Verify `1 - adapterRps / rawBaselineRps` remains comfortably below `0.15` (`15%`) with zero `non2xx` or socket timeouts across `close()` shutdown drain.
+
 ## Related Reading
 
 - [Static AST, AOT Boot & Deployment](/docs/guides/aot-and-production-deployment) — Production container boot with `bootAot()`.

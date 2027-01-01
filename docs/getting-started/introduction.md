@@ -98,6 +98,70 @@ await app.listen(3000)
 
 When `Application.create(AppModule)` completes, `app.graph` already contains every module, provider, route, and OpenAPI schema reference, and `/health`, `/health/live`, `/health/ready`, and `/openapi.json` are immediately served alongside `/greetings`.
 
+## How Execution Differs From Reflect-Based Frameworks
+
+To understand why LatticeJS behaves predictably under strict bundling (`esbuild`, `tsup`, SWC, Bun) and multi-tenant isolation, trace the four distinct bootstrap phases inside `Application.create(AppModule)`:
+
+```text
+Stage 1: Discover & Lower Module Tree
+  ModuleTree (AppModule -> imports)  ==>  Normalized Provider & Controller Bindings
+  (Reads explicit `static deps` / `@Injectable` symbols; never touches constructor code)
+
+Stage 2: Freeze & Validate Graph IR
+  validateGraph(graph)  ==>  Detects cycles, private imports, duplicate tokens, and scope widening
+  plugins.setup / plugins.finalize  ==>  Appends HTTP routes, AsyncAPI events, queues, workflows
+
+Stage 3: Deterministic Singleton Instantiation & Startup Hooks
+  Topologically sorts dependency DAG  ==>  Instantiates singletons once
+  Runs STARTUP_HOOKS (`onConfigLoaded` -> ... -> `onApplicationReady`) with LIFO rollback on failure
+
+Stage 4: Transport Binding & Request Fast Path
+  Controllers bind once by graph ID onto compressed RadixTree leaves
+  Requests run lazy `LatticeContext` over `AsyncLocalStorage` without re-walking metadata
+```
+
+## Functional vs Decorated Authoring Equivalence
+
+Every abstraction in LatticeJS exports both an ergonomic Stage 3 decorator surface and a plain TypeScript factory function. Both forms emit the **exact same `ApplicationGraph` node IDs and runtime bindings**, so teams can write zero-decorator modules without sacrificing OpenAPI, AsyncAPI, or Devtools UI support:
+
+```ts
+import { Application, defineModule, defineService, Scope } from "latticejs-core"
+import { dto, string } from "latticejs-data"
+import { HttpModule, routes } from "latticejs-http"
+
+const EchoOut = dto({ echoed: string(), ts: string() }, { name: "EchoOut" })
+
+const ClockService = defineService({
+  name: "ClockService",
+  scope: Scope.Singleton,
+  factory: () => ({ nowIso: () => new Date().toISOString() }),
+})
+
+const echoRoutes = routes("/echo").get(
+  "/:text",
+  { response: EchoOut },
+  async (ctx) => {
+    const clock = await ctx.container.resolve(ClockService)
+    return { echoed: ctx.request.params["text"] ?? "", ts: clock.nowIso() }
+  },
+)
+
+export const FunctionalAppModule = defineModule({
+  name: "app",
+  imports: [HttpModule.forRoot({ port: 3000, routes: [echoRoutes] })],
+  providers: [ClockService],
+})
+
+const { graph } = await Application.inspect(FunctionalAppModule)
+console.log(graph.routes.map((r) => r.id)) // ["route:GET /echo/:text", "route:GET /health", ...]
+```
+
+## Runtime Environments & Versioning Policy
+
+- **Node.js `>= 20.11`:** Primary runtime across `NodeHttpAdapter`, `FastifyHttpAdapter`, `ExpressHttpAdapter`, `PostgresDatabase`, `RedisClient`, `NatsClient`, `KafkaEventBridge`, and `SqsEventBridge`.
+- **Bun `>= 1.1`:** Supported via `BunHttpAdapter` (`latticejs-adapter-bun`), running the full middleware pipeline and `@Contract` layer natively over `Bun.serve()`.
+- **Package stability (`v0.1.0`):** Every public symbol documented under `/docs/packages/*` is covered by Vitest unit and export-collision tests (`packages/latticejs/tests/meta.test.ts`), and framework error codes under `LatticeErrorCode` are frozen once shipped.
+
 ## Next Steps
 
 - **Install and run your first app:** [Quickstart](/docs/getting-started/quickstart)

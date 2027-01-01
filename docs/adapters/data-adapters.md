@@ -22,9 +22,10 @@ import { PostgresDatabase } from "latticejs-adapter-postgres"
   imports: [
     DatabaseModule.forRoot({
       adapter: new PostgresDatabase({
-        connectionString: process.env["DATABASE_URL"],
-        max: 20,
-        idleTimeoutMillis: 30_000,
+        url: process.env["DATABASE_URL"],
+        poolSize: 20,
+        connectionTimeoutMs: 5_000,
+        statementTimeoutMs: 10_000,
       }),
     }),
   ],
@@ -44,7 +45,7 @@ Inside `db.transaction(async (tx) => ..., { isolation, readOnly })`:
 import { PostgresDatabase, PostgresRepository } from "latticejs-adapter-postgres"
 import type { OutboxRecord } from "latticejs-events"
 
-const db = new PostgresDatabase({ connectionString: process.env["DATABASE_URL"] })
+const db = new PostgresDatabase({ url: process.env["DATABASE_URL"] })
 const outboxRepo = new PostgresRepository<OutboxRecord>(db, "lattice_outbox")
 
 await db.transaction(async (tx) => {
@@ -78,7 +79,7 @@ const redisUrl = process.env["REDIS_URL"] ?? "redis://127.0.0.1:6379"
   name: "app",
   imports: [
     DatabaseModule.forRoot({
-      adapter: new PostgresDatabase({ connectionString: process.env["DATABASE_URL"]! }),
+      adapter: new PostgresDatabase({ url: process.env["DATABASE_URL"]! }),
     }),
     CacheModule.forRoot({
       defaultTtlMs: 30_000,
@@ -100,6 +101,39 @@ export class AppModule {}
 ## Health Checks & Connection Draining
 
 Passing `PostgresDatabase` into `DatabaseModule` and `RedisCacheAdapter` into `CacheModule` registers their `ping()` and `close()` methods automatically onto `OnHealthCheck` (`/health/ready`) and `onApplicationShutdown`, preventing pod termination from dropping active SQL transactions or leaving open TCP sockets.
+
+## Fail-Fast & Resilience Options Reference
+
+### `PostgresDatabaseOptions`
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `url` | — | Full `postgres://user:pass@host:port/db` connection string |
+| `host`, `port`, `user`, `password`, `database` | `pg` defaults | Discrete connection params when omitting `url` |
+| `ssl` | `false` | Boolean or Node `tls.ConnectionOptions` for RDS / Cloud SQL CAs |
+| `poolSize` | `10` | Maximum concurrent pooled clients (`pg.Pool` `max`) |
+| `connectionTimeoutMs` | `5_000` | Acquire timeout before rejecting pool checkout |
+| `statementTimeoutMs` | — | Server-side Postgres `statement_timeout` ceiling |
+| `onError` | — | Idle-client error callback preventing uncaught `Pool` crashes |
+
+### `RedisClientOptions` (Zero-Dep RESP3 Engine)
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `url` | — | `redis://` or `rediss://` URL (automatically enables TLS for `rediss://`) |
+| `username`, `password`, `database` | — | Redis `>= 6` ACL credentials and logical DB index |
+| `tls` | Auto on `rediss://` | TLS / mTLS certificate configuration |
+| `maxPending` | Bounded | Rejects new commands immediately once in-flight queue saturates |
+| `commandTimeoutMs` | Configured default | Rejects hung socket commands fast so `CacheManager` falls through cleanly |
+| `maxReconnectDelayMs` / `maxReconnectAttempts` | Exponential backoff | Backoff starts at `50ms` and doubles safely on socket loss |
+
+Because `RedisClient` fails fast while disconnected instead of buffering unbounded promises, a transient cache outage degrades safely to source database queries rather than exhausting pod heap memory.
+
+## Troubleshooting Common Postgres & Redis Integration Errors
+
+- **`UniqueViolation` (`23505`) caught inside `tx`:** Remember that in PostgreSQL, any failed statement aborts the current transaction block unless enclosed inside an inner nested savepoint (`db.transaction(async (innerTx) => ..., { parentTx: tx })`).
+- **`rediss://` TLS certificate validation on managed providers:** Pass `{ tls: { ca: fs.readFileSync("ca.pem") } }` directly into `RedisClientOptions` or `RedisCacheAdapter` when connecting to self-signed VPC clusters.
+- **Unexpected cache misses across containers:** Ensure `prefix` (`keyPrefix`) and environment serializer versions stay identical across replicas, and never fall back to `MemoryCacheAdapter` in multi-replica Kubernetes deployments unless caches are strictly per-pod ephemeral lookups.
 
 ## Related Reading
 

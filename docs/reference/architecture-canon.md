@@ -63,6 +63,27 @@ Scopes form a strict rank ordering (`Singleton < Module < Tenant < Request < Tra
 
 Packages publish under unscoped names (`latticejs`, `latticejs-core`, `latticejs-http`, `latticejs-data`, `latticejs-events`, `latticejs-cli`, `latticejs-devtools`, and `latticejs-adapter-*`) so installation commands remain uniform and friction-free across registries without org scope configuration issues.
 
+## 7. Graph Identity Registries Over Cross-Package Imports
+
+Whenever two peer packages need to cooperate without violating the acyclic dependency graph (for example `latticejs-http` contributing WebSocket channels while `latticejs-events` builds a unified `AsyncAPI 3.0` specification), they **never** import one another. Instead:
+- Coordinated extension slots live under process-wide `Symbol.for("latticejs.*")` `WeakMap` registries keyed directly by the immutable frozen `ApplicationGraph` reference.
+- Removing either package degrades gracefully without dead code or broken runtime imports.
+- Multiple concurrent `Application` instances running inside parallel Vitest suites remain completely isolated because each test application creates its own frozen `ApplicationGraph` identity.
+
+## 8. Disjoint Umbrella Exports Enforced by CI
+
+The convenience meta-package `latticejs` re-exports `latticejs-core`, `latticejs-data`, and `latticejs-http` from one barrel (`import { Application, dto, Controller } from "latticejs"`). In TypeScript, accidental name collisions between wildcard `export *` re-exports silently disappear instead of throwing a compile error. LatticeJS guards against silent symbol vanishing via `packages/latticejs/tests/meta.test.ts`, which inspects every runtime export across all three sub-packages in CI and fails the build immediately if any identifier collides.
+
+## 9. Explicit Error Remediation Contract
+
+Framework exceptions (`LatticeError`) treat missing remediation instructions as an invariant failure (`LatticeErrorOptions.fix: string` is mandatory at type level). Every structural failure renders:
+1. Stable machine error code (`LatticeErrorCode`)
+2. Plain description of the invariant broken
+3. Location (`module:*` / `provider:*`) and arrowed dependency trace
+4. Concrete `Fix: ...` action usable immediately from CI logs
+
+Every public error code under `LatticeErrorCode` stays immutable once released so CLI parsers and monitoring alerts never break across patch/minor upgrades.
+
 ## Related Reading
 
 - [Modules & Dependency Injection](/docs/concepts/modules-and-di) — Concrete scope rules and examples.

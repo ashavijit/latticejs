@@ -72,13 +72,56 @@ expect(runDoctor(server.app.graph).filter((f) => f.severity === "warning")).toEq
 
 Enable and tune security protections directly on `HttpModule.forRoot(...)`:
 
-1. **Request body size bounds (`bodyParser`):** Enforces explicit byte limits (`limit`, returning `413 Payload Too Large` before allocating oversized JSON trees in memory) and rejects invalid `Content-Type` headers with `415 Unsupported Media Type`.
+1. **Request body size bounds (`bodyParser`):** Enforces explicit byte limits (`limit`, defaulting to `1024 * 1024` bytes / `1 MiB`, returning `413 Payload Too Large` before buffering oversized JSON trees in memory) and checks claimed media types (`json`, `urlencoded`, `text`, plus `unknown: "raw" | "ignore" | "reject"` returning `415 Unsupported Media Type`).
 2. **Slow-client / Slowloris timeouts (`timeout` & `adapterOptions`):**
-   - Pipeline stage `timeout({ timeoutMs: 10_000 })` aborts stalled handlers cleanly via `AbortSignal` and returns `408 Request Timeout`.
+   - Pipeline stage `timeout({ ms: 10_000, message: "Upstream timed out" })` aborts stalled handlers cleanly via `AbortSignal` (`ctx.signal`) and returns `408 Request Timeout` while suppressing unhandled rejection crashes from the losing downstream promise.
    - `adapterOptions: { requestTimeout, headersTimeout, keepAliveTimeout }` enforces socket-level header & body deadlines across Node, Fastify, and Express adapters.
-3. **Security headers (`security: {}`):** Adds defensive transport headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Strict-Transport-Security`, configurable `Content-Security-Policy`) in one global pipeline stage.
-4. **Rate limiting (`rateLimit`):** Enforces token/fixed-window quotas returning `429 Too Many Requests` + `Retry-After` headers using either `MemoryRateLimitStore` locally or `RedisRateLimitStore` horizontally across pods.
-5. **Graceful readiness draining (`health` + `shutdownGraceMs`):** As soon as `beforeApplicationShutdown` triggers, `/health/ready` flips to `503 Service Unavailable` so ingress load balancers stop sending traffic while `HttpTransport` waits `shutdownGraceMs` for active requests to complete.
+3. **Security headers (`security: {}`):** Applies strict defense-in-depth headers by default (`Content-Security-Policy` with `default-src 'self'` and `object-src 'none'`, `Strict-Transport-Security` when HTTPS is active, `X-Frame-Options: DENY` / `SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`, and `hidePoweredBy: true`).
+4. **CORS Credential Guard (`cors`):** Refuses insecure configurations at startup (`TypeError` thrown immediately if `origin: "*"` or `origin: true` is paired with `credentials: true`), and sets `Vary: Origin` whenever origin varies by request.
+5. **Rate limiting (`rateLimit`):** Enforces fixed-window or token-bucket quotas (`limit`, `windowMs`, `strategy`, `key`, `skip`, `headers`, `maxEntries`) returning `429 Too Many Requests` + `RateLimit-*` / `Retry-After` headers using either `MemoryRateLimitStore` locally or `RedisRateLimitStore` horizontally across pods.
+6. **Graceful readiness draining (`health` + `shutdownGraceMs`):** As soon as `beforeApplicationShutdown` triggers, `/health/ready` flips to `503 Service Unavailable` so ingress load balancers stop sending traffic while `HttpTransport` waits `shutdownGraceMs` for active requests to complete.
+
+## Hardened Production HttpModule Example
+
+```ts
+import { HttpModule } from "latticejs-http"
+
+HttpModule.forRoot({
+  port: 3000,
+  shutdownGraceMs: 15_000,
+  timeout: { ms: 10_000 },
+  bodyParser: { limit: 512 * 1024, unknown: "reject" },
+  cors: {
+    origin: ["https://app.example.com", "https://admin.example.com"],
+    credentials: true,
+    maxAge: 86_400,
+  },
+  security: {
+    contentSecurityPolicy: {
+      directives: {
+        "default-src": ["'self'"],
+        "script-src": ["'self'", "https://cdn.example.com"],
+      },
+    },
+    frameOptions: "DENY",
+  },
+  rateLimit: {
+    limit: 200,
+    windowMs: 60_000,
+    strategy: "token-bucket",
+    key: (ctx) => ctx.tenant?.id ?? ctx.request.ip,
+    headers: true,
+  },
+})
+```
+
+## Integration Testing Error Paths & Timeouts
+
+Inside Vitest suites using `createTestServer(AppModule)`, verify boundary defenses explicitly:
+- Post a payload exceeding `bodyParser.limit` and assert HTTP `413` (`PayloadTooLarge`).
+- Pass conflicting origin/credential pairs in unit tests to confirm startup throws synchronously.
+- Stub a slow repository with `ctx.signal.addEventListener("abort", ...)` under `timeout({ ms: 25 })` to verify downstream SQL/HTTP work cancels cleanly with HTTP `408`.
+- Verify `securityHeaders()` policies directly in Vitest (`expect(res.headers.get("x-content-type-options")).toBe("nosniff")`) and confirm `Strict-Transport-Security` activates automatically behind HTTPS reverse proxies (`x-forwarded-proto: https`).
 
 ## Related Reading
 

@@ -29,10 +29,10 @@ export class NatsBridgeRunner implements OnApplicationBootstrap, OnApplicationSh
 
   constructor(bus: EventBus) {
     this.#nats = new NatsClient({ servers: [process.env["NATS_URL"] ?? "nats://127.0.0.1:4222"] })
-    const js = new JetStreamClient(this.#nats)
+    const js = new JetStreamClient({}, this.#nats)
     this.#bridge = new JetStreamEventBridge(bus, js, {
-      stream: { name: "LATTICE_EVENTS", subjects: ["lattice.events.>"] },
-      consumer: { durableName: "orders-workers" },
+      stream: { name: "LATTICE_EVENTS", subjects: ["lattice.events.>"], retention: "limits" },
+      consumer: { stream: "LATTICE_EVENTS", durable: "orders-workers", deliverPolicy: "new" },
     })
   }
 
@@ -93,6 +93,44 @@ export const metricsPlugin = (endpoint = "/metrics"): Plugin =>
 ```
 
 Attach custom plugins at bootstrap via `Application.create(AppModule, { plugins: [metricsPlugin()] })`. Note: whenever a plugin owns per-application state (caches, registries, timers), export a factory `() => definePlugin(...)` (`PluginFactory`) so parallel Vitest apps never leak state between runs.
+
+## Adapter Delivery Guarantees Comparison
+
+| Bridge Adapter | Ordering Scope | Duplicate / Loop Defense | Persistence & Replay |
+| --- | --- | --- | --- |
+| `NatsEventBridge` | Subject-level best-effort | Unique `origin` UUID filtering | Ephemeral pub/sub (core NATS) |
+| `JetStreamEventBridge` | Durable consumer sequence | `$JS.ACK.*` ack/nak/term + `origin` filter | At-least-once stream retention (`limits` / `workqueue`) |
+| `KafkaEventBridge` | Partition key (`partitionKey` opt) | `x-lattice-origin` header filtering | Durable partitioned topic logs + consumer offsets |
+| `SqsEventBridge` | Standard unordered or FIFO group | `fifo: true` -> `messageDeduplicationId = event.id` + `origin` | Managed queue retention + `retryVisibilitySeconds` backoff |
+| `RedisEventBridge` | Channel broadcast | Unique `origin` envelope filter | Ephemeral RESP Pub/Sub (ideal for socket fan-out) |
+
+### Testing Brokers Offline Without Docker
+
+Each messaging adapter accepts an inject-friendly transport interface (`KafkaTransport`, `SqsClient`) or clean connection options matching local test suites (`adapters/nats/tests/`, `adapters/redis/tests/fake-redis.ts`), allowing fast deterministic verification of serialization, `origin` loop filtering, dead-letter retries, and shutdown unwinding directly inside `vitest run`.
+
+### Wiring Kafka & SQS Bridges with AWS SDK / KafkaJS
+
+```ts
+import { KafkaEventBridge } from "latticejs-adapter-kafka"
+import { SqsEventBridge } from "latticejs-adapter-sqs"
+
+// Partition strictly per customer tenant inside Kafka
+const kafkaBridge = new KafkaEventBridge(bus, kafkaTransport, {
+  topic: "lattice.orders",
+  groupId: "billing-service",
+  partitionKey: (evt) => String((evt.payload as { tenant?: string }).tenant ?? evt.id),
+})
+
+// Or bridge over FIFO AWS SQS guaranteeing per-event deduplication
+const sqsBridge = new SqsEventBridge(bus, sqsClient, {
+  queueUrl: process.env["SQS_QUEUE_URL"]!,
+  fifo: true,
+  waitTimeSeconds: 20,
+  retryVisibilitySeconds: 5,
+})
+```
+
+Both bridges hook `onApplicationShutdown()` so `bridge.stop()` unsubscribes consumers, awaits in-flight polls, and restores the underlying `EventBus.emit` binding cleanly during `app.close()`.
 
 ## Related Reading
 

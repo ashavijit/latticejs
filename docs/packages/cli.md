@@ -109,6 +109,51 @@ npx lattice asyncapi --out=dist/asyncapi.json
 npx lattice ui --port=4100
 ```
 
+---
+
+## Programmatic CLI & Custom Command Authoring
+
+`latticejs-cli` exports its internal argument parser (`parseArgs`, `defineCommand`, `suggest`) and terminal formatting helpers (`table`, `tree`, `color`, `symbol`) so platform teams can build workspace-specific commands using the same UX conventions:
+
+```ts
+import { defineCommand, ExitCode } from "latticejs-cli"
+
+export const smokeCommand = defineCommand({
+  name: "smoke",
+  summary: "Verify compiled graph health cleanly.",
+  flags: {
+    strict: { type: "boolean", description: "Escalate warnings cleanly." },
+  },
+  async run({ args, out }) {
+    out(`Running smoke check (strict=${Boolean(args.flags["strict"])})`)
+    return ExitCode.Ok
+  },
+})
+```
+
+### `lattice generate` (`g`) Blueprint Reference
+
+Running `npx lattice generate <schematic> <name>` supports previewing exact file writes safely first:
+
+| Schematic | Aliases / Files Created | Key Flags |
+| --- | --- | --- |
+| `module` | `<name>.module.ts` declaring clean `@Module({ name })` | `--dry-run`, `--force` |
+| `controller` | `<name>.controller.ts` wired with `@Controller` + DTO stub | `--module <name>` |
+| `service` | `<name>.service.ts` annotated with `@Injectable()` | `--module <name>` |
+| `dto` | `<name>.dto.ts` defining typed `dto()` + `Infer<...>` | `--dry-run` |
+| `event` | `<name>.event.ts` defining typed `event()` payload | `--dry-run` |
+| `guard` | Named `NamedStage` middleware guard helper | `--dry-run` |
+| `resource` | Full vertical slice (`module`, `controller`, `service`, `dto`, spec) | `--functional`, `--dry-run` |
+
+### `lattice ui` Live Endpoints Reference
+
+When running `npx lattice ui --port=4100 --host=127.0.0.1`, the server exposes:
+- `GET /` & `GET /__lattice` — Self-contained interactive HTML Devtools SPA
+- `GET /__lattice/api/graph` — Live normalized `ApplicationGraph` JSON
+- `GET /__lattice/api/doctor` — Current `runDoctor` diagnostics array
+- `GET /__lattice/api/mermaid` & `GET /__lattice/api/dot` — Plain-text diagram exports
+- `GET /__lattice/api/state` — Process uptime, Node memory RSS/heap, built `dist/*` byte sizes, and parsed `aot.manifest.json` stages
+
 ## Related Reading
 
 - [Static AST, AOT Boot & Deployment](/docs/guides/aot-and-production-deployment) — CI automation & `bootAot` usage.

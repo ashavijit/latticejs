@@ -97,6 +97,52 @@ Always pass explicit schema names inside `dto(shape, { name: "Order" })`:
 
 `runDoctor(graph)` flags any HTTP route missing `@Contract(...)` as a `"warning"` with rule `"uncontracted-route"`. Adding a strict doctor gate (`lattice doctor --strict`) in CI guarantees 100% of HTTP routes stay contracted and present in `/openapi.json`.
 
+## Inspecting Generated OpenAPI & AsyncAPI JSON Output
+
+Running `npx lattice openapi --pretty` over a contracted controller produces compliant **OpenAPI `3.1.0`** JSON ready for Swagger UI, Scalar, Redocly, or typed client generators (`openapi-typescript`, `orval`):
+
+```json
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Orders API", "version": "1.0.0" },
+  "paths": {
+    "/orders": {
+      "post": {
+        "operationId": "OrdersController_create",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreateOrder" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Order" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateOrder": { "type": "object", "required": ["customerEmail", "amountCents"] },
+      "Order": { "type": "object", "required": ["id", "status"] }
+    }
+  }
+}
+```
+
+Similarly, `npx lattice asyncapi --pretty` emits compliant **AsyncAPI `3.0.0`** channels connecting `event_*`, `queue_*`, and `ws__*` endpoints cleanly into `#/components/messages/*` and `#/components/schemas/*` without writing parallel YAML specifications.
+
+### Troubleshooting Missing Spec Fields or Duplicate Schemas
+
+- **Endpoint missing from `paths`?** Internal framework health endpoints (`/health`, `/health/live`, `/health/ready`) and docs endpoints are excluded intentionally; user routes missing completely indicate the owning module wasn't imported in root `AppModule.imports`.
+- **`Anonymous1` schema names appearing in Swagger?** Pass `{ name: "MyDto" }` as the second argument to every `dto(shape, { name })` and `fromStandardSchema(zodSchema, { name })`.
+- **Standard Schema (Zod) schemas missing rich JSON Schema constraints?** Native `dto()` builders emit full JSON Schema 2020-12 (`minimum`, `maxLength`, `format`, `pattern`, `enum`); pass explicit JSON Schema metadata or prefer `dto()` on public HTTP contract boundaries when generating downstream client SDKs.
+
 ## Related Reading
 
 - [Contracts, DTOs & Schemas](/docs/concepts/contracts-and-schemas) — How `dto()` converts schemas to JSON Schema 2020-12.

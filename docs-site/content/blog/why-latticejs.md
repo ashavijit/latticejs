@@ -117,6 +117,18 @@ No architecture fits every workload. Avoid LatticeJS when:
 - **You are building a single-file 15KB edge proxy for Cloudflare Workers or Deno Deploy:** Hono's minimal Web Fetch router starts faster in sub-millisecond V8 isolates where DI containers, outbox workers, and long-lived database pools do not exist.
 - **Your codebase relies strictly on third-party NestJS ecosystem wrappers:** Switching purely to swap decorator syntax adds migration churn unless you specifically want zero-reflection builds, `Scope.Tenant` isolation, or built-in static AST CI inspection.
 
+## Inside the Graph Engine: Walking One Concrete Boot
+
+To make the Graph IR advantage concrete, look at what happens in the 27.6 milliseconds between `Application.create(AppModule)` and `app.listen(3000)`:
+
+1. **`collectModuleDefinitions()` walks the module tree** (`AppModule` -> `AccountsModule` + `HttpModule`) without instantiating classes. Every `@Module` and `defineModule()` resolves into immutable `ModuleNode` metadata recording explicit `imports`, `providers`, `controllers`, and `exports`.
+2. **`buildGraph()` normalizes every provider kind** — class providers reading `static deps`, factory providers, values, aliases, conditional providers selecting `env("NODE_ENV")`, and `tenantProvider()` variant trees — assigning deterministic IDs like `provider:accounts/AccountsService`.
+3. **`validateGraph()` proves soundness** across five mathematical invariants before allocating memory for pools or sockets: zero cycles (`LATTICE_CIRCULAR_DEPENDENCY`), zero unresolved tokens (`LATTICE_UNRESOLVED_DEPENDENCY`), zero private leakage across module borders (`LATTICE_MODULE_BOUNDARY_VIOLATION`), zero duplicate bindings, and zero scope widening (`LATTICE_SCOPE_WIDENING`).
+4. **Plugins finalize the frozen graph:** `HttpModule` compiles static, param, and wildcard paths into a single compressed `RadixTree`, registers `#/components/schemas/*` directly into OpenAPI 3.1, and pre-binds `Singleton` controller references by ID (`container.resolveById`) so hot-path requests bypass DI lookups entirely.
+5. **Startup & shutdown stay symmetric:** Lifecycle hooks fire strictly from lowest topological dependencies upward (`onConfigLoaded` -> `onGraphReady` -> `onModuleInit` -> `onApplicationBootstrap` -> `onModuleReady` -> `onApplicationListen` -> `onApplicationReady`), and any mid-boot exception triggers reverse LIFO cleanup automatically so open connections never leak.
+
+When developers ask why LatticeJS feels noticeably calmer under complex enterprise domains than ad-hoc router stacks, it comes down to this single invariant: **wiring errors, doc drift, and tenant scope leaks become deterministic build/bootstrap properties rather than intermittent production incidents.**
+
 ## Next Steps
 
 - Compare line-by-line against NestJS: [LatticeJS vs NestJS](/blogs/latticejs-vs-nestjs)

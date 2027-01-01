@@ -77,6 +77,35 @@ HttpModule.forRoot({
 - **NATS & JetStream (`NatsClient`, `JetStreamClient`, `NatsEventBridge`):** Native NATS TCP protocol + persistent consumer streams with zero external dependencies.
 - **Kafka & SQS (`KafkaEventBridge`, `SqsEventBridge`):** Topic partitioning / consumer groups for KafkaJS, plus Standard/FIFO long-polling & visibility timeout management for AWS SQS / LocalStack, all using unique `origin` IDs to eliminate cross-pod echo loops.
 
+## 4. Putting CI Diffs & Impact Blast Radius Into GitHub Actions
+
+Once `dist/graph.json` builds deterministically via `lattice build --static --no-metadata` in pull requests, two terminal gates protect every merge cleanly:
+
+```bash
+# Step A: Compare target branch baseline graph against current PR AST graph
+npx lattice diff main-dist/graph.json dist/graph.json
+
+# Step B: Check downstream impact radius for any core domain token modified in PR
+npx lattice impact provider:billing/FeePolicy
+# Outputs every provider, controller, HTTP route, event, and queue transitively impacted
+```
+
+Unlike text regex linters or manual reviewer checklists, `lattice diff` understands module boundaries and contracts structurally: removing an exported token that another domain module consumes, loosening a route `@Contract()` response schema, or introducing a `Scope.Singleton -> Scope.Request` dependency immediately surfaces as an unmistakable structured delta before code ever hits staging.
+
+### Upgrading Devtools UI Across Local & CI Artifacts
+
+Need offline review artifacts attached directly to build outputs? Run `npx lattice graph --format=html --out=dist/explorer.html --static` in CI to upload a self-contained zero-dependency HTML topology viewer displaying every module, route, contract, event, saga step, queue worker, and `runDoctor` finding straight from `file://` or GitHub Actions artifacts.
+
+### Inspecting Live State Over `/__lattice/api/*`
+
+When launching `npx lattice ui --port=4100` locally during feature development, five lightweight endpoints power the SPA directly without third-party frontend toolchains:
+- `GET /__lattice/api/graph` — Complete normalized `ApplicationGraph` JSON
+- `GET /__lattice/api/doctor` — Live advisory findings (`runDoctor`)
+- `GET /__lattice/api/dot` & `GET /__lattice/api/mermaid` — Plain-text diagram exports ready for architecture review embeds or CI artifacts
+- `GET /__lattice/api/state` — Process RSS/heap stats, `dist/*` sizes, and parsed `aot.manifest.json` topological boot sequence
+
+Note that `renderDevtoolsHtml()` produces the exact same visual UI completely offline via `npx lattice graph --format=html --out=dist/explorer.html`, so teams can inspect static PR graphs straight from GitHub Actions build artifacts without spinning up a server.
+
 ## Why Separate Static AST + Adapters vs Framework Monoliths?
 
 - **Why do this?** CI stays fast and hermetic (`23ms` static build in `examples/event-driven` with zero containers booted), and production pods swap transports or brokers without rewriting tests (every adapter honors the same `MemoryDatabase` / `MemoryCacheAdapter` / `EventBus` semantics).

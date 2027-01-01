@@ -111,6 +111,28 @@ export interface HttpAdapter {
 
 Translate incoming server request headers, method, normalized path, query (`parseQuery`), body, and client IP (`clientAddress`) into `HttpRequest` / `HttpResponse`, invoke `await dispatch(req, res)`, and trigger `AbortController` on premature client disconnect so streaming handlers abort cleanly.
 
+### Required `HttpRequest` & `HttpResponse` Adapter Responsibilities
+
+When authoring a custom adapter (e.g. HTTP/2, AWS Lambda API Gateway event bridge, or Cloudflare/WinterCG Fetch runtime):
+1. **Normalize paths early:** Pass incoming URLs through `normalizePath()` before calling `dispatch(req, res)` so trailing slashes and encoded slashes match compressed `RadixTree` rules consistently.
+2. **Parse query strings safely:** Use exported `parseQuery(search)` to produce uniform `string | readonly string[]` `QueryValue` entries.
+3. **Preserve `AbortSignal` propagation:** Connect underlying socket `close` events (`!writableEnded`) to an `AbortController` on `req.signal` so `timeout()` and streaming SQL cancellation work reliably across adapters.
+4. **Skip bodies on bodyless methods:** Use `isBodyless(method, status)` when writing headers so `HEAD`, `204`, and `304` responses never emit illegal entity chunks.
+5. **Respect graceful shutdown deadlines:** Reject new connections immediately inside `close(gracePeriodMs)` and wait up to `gracePeriodMs` (`10_000ms` default) before destroying lingering keep-alive sockets.
+
+## Adapter Feature Compatibility Matrix
+
+| Capability | `NodeHttpAdapter` | `BunHttpAdapter` | `FastifyHttpAdapter` | `ExpressHttpAdapter` |
+| --- | --- | --- | --- | --- |
+| Zero external adapter deps | Built-in (`http`) | **0 deps** (uses `Bun.serve`) | Uses `fastify` | Uses `express` |
+| RFC 6455 WebSocket `onUpgrade` | Native | Bun / custom upgrade | Via `fastify.server` | Via Node `http.Server` |
+| `AdapterOptions` timeouts | Native `node:http` | `stop()` grace race | `instance.server` timeouts | Wrapped HTTP server |
+| Existing plugin ecosystem reuse | Pure Lattice pipeline | Web Standard handlers | Fastify hooks & plugins | Express router mounting |
+
+### Verifying `NodeHttpAdapter` Shutdown & Keep-Alive Options
+
+Tune socket deadlines globally on `NodeHttpAdapter` via `HttpModule.forRoot({ adapterOptions: { keepAliveTimeout: 5_000, headersTimeout: 10_000, requestTimeout: 30_000 } })` so idle ALB/Nginx upstream sockets never reset prematurely under HTTP/1.1 keep-alive pooling.
+
 ## Related Reading
 
 - [Routing, Pipeline & Middleware](/docs/concepts/routing-and-pipeline) — How `dispatch(req, res)` executes the 11-stage pipeline.

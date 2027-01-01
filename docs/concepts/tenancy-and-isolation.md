@@ -119,6 +119,42 @@ export class ProjectsService {
 }
 ```
 
+## Database & Registry Lifecycle Inside Multi-Tenant Apps
+
+### Implementing a Custom Asynchronous `TenantRegistry`
+
+Real B2B deployments store tenant plans, connection URLs, and suspension flags in Postgres or Redis rather than static arrays. Implement `TenantRegistry` (`find(id): Promise<Tenant | undefined>`) and wire it into `TenancyModule.forRoot({ registry })`:
+
+```ts
+import { createTenant, type Tenant, type TenantRegistry } from "latticejs-core"
+import type { Database } from "latticejs-data"
+
+export class PostgresTenantRegistry implements TenantRegistry {
+  constructor(private readonly db: Database) {}
+
+  async find(id: string): Promise<Tenant | undefined> {
+    const res = await this.db.query<{ id: string; tier: string; status: "active" | "suspended" }>({
+      text: "SELECT id, tier, status FROM tenants WHERE id = $1 LIMIT 1",
+      params: [id],
+    })
+    const row = res.rows[0]
+    if (row === undefined) return undefined
+    return createTenant(row.id, { tier: row.tier, status: row.status })
+  }
+}
+```
+
+When `loadTenant()` runs on each inbound request:
+1. Missing tenants reject cleanly (`LATTICE_NOT_FOUND` -> HTTP `404`) instead of silently routing traffic to a fallback customer.
+2. Non-active tenants (`status: "suspended"` or `"disabled"`) fail `isServable(tenant)` immediately with explicit status metadata before controllers or databases run.
+
+### Per-Tenant Memory Bounds & Eviction (`TenantScopeManager`)
+
+Each active tenant owns a dedicated `Scope.Tenant` container cache inside `TenantScopeManager`. To prevent unbounded memory growth in SaaS deployments hosting thousands of inactive workspaces:
+- Configure `scopes: { maxTenants: 250, idleTimeoutMs: 600_000 }` on `TenancyModule.forRoot()`.
+- When capacity fills or idle timers expire, `TenantScopeManager` evicts the least-recently-used tenant scope and runs `container.closeScope()` — invoking `dispose()` on every disposable service (such as per-tenant Postgres pools or open buffers) in strict reverse creation order.
+- A subsequent request for an evicted tenant seamlessly opens a fresh `Scope.Tenant` container instance without restarting the pod.
+
 ## Related Reading
 
 - [Modules & Dependency Injection](/docs/concepts/modules-and-di) — Scope rank checking (`Tenant` rank 2 vs `Request` rank 3).

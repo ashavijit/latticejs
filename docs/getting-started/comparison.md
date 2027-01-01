@@ -56,6 +56,24 @@ export class InvoicesController {
 
 And if a team prefers zero decorators, `routes("/invoices").post("/", { body: CreateInvoiceDto, response: InvoiceDto }, handler)` lowers into the **exact same** `RouteNode` in `ApplicationGraph`.
 
+### 4. Built-In Async Choreography vs Fragmented Middleware Packages
+
+Compare wiring a reliable domain event + background receipt queue across frameworks:
+
+- **Express / Hono / Fastify:** You select and wire a queue package (BullMQ, Bee-Queue, pg-boss), install `ajv` or `zod` separately, hand-write transaction outbox polling SQL, stitch AsyncLocalStorage trace headers manually across async jobs, and author AsyncAPI YAML by hand.
+- **NestJS:** You install `@nestjs/cqrs` + `@nestjs/bullmq` + `@nestjs/event-emitter`, configure decorator metadata across modules, and maintain Swagger/AsyncAPI decorators separately from payload validators.
+- **LatticeJS:** `event()`, `Outbox`, `defineWorkflow()`, `defineQueue()`, and `EventBus` come natively inside `latticejs-events` sharing the exact `dto()` schemas, `AsyncLocalStorage` correlation IDs (`requestId`, `traceId`, `spanId`), and `Repository` transaction abstraction used by HTTP controllers — and automatically export complete **AsyncAPI 3.0.0** documents via `lattice asyncapi`.
+
+### 5. Bundle Weight, Dependency Graph & Cold Start Profile
+
+| Characteristic | LatticeJS (`v0.1.0`) | NestJS (`v10+`) |
+| --- | --- | --- |
+| Third-party packages inside `core` | **0 dependencies** (`node:*` only) | `reflect-metadata`, `rxjs`, `tslib`, `iterare`, platform adapters |
+| Metadata resolution at HTTP runtime | Zero reflection on request path | Dynamic container + metadata scanner lookups |
+| Cold-start benchmark (`benchmarks/cold-start.mjs`) | **`27.6 ms`** median (`Application.create + listen`) | Often `150 ms–500 ms+` as module count grows |
+| CI architecture diffing (`lattice diff`) | Built-in JSON IR comparison | Not built in |
+| Static AST analysis without running code | Built-in (`analyzeProject` / `--static`) | Not built in |
+
 ## Honest Trade-Offs: When to Choose Something Else
 
 Every architectural model carries trade-offs. Choose another tool when:
@@ -63,6 +81,7 @@ Every architectural model carries trade-offs. Choose another tool when:
 - **You need a tiny single-file edge worker (< 20KB) for Cloudflare Workers / Vercel Edge:** Choose **Hono** — Hono targets stateless edge fetch handlers without a server DI container, outbox workers, or Node lifecycle orchestration.
 - **Your org is standardized around existing NestJS ecosystem libraries (`@nestjs/graphql`, `@nestjs/typeorm`, `@nestjs/passport`):** Migrating solely for aesthetic reasons costs velocity unless you specifically want zero-reflection builds, `Scope.Tenant` isolation, static CI AST verification, and sub-30ms cold starts.
 - **You want raw minimal JSON serialization benchmarks with manual plugin callbacks:** Run raw **Fastify** directly or run LatticeJS **over** Fastify via `FastifyHttpAdapter` (`latticejs-adapter-fastify`) when you still want Fastify plugins alongside LatticeJS DI and contracts.
+- **You prefer minimal Express glue around legacy CommonJS middleware:** You can wrap that existing Express instance inside `ExpressHttpAdapter` (`latticejs-adapter-express`) incrementally rather than rewriting old endpoints up front.
 
 ## Related Reading
 

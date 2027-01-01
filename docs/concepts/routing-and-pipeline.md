@@ -102,11 +102,11 @@ Inbound requests flow through a fixed-shape `compose(stages)` onion pipeline con
 | 3 | `securityHeaders` | Sets CSP, HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Referrer-Policy` |
 | 4 | `cors` | Preflight `OPTIONS` handling, `origin` allowlist / predicate, `credentials`, `maxAge` |
 | 5 | `rateLimit` | Fixed/sliding token bucket (`limit`, `windowMs`, custom `store`, `keyBy`) with `429 Retry-After` |
-| 6 | `timeout` | Aborts stalled handlers cleanly via `AbortSignal` (`timeoutMs`) returning `408 Request Timeout` |
+| 6 | `timeout` | Aborts stalled handlers cleanly via `AbortSignal` (`ms`) returning `408 Request Timeout` |
 | 7 | `tenancy` | Resolves `Tenant`, checks registry status, opens LRU `TenantScopeManager` scope |
-| 8 | `cookies` | Parses Cookie headers & verifies/signs cookies (`signValue`, `verifyValue`, `secret`) |
+| 8 | `cookies` | Parses Cookie headers & verifies/signs cookies (`signValue`, `verifyValue`, `secrets`) |
 | 9 | `bodyParser` | Reads JSON/text/form bodies with byte ceiling enforcement (`limit`, `PayloadTooLarge`) |
-| 10 | `compression` | Negotiates `br` / `gzip` / `deflate` encoding above byte threshold (`threshold`, `encoding`) |
+| 10 | `compression` | Negotiates `br` / `gzip` / `deflate` encoding above byte threshold (`threshold`, `encodings`) |
 | 11 | `etag` | Computes strong/weak ETags and short-circuits unchanged reads with `304 Not Modified` |
 | + | Route Stages | `@Use(...)`, `@Contract(...)` (`validate`), and controller/handler invocation |
 
@@ -129,6 +129,40 @@ export const requireApiKey = (expectedKey: string) =>
 ```
 
 Attach it globally in `HttpModule.forRoot({ use: [requireApiKey(key)] })`, per-controller with `@Use(requireApiKey(key))`, or per-method above specific routes. Return values from handlers are automatically serialized (`object`/`array` -> JSON, `string` -> text, `Buffer`/`Uint8Array` -> `application/octet-stream`, `undefined` -> `204` / configured `@HttpCode`), while returning `ctx.response` bypasses automatic serialization for streaming responses.
+
+### Timing, Logging, and Post-Processing Inside One Stage
+
+Because `NamedStage` mirrors Koa-style downstream `await next()` composition, a single middleware function can run setup logic *before* the controller executes, inspect or transform the returned payload *after* `await next()`, and clean up inside `finally`:
+
+```ts
+import { named } from "latticejs-http"
+
+export const timingHeader = named("timing-header", async (ctx, next) => {
+  const start = performance.now()
+  try {
+    return await next()
+  } finally {
+    const elapsedMs = (performance.now() - start).toFixed(2)
+    ctx.response.setHeader("x-response-time", `${elapsedMs}ms`)
+  }
+})
+```
+
+### Cookie Parsing, Signed Session Values & Streaming Bypass
+
+When `cookies: { secrets: [CURRENT_SECRET, PREVIOUS_SECRET] }` is configured:
+- `signValue(value, CURRENT_SECRET)` produces HMAC-SHA256 `base64url` cookies.
+- `verifyValue()` uses constant-time `crypto.timingSafeEqual` against every secret in the array, allowing zero-downtime key rotation without logging out active sessions.
+- Any handler streaming NDJSON or binary files directly via `ctx.response.send(stream)` or Node stream piping skips automatic buffering inside `compression` and `etag` so memory usage stays constant regardless of payload length.
+
+## Debugging Route Dispatch & Stage Order
+
+When troubleshooting middleware ordering or unexpected status codes:
+
+1. **Inspect compiled routes from the terminal:** Run `npx lattice routes` (or `--json`) to see exact normalized paths, HTTP verbs, owning controllers, and attached contract schema names (`params`, `query`, `body`, `response`).
+2. **Trace `405 Method Not Allowed` vs `404 Not Found`:** If `curl -X PATCH /orders` returns `405` with an `Allow: GET, POST` response header, the route pattern exists in `RadixTree` under other verbs. A `404` indicates no static, param, or wildcard node matched the path at all.
+3. **Disable single global pipeline stages safely:** Pass `cors: false`, `compression: false`, or `etag: false` inside `HttpModule.forRoot(...)` instead of writing no-op wrapper middleware; disabled stages are omitted entirely from `compose(stages)` during route compilation so they execute **zero** instructions on requests.
+4. **Combine `@HttpCode()` and bodyless verbs intentionally:** `GET`/`PUT`/`PATCH`/`DELETE` default to `200` (`204` when returning `undefined`), `POST` defaults to `201`, and `HEAD` always suppresses response bytes via `isBodyless()`. Use `@HttpCode(202)` for async queue-accepted commands cleanly.
 
 ## Related Reading
 

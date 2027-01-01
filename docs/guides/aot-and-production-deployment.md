@@ -99,6 +99,63 @@ npx lattice diff main-dist/graph.json dist/graph.json
 npx lattice impact provider:orders/OrdersService
 ```
 
+## Production Container Dockerfile & CI Workflow Pattern
+
+Here is a minimal multi-stage production container build running `lattice build --static` during image creation and verifying checksum integrity at startup via `bootAot()`:
+
+```dockerfile
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY tsconfig.json lattice.config.ts ./
+COPY src ./src
+RUN npx tsc -p tsconfig.json && npx lattice build --static --no-metadata
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+EXPOSE 3000
+CMD ["node", "dist/main.js"]
+```
+
+### Static vs Runtime Reconciliation (`reconcileGraphs`)
+
+When an application mixes statically declared `@Module` classes alongside complex programmatic `forRoot()` options computed from JSON files at boot, run `reconcileGraphs(staticGraph, runtimeGraph)` inside an integration test to catch divergence early:
+
+```ts
+import { Application } from "latticejs-core"
+import { analyzeProject, reconcileGraphs } from "latticejs-devtools"
+import { AppModule } from "../src/app.module.js"
+
+const { graph: staticGraph } = analyzeProject({ root: process.cwd() })
+const { graph: runtimeGraph } = await Application.inspect(AppModule)
+const report = reconcileGraphs(staticGraph, runtimeGraph)
+
+console.log("Matched nodes:", report.matched.length)
+console.log("Dynamic runtime-only nodes:", report.onlyRuntime)
+```
+
+Notice `onlyRuntime` typically lists `forRoot()` internal modules (`module:database`, `module:http`) unless `includeInternal` filtering is applied, while every user service, controller, DTO contract, and event matches statically with zero drift.
+
+### Kubernetes Liveness, Readiness & PreStop Tuning
+
+Pair Lattice's built-in probes with conservative rolling-update settings so active HTTP/SSE requests finish without `502 Bad Gateway` flaps:
+
+```yaml
+readinessProbe:
+  httpGet: { path: /health/ready, port: 3000 }
+  periodSeconds: 5
+livenessProbe:
+  httpGet: { path: /health/live, port: 3000 }
+  periodSeconds: 10
+```
+
+Because `beforeApplicationShutdown` marks `/health/ready` as `503` immediately while `HttpTransport` waits `shutdownGraceMs`, kube-proxy drains endpoints safely before the process exits.
+
 ## Related Reading
 
 - [Application Graph IR & Diagnostics](/docs/concepts/application-graph) — How `ApplicationGraph` checksums and node IDs work.

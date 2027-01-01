@@ -118,6 +118,44 @@ export class CustomersController {
 
 `isStandardSchema(value)` inspects `~standard.version === 1` automatically inside `validate()`, so you can mix native `dto()` schemas and Standard Schema validators inside the same `@Contract()` definition.
 
+## Structured Issue Codes & Custom Schema Validators
+
+Every validation failure across `params`, `query`, and `body` collects uniform `Issue` objects keyed by `IssueCode` (`packages/data/src/dto/types.ts`):
+
+| `IssueCode` | Constant | Meaning |
+| --- | --- | --- |
+| `"required"` | `IssueCode.REQUIRED` | Non-optional field missing or `undefined` |
+| `"invalid_type"` | `IssueCode.INVALID_TYPE` | Runtime JS type mismatch (carries `expected` / `received`) |
+| `"too_small"` | `IssueCode.TOO_SMALL` | Below `min()` length/count/value |
+| `"too_large"` | `IssueCode.TOO_LARGE` | Above `max()` length/count/value |
+| `"invalid_format"` | `IssueCode.INVALID_FORMAT` | Regex or format mismatch (`email`, `uuid`, `url`, `iso-date`) |
+| `"invalid_value"` | `IssueCode.INVALID_VALUE` | Literal or `enums()` mismatch |
+| `"unknown_key"` | `IssueCode.UNKNOWN_KEY` | Undeclared key rejected by `strict: true` |
+| `"no_match"` | `IssueCode.NO_MATCH` | No member of `union([...])` matched |
+| `"custom"` | `IssueCode.CUSTOM` | Domain rule added via `createSchema()` / `.refine()` |
+
+Build reusable custom primitive contracts via `createSchema()` when encoding domain invariants such as currency codes or checksums:
+
+```ts
+import { createSchema, INVALID, IssueCode } from "latticejs-data"
+
+export const CurrencyCode = createSchema<string>({
+  kind: "string",
+  jsonSchema: () => ({ type: "string", pattern: "^[A-Z]{3}$" }),
+  check: (value, ctx) => {
+    if (typeof value !== "string" || !/^[A-Z]{3}$/.test(value)) {
+      ctx.fail(IssueCode.INVALID_FORMAT, "Expected 3-letter uppercase ISO 4217 currency code")
+      return INVALID
+    }
+    return value
+  },
+})
+```
+
+### Safe Response Evolution with `.serialize()`
+
+Because `RouteContract.response` executes `contract.response.serialize(data)` on valid payloads, adding internal fields (e.g., `internalCostCents`, `riskScore`) to repository rows in future migrations cannot accidentally serialize private columns to API consumers as long as the response DTO stays explicit. Enable `validateResponse: true` in `@Contract(contract, { validateResponse: true })` during contract-compliance testing if you want server responses returning invalid shapes to throw `500` loudly in staging suites.
+
 ## Troubleshooting Common Validation Issues
 
 - **Why did `GET /items?limit=10` fail with `"Expected a number, received string"`?** HTTP query values arrive as strings. Use `coerce.number().int()` instead of `integer()` on `query` and `params` DTOs.

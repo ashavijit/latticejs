@@ -17,7 +17,7 @@ import { PostgresDatabase } from "latticejs-adapter-postgres"
     DatabaseModule.forRoot({
       adapter:
         process.env["DATABASE_URL"] !== undefined
-          ? new PostgresDatabase({ connectionString: process.env["DATABASE_URL"] })
+          ? new PostgresDatabase({ url: process.env["DATABASE_URL"], poolSize: 20 })
           : undefined,
     }),
   ],
@@ -89,7 +89,24 @@ Calling `db.transaction()` inside an existing transaction — or using `runTrans
 - If an inner block throws and the caller catches it, the savepoint rolls back cleanly (`ROLLBACK TO SAVEPOINT`) without poisoning the outer Postgres transaction.
 - If an inner block succeeds, `RELEASE SAVEPOINT` commits into the parent transaction, and registered `onCommit()` callbacks wait until the outermost root transaction commits.
 
-Supported `IsolationLevel` values: `"read uncommitted" | "read committed" | "repeatable read" | "serializable"`, plus `{ readOnly: true }`.
+Supported `IsolationLevel` values (`packages/data/src/database/types.ts`): `"read-uncommitted" | "read-committed" | "repeatable-read" | "serializable"`, plus `{ readOnly: true }`.
+
+### Nested Savepoint Pattern with Partial Rollback
+
+```ts
+await db.transaction(async (outerTx) => {
+  await ordersRepo.create(order, outerTx)
+
+  try {
+    // Nested transaction allocates a named savepoint (sp_1)
+    await db.transaction(async (innerTx) => {
+      await rewardsRepo.creditBonus(order.customerId, 500, innerTx)
+    }, { parentTx: outerTx })
+  } catch {
+    // Inner savepoint rolled back safely; outer order write still commits!
+  }
+})
+```
 
 ### Database Error Types
 
@@ -126,6 +143,28 @@ Configure Kysely with `DummyDriver` + `PostgresAdapter` + `PostgresQueryCompiler
 ### Prisma `$transaction`
 
 Wrap Prisma interactive transactions with `OutboxRecord` insertion in `examples/orm-integrations/src/prisma-bridge.ts` (`withPrismaOutbox(prisma, async (tx, publish) => ...)`), ensuring domain writes and outbox events share Prisma's ACID commit boundary.
+
+## Production Connection Pooling & Retry Guidelines
+
+1. **Always register `onError` on `PostgresDatabase`:** Idle pool clients emit `"error"` when Postgres restarts or cloud VPN links drop; supplying `onError: (err) => logger.warn("Idle pool client error", { err })` prevents unhandled Node EventEmitter crashes.
+2. **Enforce `statementTimeoutMs` on API pods:** Set `statementTimeoutMs: 5_000` (matching HTTP request timeouts) so runaway analytics queries cancel on the Postgres server rather than exhausting connection pool capacity.
+3. **Avoid nested commits inside `tx.onCommit` that throw silently:** `tx.onCommit()` listeners execute strictly after the outermost SQL `COMMIT` succeeds; wrap best-effort side effects like `outbox.relayOnce()` with error logging because SQL state is already durable.
+4. **Always pass `tx` explicitly across repository methods:** Repositories never rely on fragile implicit transaction globals; omitting `tx` executes standalone auto-committed statements intentionally.
+
+### Complete Test Recipe Using `createTestDatabase()`
+
+```ts
+import { createTestDatabase } from "latticejs-data"
+
+const db = createTestDatabase()
+await db.transaction(async (tx) => {
+  await tx.execute({ text: "INSERT INTO audit (id) VALUES ($1)", params: ["a_1"] })
+  tx.onCommit(() => console.log("Committed audit record a_1"))
+})
+await db.close()
+```
+
+Run `db.ping()` inside custom readiness probes to confirm database connectivity at zero SQL allocation cost, and inspect `db.close()` during shutdown hooks so connection pools close cleanly without leaving dangling sockets behind in tests or pods.
 
 ## Related Reading
 

@@ -107,6 +107,41 @@ await app.close()
 - **`TenancyModule.forRoot(options)` + Resolvers:** `headerResolver`, `subdomainResolver`, `pathResolver`, `claimResolver`, `compositeResolver`, `createTenant`, `loadTenant`, `requireTenant`, `currentTenant`, `TENANT`, `TENANT_REGISTRY`, `TenantScopeManager`.
 - **`definePlugin(plugin)` / `Plugin`:** Extend graph (`setup`), inspect frozen graph (`finalize`), attach transports/lifecycle listeners (`start`, `stop`).
 
+---
+
+## `Container` API & Scoped Resolution Signatures
+
+When building custom adapters, background workers, or CLI runners around a booted `Application`, interact directly with `app.container`:
+
+- `container.resolve<T extends InjectionToken>(tok: T, options?: { module?: string; scope?: ScopeState }): Promise<Resolved<T>>`
+  - **Throws:** `LATTICE_UNRESOLVED_DEPENDENCY`, `LATTICE_MODULE_BOUNDARY_VIOLATION`, or `LATTICE_SCOPE_UNAVAILABLE` if resolving a `Scope.Request` / `Scope.Tenant` token without supplying `options.scope`.
+- `container.resolveById<T = unknown>(providerId: string, scope?: ScopeState): Promise<T>` — Constant-time lookup by serialized Graph IR identifier used internally on HTTP hot paths.
+- `container.createTenantScope(tenantId: string): ScopeState` — Allocates an isolated tenant cache map.
+- `container.createRequestScope(parent?: ScopeState): ScopeState` — Allocates a request cache inheriting `parent?.tenantId`.
+- `container.closeScope(scope: ScopeState): Promise<void>` — Invokes `Disposable.dispose()` cleanly in reverse instantiation order across all cached instances in that scope.
+
+## Error & Graph Serialization Utilities
+
+- `normalizeGraph(graph: ApplicationGraph): ApplicationGraph` — Produces deterministic lexicographically sorted collections.
+- `serializeGraph(graph: ApplicationGraph, spaces?: number): string` / `parseGraph(raw: string): ApplicationGraph`
+- `validateGraph(graph: ApplicationGraph): readonly GraphIssue[]` / `assertGraphValid(graph: ApplicationGraph): void` / `hasErrors(issues)`
+- `computeGraphChecksum(graph: ApplicationGraph): string` — Canonical SHA-256 checksum matching `lattice build --static`.
+- `verifyAotManifest(graph: ApplicationGraph, manifest: AotManifest): void`
+
+```ts
+import { assertGraphValid, computeGraphChecksum, parseGraph, validateGraph } from "latticejs-core"
+import { readFileSync } from "node:fs"
+
+const graph = parseGraph(readFileSync("./dist/graph.json", "utf8"))
+const issues = validateGraph(graph)
+assertGraphValid(graph) // Throws formatted LatticeError on first wiring error
+
+console.log({
+  checksum: computeGraphChecksum(graph),
+  warnings: issues.filter((i) => i.severity === "warning").length,
+})
+```
+
 ## Related Reading
 
 - [Modules & Dependency Injection](/docs/concepts/modules-and-di) — Architecture walk-through and examples.

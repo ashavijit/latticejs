@@ -37,7 +37,9 @@ import { OrderPlaced } from "./contracts.js"
 export class OrderMetricsSubscriber {
   constructor(private readonly analytics: AnalyticsClient) {}
 
-  @OnEvent(OrderPlaced, { retry: { attempts: 3, backoffMs: 100 } })
+  @OnEvent(OrderPlaced, {
+    retry: { attempts: 3, delayMs: (attempt) => Math.min(2_000, 100 * 2 ** (attempt - 1)) },
+  })
   async handlePlaced(evt: ReturnType<typeof OrderPlaced>): Promise<void> {
     await this.analytics.track("order_placed", {
       orderId: evt.payload.orderId,
@@ -50,7 +52,7 @@ export class OrderMetricsSubscriber {
 
 ### Delivery Semantics & Dead Letters
 
-- **`EventBus.emit()` guarantee:** `emit()` waits until every subscriber finishes or exhausts its retry budget. Failing handlers isolate from sibling handlers and move to the bus dead-letter list (`bus.deadLetters()`, `bus.replayDeadLetters()`).
+- **`EventBus.emit()` guarantee:** `emit()` waits until every subscriber finishes or exhausts its retry budget (`RetryOptions`: `{ attempts?, delayMs? }`, defaulting to 3 attempts with `Math.min(1_000, 50 * 2 ** (attempt - 1))`). Failing handlers isolate from sibling handlers and move to the bus dead-letter list (`bus.deadLetters()`, `bus.replayDeadLetters()`).
 - **Bootstrap buffering:** Events emitted during module initialization before `EventBus.start()` buffer up to `maxBuffer` (`10,000` default) and flush automatically once subscribers bind.
 
 ## 2. Atomic Transactional `Outbox`
@@ -131,7 +133,7 @@ export const OrderFulfillmentWorkflow = defineWorkflow<{
     },
     {
       name: "charge-payment",
-      retry: { attempts: 2, backoffMs: 25 },
+      retry: { attempts: 2, delayMs: () => 25 },
       run: async ({ input }) => chargeCard(input.cardToken, input.orderId),
       compensate: async ({ result }) => refundCharge((result as { chargeId: string }).chargeId),
     },
@@ -144,6 +146,42 @@ export const OrderFulfillmentWorkflow = defineWorkflow<{
 ```
 
 Wire workflows once in your root module via `WorkflowsModule.forRoot({ workflows: [OrderFulfillmentWorkflow] })`. If the process restarts mid-run or mid-compensation, `workflowEngine.resumeIncomplete()` picks up cleanly from the persisted `currentStep` and retry budget.
+
+## Writing Idempotent Consumers & Compensations
+
+Because `Outbox`, `EventBus`, and `WorkflowEngine` all enforce **at-least-once** delivery (a pod dying immediately after charging a card or sending a webhook before checkpointing re-runs the step once restarted), make handlers and `compensate()` functions safely repeatable:
+
+1. **Deduplicate event handlers on `event.id`:** Record processed `event.id` keys inside a Postgres unique constraint or Redis `SETNX` gate before applying side effects.
+2. **Pass `runId` / `event.id` as idempotency keys to external APIs:** Forward `` `pay_\${input.orderId}` `` directly to Stripe or Adyen inside `run()` so retried step executions never double-charge customers.
+3. **Inspect dead letters and compensate failures programmatically:**
+   - Call `bus.deadLetters()` (`maxDeadLetters: 1_000` default) to surface failed event metadata (`event`, `handler`, `attempts`, `error`, `failedAt`) onto admin dashboards, and retry with `await bus.replayDeadLetters()`.
+   - Handle `WorkflowFailed` exceptions (`error.runId`, `error.step`, `error.compensated`, `error.compensationErrors`) whenever manual workflows throw after partial unwind failures.
+
+### Verifying Outbox Rollback & Compensation in Vitest
+
+Inside integration suites, drive `await outbox.relayOnce()` manually or wait via `vi.waitFor()` after posting triggering HTTP requests:
+
+```ts
+import { WorkflowFailed } from "latticejs-events"
+
+try {
+  await workflowEngine.start(OrderFulfillmentWorkflow, {
+    orderId: "ord_123",
+    sku: "sku-pro",
+    quantity: 1,
+    cardToken: "decline",
+  })
+} catch (error) {
+  if (error instanceof WorkflowFailed) {
+    console.log({
+      runId: error.runId,
+      failedStep: error.step,          // "charge-payment"
+      compensated: error.compensated,  // true ("reserve-inventory" unwound)
+      compensationErrors: error.compensationErrors,
+    })
+  }
+}
+```
 
 ## Related Reading
 

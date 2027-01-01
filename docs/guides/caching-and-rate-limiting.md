@@ -93,7 +93,9 @@ import { RedisRateLimitStore } from "latticejs-adapter-redis"
       rateLimit: {
         limit: 120,
         windowMs: 60_000,
-        keyBy: (ctx) => ctx.tenant?.id ?? ctx.request.ip,
+        strategy: "token-bucket",
+        key: (ctx) => ctx.tenant?.id ?? ctx.request.ip,
+        headers: true,
         store:
           process.env["REDIS_URL"] !== undefined
             ? new RedisRateLimitStore({ url: process.env["REDIS_URL"] })
@@ -109,7 +111,51 @@ Responses automatically include standard rate-limit headers (`X-RateLimit-Limit`
 
 ## Testing Caching & Coalescing
 
-`createTestCache()` constructs an isolated `CacheManager` over `MemoryCacheAdapter`. Inspect `(await cache.stats()).coalesced` in concurrency tests to verify cache stampedes remain bounded.
+`createTestCache()` constructs an isolated `CacheManager` over `MemoryCacheAdapter`. Inspect `cache.stats` (`hits`, `misses`, `stale`, `coalesced`) in concurrency tests to verify cache stampedes remain bounded:
+
+```ts
+import { createTestCache } from "latticejs-data"
+
+const cache = createTestCache({ defaultTtlMs: 5_000 })
+let dbCalls = 0
+const loader = async () => {
+  dbCalls += 1
+  await new Promise((r) => setTimeout(r, 20))
+  return { price: 4200 }
+}
+
+// Fire 20 concurrent misses for the exact same key
+await Promise.all(Array.from({ length: 20 }, () => cache.getOrSet("sku:pro", loader)))
+// dbCalls === 1, coalesced === 19
+```
+
+## Choosing Cache Strategies & Tag Design
+
+- **Hierarchical tags over regex scans:** Scanning Redis keys (`KEYS` / `SCAN`) under load hurts tail latency. Attach short domain tags (`tags: [\`tenant:\${orgId}\`, \`order:\${orderId}\`]`) so updates invalidate groups cleanly via `invalidateByTag()`.
+- **Combine `namespace()` with `tags`:** `cache.namespace(tenant.id)` prevents key collisions (`acme:user:1` vs `globex:user:1`) across shared Redis clusters, while tenant-prefixed tags ensure one customer's invalidation never evicts another tenant's hot entries.
+- **Rate limit bypasses for internal traffic:** Pass `skip: (ctx) => ctx.request.path.startsWith("/health")` inside `rateLimit` options so Kubernetes kubelet readiness probes never trip public API limits.
+- **Fixed-window vs token-bucket strategies:** Use `"fixed-window"` when billing API quotas cleanly per minute boundary, and `"token-bucket"` when smoothing legitimate bursty client traffic without doubling boundary spikes.
+
+### Full Multi-Tenant Cache + Rate-Limit Configuration Example
+
+```ts
+CacheModule.forRoot({
+  defaultTtlMs: 30_000,
+  onRefreshError: (key, err) => console.warn(`SWR background refresh failed for ${key}:`, err),
+  adapter: process.env["REDIS_URL"] ? new RedisCacheAdapter({ url: process.env["REDIS_URL"] }) : undefined,
+})
+
+HttpModule.forRoot({
+  rateLimit: {
+    limit: 300,
+    windowMs: 60_000,
+    strategy: "token-bucket",
+    skip: (ctx) => ctx.request.path.startsWith("/health"),
+    key: (ctx) => ctx.tenant?.id ?? ctx.request.ip,
+    headers: true,
+  },
+})
+```
 
 ## Related Reading
 

@@ -260,6 +260,61 @@ describe("Notes API", () => {
 })
 ```
 
+## Step 5: Inspect Static Graph, OpenAPI & Visual Devtools
+
+Once your application boots locally, use `latticejs-cli` to verify architecture health, export API specifications, and browse live topology visually:
+
+```bash
+# 1. Generate static AOT artifacts with zero DB/network side effects
+npx lattice build --static
+
+# 2. Export the generated OpenAPI 3.1.0 schema
+npx lattice openapi --out=dist/openapi.json --pretty
+
+# 3. Verify zero doctor warnings (all routes contracted, no unused exports)
+npx lattice doctor --static dist/graph.json --strict
+
+# 4. Launch the standalone visual graph explorer UI
+npx lattice ui --port=4100
+# Open http://127.0.0.1:4100/__lattice
+```
+
+Inspecting `GET http://localhost:3000/health/ready` and `GET http://localhost:3000/openapi.json` confirms the built-in health probes and OpenAPI registry wired automatically during `HttpModule.forRoot()`:
+
+```json
+{
+  "status": "ok",
+  "checks": {}
+}
+```
+
+And sending malformed input (`{ "title": "x", "body": "" }`) returns structured validation issues cleanly without touching `NotesService`:
+
+```json
+{
+  "error": {
+    "code": "LATTICE_VALIDATION_FAILED",
+    "message": "Request validation failed",
+    "requestId": "req_01...",
+    "details": {
+      "issues": [
+        { "path": "body.title", "code": "too_small", "message": "Must be at least 2 characters." },
+        { "path": "body.body", "code": "too_small", "message": "Must be at least 1 character." }
+      ]
+    }
+  }
+}
+```
+
+## Common Quickstart Pitfalls & Fixes
+
+| Symptom | Root Cause | Fix |
+| --- | --- | --- |
+| Decorator type error at `tsc` compile time | `"experimentalDecorators": true` set in `tsconfig.json` | Remove `experimentalDecorators` or explicitly set `false` (Lattice uses native Stage 3 decorators) |
+| `LATTICE_UNRESOLVED_DEPENDENCY` on controller | Missing `static deps = [NotesService]` on `@Controller` class | Add `static deps = [...]` matching constructor parameter order |
+| `LATTICE_UNKNOWN_MODULE` / missing export | Service injected across modules without being in `exports: [...]` | Add the provider/token to the owning module's `exports` array and import the module |
+| `npx lattice build` fails in CI lacking `DATABASE_URL` | Dynamic module bootstrap tried connecting to live stores | Pass `--static` (`lattice build --static`) to analyze TypeScript ASTs without executing constructors |
+
 ## Related Reading
 
 - [Project Structure](/docs/getting-started/project-structure) — How modules, exports, and workspace boundaries stay clean at scale.

@@ -108,6 +108,50 @@ export class OrdersController {
 
 Already invested heavily in Zod or Valibot schemas inside your NestJS repo? Use `fromStandardSchema(zodSchema)` directly inside `@Contract(...)` without rewriting a single schema.
 
+## Deep Dive 4: Side-by-Side Testing Infrastructure (`createTestServer` vs `TestingModule`)
+
+In NestJS, overriding providers and spinning up an HTTP integration suite requires configuring `Test.createTestingModule`, calling `.overrideProvider(...).useValue(...)`, compiling, initializing the HTTP adapter, and ensuring `supertest` does not clash with global pipes that weren't attached manually in tests.
+
+In LatticeJS, `createTestServer(AppModule, { overrides })` boots the **entire production graph** — including global `security`, `rateLimit`, `timeout`, `@Contract` validation, and `/health/ready` — on an ephemeral `127.0.0.1:0` loopback port while keeping signal hooks silent so parallel Vitest suites never conflict:
+
+```ts
+import { afterEach, describe, expect, it } from "vitest"
+import { token } from "latticejs-core"
+import { createTestServer, type TestServer } from "latticejs-http"
+import { AppModule } from "../src/app.module.js"
+
+const PAYMENT_CLIENT = token<{ charge(cents: number): Promise<string> }>("PaymentClient")
+
+const servers: TestServer[] = []
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((s) => s.close()))
+})
+
+describe("Orders integration", () => {
+  it("preserves full HTTP pipeline & DTO stripping under test overrides", async () => {
+    const server = await createTestServer(AppModule, {
+      overrides: [
+        { provide: PAYMENT_CLIENT, useValue: { async charge() { return "ch_test_1" } } },
+      ],
+    })
+    servers.push(server)
+
+    const res = await server.fetch("/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerEmail: "dev@acme.test", amountCents: 4200 }),
+    })
+    expect(res.status).toBe(201)
+  })
+})
+```
+
+Notice also that because `overrides` operates strictly on existing graph node IDs without mutating topology edges, broken production scopes (`LATTICE_SCOPE_WIDENING`) still fail loudly in tests instead of being accidentally masked by mocks!
+
+## Deep Dive 5: Incremental Express / Fastify Adapter Bridge During Migration
+
+Wait — what if you cannot pause feature delivery to migrate every route at once? Wrap your legacy Express app inside `ExpressHttpAdapter` (`latticejs-adapter-express`) or your existing Fastify server inside `FastifyHttpAdapter` (`latticejs-adapter-fastify`). Legacy routes continue serving untouched while every new module gains strict boundaries, `@Contract()` OpenAPI emission, and `Outbox` safety from day one.
+
 ## When NestJS Still Wins
 
 Stick with NestJS if your team relies directly on Nest-specific ecosystem packages (`@nestjs/graphql` federation plugins, `@nestjs/passport` strategies, or large internal legacy decorator libraries) and changing build tooling (`experimentalDecorators: false`) across a monorepo is not feasible right now.

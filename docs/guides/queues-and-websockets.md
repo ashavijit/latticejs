@@ -20,7 +20,7 @@ export const SendReceiptQueue = defineQueue("send-receipt", {
 const receiptWorker = defineWorker({
   queue: SendReceiptQueue,
   concurrency: 4,
-  retry: { attempts: 3, backoffMs: 250, maxBackoffMs: 5_000 },
+  retry: { attempts: 3, delayMs: (attempt) => Math.min(5_000, 250 * 2 ** (attempt - 1)) },
   async handle({ payload, jobId, attempt, correlation }) {
     console.log(`[attempt ${attempt}] emailing receipt ${jobId} to ${payload.email}`, {
       requestId: correlation?.requestId,
@@ -117,6 +117,53 @@ export class SocketBroadcaster {
 ### Cross-Site WebSocket Hijacking (CSWSH) Defense
 
 Always configure `allowedOrigins` and an `authorize()` check in production `defineSocket()` definitions. Rejections during `authorize()` return HTTP `401 Unauthorized` cleanly before upgrading the TCP stream to RFC 6455.
+
+### Scaling Queues & WebSockets Across Replicas
+
+- **Multi-pod job queues:** Pass a shared PostgreSQL repository (`new PostgresRepository<JobRecord>(db, "lattice_jobs")`) into `QueuesModule.forRoot({ repository })` so multiple containers compete safely over `leaseMs` visibility leases without executing duplicate jobs.
+- **Multi-pod WebSockets:** Local `SocketServer.hub("/ws/orders").to("orders").send(...)` broadcasts only to connections terminated on the current pod. To broadcast globally across pods, subscribe every instance to domain events through `RedisEventBridge` or `NatsEventBridge`, triggering local `hub.to(room).send(...)` whenever remote pods receive the broadcasted domain event.
+- **Handling client disconnects (`onClose`):** Clean up per-connection presence or typing indicators inside `onClose(socket, code, reason)` so memory remains bounded under rapid mobile reconnect storms.
+
+### Complete End-to-End Integration Test for Queues & Sockets
+
+Verify background job workers and WebSocket push notifications together inside one Vitest test using `createTestServer(AppModule)`:
+
+```ts
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { createTestServer, type TestServer } from "latticejs-http"
+import { JOB_QUEUE, type JobQueue } from "latticejs-events"
+import { AppModule } from "../src/app.module.js"
+import { SendReceiptQueue } from "../src/contracts.js"
+
+const servers: TestServer[] = []
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((s) => s.close()))
+})
+
+describe("Queues and WebSockets", () => {
+  it("delivers WebSocket notifications and processes background jobs concurrently", async () => {
+    const server = await createTestServer(AppModule)
+    servers.push(server)
+
+    const ws = new WebSocket(`${server.url.replace(/^http/, "ws")}/ws/orders?token=dev-secret`)
+    const received: string[] = []
+    await new Promise<void>((resolve) => ws.addEventListener("open", () => resolve(), { once: true }))
+    ws.addEventListener("message", (ev) => received.push(String(ev.data)))
+
+    const queue = await server.app.resolve(JOB_QUEUE)
+    await queue.enqueue(SendReceiptQueue, {
+      orderId: crypto.randomUUID(),
+      email: "user@acme.test",
+      amountCents: 2500,
+    })
+
+    await vi.waitFor(() => expect(received.length).toBeGreaterThan(0))
+    ws.close()
+  })
+})
+```
+
+Notice `createTestServer` automatically closes open WebSocket hubs and stops polling queues inside `server.close()`, keeping tests leak-free and repeatable under parallel Vitest runs.
 
 ## Related Reading
 

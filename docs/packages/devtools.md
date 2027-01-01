@@ -93,6 +93,48 @@ if (!diff.clean) {
 - **`createDevtoolsHandler(options: DevtoolsServerOptions)`**
   Mounts the live SPA at `/` & `basePath` (`/__lattice`) plus JSON/text API routes (`/__lattice/api/graph`, `/__lattice/api/doctor`, `/__lattice/api/mermaid`, `/__lattice/api/dot`, `/__lattice/api/state`).
 
+---
+
+## Embedding Devtools Into Existing Applications
+
+Instead of running a separate CLI port, you can mount `createDevtoolsHandler()` directly onto a development HTTP server or administrative admin port to expose live telemetry (`health`, `outbox`, `DLQ` counts, process memory):
+
+```ts
+import { createServer } from "node:http"
+import { Application } from "latticejs-core"
+import { createDevtoolsHandler } from "latticejs-devtools"
+import { EVENT_BUS, type EventBus } from "latticejs-events"
+import { AppModule } from "./app.module.js"
+
+const app = await Application.create(AppModule)
+const bus = await app.resolve(EVENT_BUS)
+
+const handler = createDevtoolsHandler({
+  title: "Orders Admin Devtools",
+  basePath: "/__lattice",
+  getGraph: () => app.graph,
+  getState: () => ({
+    uptimeSec: Math.round(process.uptime()),
+    eventBusStats: bus.stats(),
+    deadLetters: bus.deadLetters().length,
+  }),
+})
+
+createServer((req, res) => void handler(req, res)).listen(4100, "127.0.0.1")
+```
+
+### All 7 Built-In `runDoctor()` Rules Explained
+
+1. `uncontracted-route` (`warning`) — HTTP route lacks DTO contracts (`params`/`query`/`body`/`response`).
+2. `unused-export` (`info`) — Token exported by a module without external consumers.
+3. `orphan-event` (`info`) — Domain event declared without any in-process `@OnEvent` subscriber (advisory; safe when emitted only for external broker bridges/outbox).
+4. `god-module` (`warning`) — Module exceeds `godModuleProviders` threshold (`default: 15`).
+5. `deep-import-chain` (`warning`) — Transitive module `imports` depth exceeds `importChainDepth` (`default: 6`).
+6. `missing-health-probe` (`info`) — External infrastructure registered without `OnHealthCheck`.
+7. `large-handler-fanout` (`info`) — Provider accumulates excessive direct dependencies or blast radius, signaling candidate domain split.
+
+Run `doctorRules()` anytime to assert expected rule IDs inside CI lint scripts, or filter `runDoctor(graph, { rules: ["uncontracted-route", "god-module"] })` to gate specific rules cleanly.
+
 ## Related Reading
 
 - [Application Graph IR & Diagnostics](/docs/concepts/application-graph) — Complete breakdown of Graph IR design.

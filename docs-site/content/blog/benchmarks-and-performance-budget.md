@@ -89,6 +89,34 @@ Inside `Contract`, request inputs (`params`, `query`, `body`) validate in a sing
 - Enable heavy stages (`compression`, large `bodyParser` JSON trees, external Redis `rateLimit` network round-trips) and your endpoint latency becomes I/O-bound, not framework-bound — benchmark your actual payload and database query profile rather than microbenchmarks alone.
 - Enabling `Scope.Request` on a controller legitimately trades per-request DI map allocation for strict request isolation. Use `Scope.Singleton` or `Scope.Tenant` for high-throughput read paths.
 
+## Comparing `bodyParser`, `etag`, and `timeout` Cost Profiles
+
+Understanding where overhead lives helps architects tune production deployments intentionally rather than disabling security globally:
+
+| Stage Enabled | Typical Incremental Cost | When It Actually Matters |
+| --- | --- | --- |
+| `requestId` + `securityHeaders` | Negligible (~1% total throughput) | Header strings & lazy `x-request-id` correlation keep latency sub-microsecond |
+| `etag` (`strength: "weak"`) | SHA hash up to `maxBytes` | Essential on read-heavy `GET` endpoints to short-circuit `304 Not Modified` |
+| `bodyParser` (`unknown: "raw"`) | Synchronous skip on bodyless GET/HEAD | Streaming byte counter aborts >1MiB floods before `JSON.parse()` runs |
+| `timeout({ ms: 10_000 })` | One unref'd timer + `Promise.race` | Cancels downstream Postgres/Redis calls cleanly via `AbortController` on overload |
+| `compression({ threshold: 1024 })` | Skips bodies `< 1 KB` completely | Offloads bandwidth on large catalogs while keeping small JSON pings unbuffered |
+
+Look closely at `packages/http/src/middleware/body-parser.ts`: for `GET` and `HEAD` requests (`!BODY_METHODS.has(request.method)`), `bodyParser` executes a **synchronous pass-through return `next()`** without allocating a single promise or microtask. Every stage in the 11-step HTTP pipeline is written around this same principle: zero allocated timers, maps, or streams unless the incoming request shape actually demands them.
+
+## Running Your Own Custom Adapter Benchmark (`BunHttpAdapter` vs `NodeHttpAdapter`)
+
+Because adapters swap cleanly behind `HttpModule.forRoot({ adapter })`, engineering teams can verify HTTP transport performance under identical application routing, `@Contract` DTO parsing, and DI middleware locally:
+
+```bash
+# 1. Measure baseline Node transport against bare node:http
+node benchmarks/http-overhead.mjs --assert
+
+# 2. Measure 7-spawn median cold start
+node benchmarks/cold-start.mjs
+```
+
+Whenever CI passes `HTTP overhead <= 15%`, you have executable proof — not stale screenshot charts — that new features introduced zero accidental per-request bottlenecks across `latticejs-core`, `latticejs-data`, or `latticejs-http`.
+
 ## Next Steps
 
 - Run the benchmark suite directly or inspect [Performance & Migration Reference](/docs/reference/performance-and-migration).

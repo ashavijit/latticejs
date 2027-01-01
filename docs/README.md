@@ -51,3 +51,31 @@ Every page in this repository's documentation is derived directly from and verif
 
 - [Architecture Canon](/docs/reference/architecture-canon) — Locked invariants: 6-package boundaries, Stage 3 decorators vs metadata reflection, dual API parity, and single Graph IR.
 - [Benchmarks, Performance Budgets & Migration](/docs/reference/performance-and-migration) — B1–B9 latency budgets, benchmark methodology (`27.6ms` / `14%`), and migrating from NestJS/Express to `v0.1.0`.
+
+---
+
+## Documentation Engineering Standards Used Across This Corpus
+
+Every document in this repository follows strict verification rules against the actual TypeScript implementation in `packages/*`, `adapters/*`, and `examples/*`:
+
+- **Verified exports and signatures only:** Option fields, defaults, return shapes, and exception codes (`LatticeErrorCode`, `AppError`, `IssueCode`) match exported source interfaces (`PostgresDatabaseOptions.url`, `RetryOptions.delayMs`, `TimeoutOptions.ms`, `RateLimitOptions.key`, hyphenated `IsolationLevel`).
+- **Complete runnable code samples:** Examples include explicit package imports (`latticejs-core`, `latticejs-http`, `latticejs-data`, `latticejs-events`, `latticejs-cli`, `latticejs-devtools`), full `@Module` or `defineModule` wiring, expected HTTP responses, and CLI verification commands.
+- **No metadata polyfills assumed:** TypeScript snippets preserve ECMAScript Stage 3 decorator conventions (`experimentalDecorators: false`) paired with explicit `static deps` arrays or functional factory equivalents.
+- **Architecture-first debugging:** Guides document exact failure outputs, rollback ordering, and CI gates (`lattice doctor --strict`, `lattice diff`, `lattice impact`, `lattice build --static`) rather than hiding runtime edge cases.
+
+## Choosing Your Reading Path
+
+| Developer Goal | Recommended Starting Sequence | Time Estimate |
+| --- | --- | --- |
+| Build your first contracted service | [Quickstart](/docs/getting-started/quickstart) -> [Project Structure](/docs/getting-started/project-structure) -> [`latticejs-http`](/docs/packages/http) | 15 min |
+| Migrate an existing NestJS / Express API | [Comparison](/docs/getting-started/comparison) -> [Performance & Migration](/docs/reference/performance-and-migration) -> [HTTP Adapters](/docs/adapters/http-adapters) | 25 min |
+| Design a multi-tenant B2B backend | [Modules & 5-Scope DI](/docs/concepts/modules-and-di) -> [Multi-Tenancy](/docs/concepts/tenancy-and-isolation) -> [Data Adapters](/docs/adapters/data-adapters) | 30 min |
+| Build reliable event & workflow systems | [Events, Outbox & Sagas](/docs/guides/events-outbox-and-sagas) -> [Queues & WebSockets](/docs/guides/queues-and-websockets) -> [AsyncAPI 3.0](/docs/guides/openapi-and-asyncapi) | 35 min |
+| Lock down CI with static AOT builds | [Application Graph IR](/docs/concepts/application-graph) -> [Static AST & AOT Boot](/docs/guides/aot-and-production-deployment) -> [`latticejs-cli`](/docs/packages/cli) | 20 min |
+
+## Verification Checklist Before Production Deploy
+
+1. Run `npx lattice doctor --strict` (or assert `runDoctor(graph).filter((f) => f.severity === "warning")` equals `[]` inside Vitest) to guarantee every route declares a `@Contract` schema.
+2. Generate reproducible artifacts via `npx lattice build --static` in CI without exposing live Postgres or Redis secrets, then commit or archive `dist/graph.json` per release tag.
+3. Boot containers via `bootAot(AppModule, manifest, { verifyChecksum: true })` so `verifyAotManifest()` fails fast with `LATTICE_AOT_STALE_ARTIFACT` if compiled assets ever drift from the built manifest.
+

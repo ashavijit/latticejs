@@ -82,7 +82,40 @@ await db.transaction(async (tx) => {
 ## AsyncAPI 3.0 & Retry Configuration
 
 - **`asyncApiDocument(graph)` / `buildAsyncApiDocument(graph, info?)`:** Synthesizes AsyncAPI `3.0.0` documents across events, queues, and WebSocket definitions.
-- **`RetryOptions`:** `{ attempts?: number; backoffMs?: number; maxBackoffMs?: number }` (`DEFAULT_RETRY`, `resolveRetry`).
+- **`RetryOptions`:** `{ attempts?: number; delayMs?: (attempt: number) => number }` (`DEFAULT_RETRY`: 3 attempts, `Math.min(1_000, 50 * 2 ** (attempt - 1))`; resolved via `resolveRetry(options, fallback)`).
+
+---
+
+## Durable Storage Adapters (`InMemoryRepository`, `InMemoryWorkflowStore`)
+
+Both `Outbox` and `JobQueue` depend exclusively on Lattice's generic `Repository<OutboxRecord>` / `Repository<JobRecord>` contract, while `WorkflowEngine` persists step transitions cleanly through any store implementing `WorkflowRunRecord` persistence (`InMemoryWorkflowStore` in development/testing, or `PostgresRepository<WorkflowRunRecord>` in production).
+
+### Custom Retry with Jitter Example
+
+Since `DEFAULT_RETRY` is deliberately jitter-free for deterministic test timings, supply bounded exponential backoff with randomized jitter in production deployments to prevent synchronized thundering-herd retries against downstream webhooks or payment APIs:
+
+```ts
+import { type RetryOptions } from "latticejs-events"
+
+export const jitteredRetry: RetryOptions = {
+  attempts: 5,
+  delayMs: (attempt) => {
+    const base = Math.min(30_000, 100 * 2 ** (attempt - 1))
+    return Math.round(base * (0.5 + Math.random() * 0.5))
+  },
+}
+```
+
+### Programmatic Outbox & Workflow Inspection
+
+- `await outbox.relayOnce()` — Executes one deterministic synchronous poll batch (essential inside fast Vitest assertions instead of arbitrary `setTimeout` sleeps).
+- `await workflowEngine.start(WorkflowDef, input, { runId })` — Supplies an explicit `runId` idempotency key so duplicate webhook triggers reuse the existing run record rather than duplicating side effects.
+- `WorkflowRunRecord.status`: `"running" | "completed" | "compensating" | "compensated" | "failed"`.
+- `WorkflowRunRecord.attemptStatus`: `"idle" | "running" | "failed"`, preserving partial step retry budgets across container crashes.
+
+### Event Schema Evolution with `event.from()`
+
+When replaying historical outbox rows or broker messages stored during older deployments, validate safely using `UserSignedUp.from(rawPayload, { id, occurredAt, correlation })`. Invalid historical frames throw `ValidationError` immediately before entering domain handlers.
 
 ## Related Reading
 

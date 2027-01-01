@@ -101,6 +101,46 @@ If you contribute directly to LatticeJS itself, the monorepo mirrors the archite
 - `examples/*`: end-to-end Vitest-backed blueprints (`rest-api`, `saas`, `event-driven`, `orm-integrations`).
 - `benchmarks/`: hardware-normalized cold-start (`cold-start.mjs`) and HTTP overhead (`http-overhead.mjs`) harnesses.
 
+## Inspecting Build Outputs & Metadata Files
+
+When `lattice build` completes, every generated file serves a distinct downstream consumer:
+
+```json
+// Example dist/aot.manifest.json excerpt
+{
+  "schemaVersion": 1,
+  "checksum": "sha256:64064339cf0...",
+  "root": "module:app",
+  "order": [
+    "provider:orders/OrdersService",
+    "provider:orders/OrdersController"
+  ],
+  "providers": {
+    "provider:orders/OrdersService": {
+      "id": "provider:orders/OrdersService",
+      "name": "OrdersService",
+      "module": "module:orders",
+      "scope": "singleton",
+      "kind": "class",
+      "dependencies": [],
+      "exported": true
+    }
+  }
+}
+```
+
+Checking `app.config.metadata.json` into version control (generated unless `--no-metadata` is set) allows teams to review structural module/route additions visually alongside pull-request diffs, or compare `dist/graph.json` directly via `npx lattice diff origin-main-graph.json dist/graph.json`.
+
+## Barrel File & Circular Import Checklist
+
+To keep both `tsc` compilation fast and `buildGraph()` free of initialization cycles:
+
+1. **Co-locate DTOs with their domain folder** (`orders.dto.ts`) instead of creating one monolithic `src/dtos/index.ts` barrel that forces rebuilds across unrelated modules whenever one field changes.
+2. **Never re-export `AppModule` back into child modules:** Child modules (`OrdersModule`, `BillingModule`) only import shared domain modules or global tokens (`DATABASE`, `CACHE`, `EVENT_BUS`).
+3. **Prefer `type` imports across module edges:** When importing domain event definitions or TypeScript interfaces across features, use `import type { ... }` whenever runtime values are unnecessary so bundler tree-shaking and static analysis stay minimal.
+4. **Enforce `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`:** Lattice's own packages enable both compiler flags so record lookups and optional properties are explicit throughout request handlers.
+5. **Keep tests alongside or mirrored by feature:** Put unit tests (`foo.service.test.ts`) beside domain helpers or consolidated integration specs (`tests/*.test.ts`) invoking `createTestServer(AppModule)` with token `overrides`.
+
 ## Related Reading
 
 - [Application Graph IR](/docs/concepts/application-graph) — How `buildGraph()` lowers your directory of modules into `ApplicationGraph`.
