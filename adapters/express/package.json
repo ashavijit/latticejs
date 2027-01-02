@@ -38,8 +38,8 @@
     "latticejs-data": "workspace:*",
     "latticejs-http": "workspace:*",
     "@types/express": "^5.0.0",
-    "tsup": "^8.3.5",
-    "typescript": "^5.6.3"
+    "tsup": "^9.0.0",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "express": "^5.1.0"
